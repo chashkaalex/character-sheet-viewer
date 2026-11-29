@@ -606,6 +606,13 @@ export const ActionsData: Record<string, ActionData> = {
       }
     ]
   },
+  'Charge (Grey Elf Skirmisher Boots)': {
+    statusName: 'Charge',
+    category: 'item',
+    actionType: 'standard',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (_character) => 2
+  },
   'Run': {
     statusName: 'Run',
     category: 'general',

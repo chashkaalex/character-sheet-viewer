@@ -68,7 +68,7 @@ export function GetBodySlot(itemName: string, description: string = ''): string 
 export const ITEM_NAME_WEIGHT_RULES: Array<{ pattern: RegExp; weight: number }> = [
     // Weightless / negligible items per PHB/DMG (— weight)
     {
-        pattern: /\b(?:ring|amulet|periapt|brooch|medallion|necklace|scarab|pendant|headband|phylactery|goggles|lenses|potion|scroll|parchment|pearl|gem|onyx|coin|bandage|oil|cure|worms|flint\s+and\s+steel|whetstone|needle|wire|feather|dice|cards|ear|ears|aquamarine|malachite)\b/i,
+        pattern: /\b(?:ring|amulet|periapt|brooch|medallion|necklace|scarab|pendant|headband|phylactery|circlet|goggles|lenses|potion|scroll|parchment|pearl|gem|onyx|coin|bandage|oil|cure|worms|flint\s+and\s+steel|whetstone|needle|wire|feather|dice|cards|ear|ears|aquamarine|malachite)\b/i,
         weight: 0
     },
 

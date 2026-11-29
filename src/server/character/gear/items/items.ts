@@ -48,7 +48,7 @@ export interface BodySlotInfo {
 }
 
 export const BodySlots: BodySlotInfo[] = [
-  { slotName: 'Head', names: ['headband', 'hat', 'helmet', 'helm', 'phylactery'], possibleAmount: 1 },
+  { slotName: 'Head', names: ['headband', 'hat', 'helmet', 'helm', 'phylactery', 'circlet'], possibleAmount: 1 },
   { slotName: 'Eyes', names: ['eye lenses', 'goggles'], possibleAmount: 1 },
   { slotName: 'Neck', names: ['amulet', 'brooch', 'medallion', 'necklace', 'periapt', 'scarab'], possibleAmount: 1 },
   { slotName: 'Torso', names: ['vest', 'vestment', 'shirt'], possibleAmount: 1 },

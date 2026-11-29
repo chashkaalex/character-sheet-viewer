@@ -148,6 +148,10 @@ export const StandardWondrousItems: Record<string, EffectData[]> = {
     { status: 'Boots of Landing', property: 'Special', description: 'Cloud Step 3/day' }
   ],
 
+  'Minor Circlet of Blasting': [
+    { status: 'Minor Circlet of Blasting', property: 'Special', description: '1/day: Searing Light (3d8 damage, CL 6).' }
+  ],
+
   'Brooch of Shielding': [
     {
       status: 'Brooch of Shielding',

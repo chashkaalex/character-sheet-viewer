@@ -154,5 +154,24 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
         }
       }
     }
+  ],
+
+  'Amulet of Natural Armor +1 and Intellect +2': [
+    { status: 'Amulet of Natural Armor +1 and Intellect +2', property: 'ac', modifierType: 'Natural Armor', value: 1 },
+    { status: 'Amulet of Natural Armor +1 and Intellect +2', property: 'Int', modifierType: 'Enhancement', value: 2 }
+  ],
+
+  'Grey Elf Skirmisher Boots': [
+    { status: 'Grey Elf Skirmisher Boots', property: 'Special', description: 'No need for Balance check on stairs/slopes.' },
+    { status: 'Grey Elf Skirmisher Boots', property: 'Special', description: 'Move through rubble without losing speed.' },
+    { status: 'Grey Elf Skirmisher Boots', property: 'Special', description: '2/day: Can charge as a standard action after using a move action.' },
+    {
+      status: 'Grey Elf Skirmisher Boots',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Charge (Grey Elf Skirmisher Boots)')) {
+          character.actions.push('Charge (Grey Elf Skirmisher Boots)');
+        }
+      }
+    }
   ]
 };
