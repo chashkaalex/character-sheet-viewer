@@ -222,6 +222,24 @@ function updateWeaponStatsDisplay() {
   }
 
   const mainWeapon = characterRep.weapons[mainIdx];
+  const blockingShieldName = characterRep.blockingShieldName;
+  if (mainWeapon.requiresTwoHands && blockingShieldName) {
+    if (offHandRow) offHandRow.style.display = 'none';
+    const twfToggleRow = document.getElementById('twfToggleRow');
+    if (twfToggleRow) {
+      twfToggleRow.style.display = 'none';
+      twfToggleRow.innerHTML = '';
+    }
+    if (offHandStats) offHandStats.innerHTML = '-';
+
+    mainStats.innerHTML = '';
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'weapon-stat-item weapon-shield-blocked';
+    msgDiv.textContent = `Cannot use ${mainWeapon.name} when ${blockingShieldName} is used.`;
+    mainStats.appendChild(msgDiv);
+    return;
+  }
+
   const twfEnabled = isTwfEnabled();
   const isTwfActive = twfEnabled && !isNaN(offHandIdx) && characterRep.weapons && characterRep.weapons[offHandIdx];
 

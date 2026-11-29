@@ -10,6 +10,7 @@ import { GetScriptProperty } from '../services/gdoc_utilities';
 import { APP_VERSION } from './version';
 import { EncumbranceState } from './properties/encumbrance';
 import { GetEffects, StatusesEffects } from './general_effects';
+import { Armor } from './gear/items/items';
 
 /**
  * Character representation for the client.
@@ -102,6 +103,7 @@ export interface CharacterRep {
     string: string;
   };
   isMonk?: boolean;
+  blockingShieldName?: string | null;
 }
 
 /**
@@ -281,6 +283,7 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
       return {
         name: weapon.name,
         rangeType: weapon.rangeType,
+        requiresTwoHands: Boolean(weapon.requiresTwoHands),
         isPreferred: Boolean(weapon.isPreferred),
         attackBonus: weapon.attackBonus ? weapon.attackBonus.state : null,
         damageBonus: weapon.damageBonus ? weapon.damageBonus.state : null,
@@ -378,6 +381,14 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
   // Add items
   if (character.battleGear) {
     characterObject.battleGear = character.battleGear.map((item: any) => item.state);
+    // Identify any non-buckler shield in Battle Gear that occupies a hand and blocks two-handed weapons/bows
+    const blockingShield = character.battleGear.find((item: any) => {
+      const isShield = (item instanceof Armor && item.armorType === 'Shield') ||
+        (Array.isArray(item.effects) && item.effects.some((e: any) => 'modifierType' in e && e.modifierType === 'Shield'));
+      if (!isShield) return false;
+      return !/\bbuckler\b/i.test(item.name || '');
+    });
+    characterObject.blockingShieldName = blockingShield ? blockingShield.name : null;
   }
 
   if (character.possessions) {

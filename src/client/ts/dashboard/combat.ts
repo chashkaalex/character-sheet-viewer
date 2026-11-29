@@ -32,7 +32,9 @@ export function updateAttacksOfOpportunityDisplay() {
   const baseTooltip = aooProp.string || '';
 
   if (mainWeapon) {
-    if (mainWeapon.rangeType === 'Ranged') {
+    if (mainWeapon.requiresTwoHands && characterRep.blockingShieldName) {
+      addTooltip('attacksOfOpportunity', `${baseTooltip}\nNo AoO available: cannot use ${mainWeapon.name} when ${characterRep.blockingShieldName} is used.`);
+    } else if (mainWeapon.rangeType === 'Ranged') {
       addTooltip('attacksOfOpportunity', `${baseTooltip}\nNo AoO available with ranged weapon (${mainWeapon.name}).`);
     } else {
       const aooTooltip = `${baseTooltip}\nAoO Attack (${mainWeapon.name}): ${mainWeapon.atkValue} (${mainWeapon.dmgValue})`;

@@ -252,6 +252,23 @@ export class Weapon {
     return this.attackBonus ? `${this.attackBonus.bonus}` : '';
   }
 
+  /**
+   * Returns true if attacking with this weapon requires both hands
+   * (two-handed melee weapons, weapons explicitly wielded two-handed, and bows).
+   */
+  public get requiresTwoHands(): boolean {
+    if (this.encumbrance === 'Two-Handed' || this.isTwoHandedWield) {
+      return true;
+    }
+    if (this.rangeType === 'Ranged') {
+      const target = (this.baseName || this.name).toLowerCase();
+      if (!target.includes('crossbow') && /\bbow\b|longbow|shortbow/.test(target)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public get dmgValue(): string {
     if (!this.damageBonus) return '';
     const dice = (this.damage || '1d3').split(' ')[0];
