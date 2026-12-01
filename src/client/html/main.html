@@ -79,20 +79,25 @@
       </div>
 
       <div id="dashboard" class="section active">
-        <div style="text-align: left; width: 100%; box-sizing: border-box;">
-          <div class="hp-container">
-            <label for="hpMeter">HP:</label>
-            <meter id="hpMeter" value="0" min="0" max="0"></meter>
-            <div class="hp-numbers">
-              <span id="hpCurrent">-</span>/<span id="hpMax">-</span>
-              <span id="hpTempBadge" class="hp-temp-badge" style="display: none;"></span>
-              <span id="hpNonlethalBadge" class="hp-nonlethal-badge" style="display: none;"></span>
+        <div class="dashboard-layout">
+          <div class="dashboard-hp-area">
+            <div class="hp-container">
+              <label for="hpMeter">HP:</label>
+              <meter id="hpMeter" value="0" min="0" max="0"></meter>
+              <div class="hp-numbers">
+                <span id="hpCurrent">-</span>/<span id="hpMax">-</span>
+                <span id="hpTempBadge" class="hp-temp-badge" style="display: none;"></span>
+                <span id="hpNonlethalBadge" class="hp-nonlethal-badge" style="display: none;"></span>
+              </div>
+              <div class="hp-actions">
+                <button class="hpbutton" onclick="cure()">Cure</button>
+                <button class="hpbutton" onclick="inflict()">Inflict</button>
+              </div>
             </div>
-            <button class="hpbutton" onclick="cure()">Cure</button>
-            <button class="hpbutton" onclick="inflict()">Inflict</button>
           </div>
 
-          <div class="stats-container">
+          <div class="dashboard-combat-area">
+            <div class="stats-container">
             <div class="stat-group">
               <div class="stat-group-header">
                 <h3>Combat Properties</h3>
@@ -194,26 +199,30 @@
               </div>
             </div>
           </div>
+          </div>
 
-          <div class="dashboard-controls">
-            <div class="time-progression-controls">
-              <button class="passed-button" onclick="onTimePassed()">Passed</button>
-              <input type="number" class="time-amount-input" value="1" min="1" />
-              <select class="time-unit-select">
-                <option value="rounds">Round(s)</option>
-                <option value="minutes">Minute(s)</option>
-                <option value="hours">Hour(s)</option>
-              </select>
-              <button id="longRestButton" class="passed-button" onclick="onLongRest()"
-                title="Long Rest: Replenish all spell slots, daily abilities, and daily item uses">Long Rest</button>
-            </div>
-            <div class="party-controls" id="partyControlsContainer">
-              <button id="partyButton" class="hpbutton" style="display: none;"
-                onclick="showPartyModal()">Party</button>
+          <div class="dashboard-controls-area">
+            <div class="dashboard-controls">
+              <div class="time-progression-controls">
+                <button class="passed-button" onclick="onTimePassed()">Passed</button>
+                <input type="number" class="time-amount-input" value="1" min="1" />
+                <select class="time-unit-select">
+                  <option value="rounds">Round(s)</option>
+                  <option value="minutes">Minute(s)</option>
+                  <option value="hours">Hour(s)</option>
+                </select>
+                <button id="longRestButton" class="passed-button" onclick="onLongRest()"
+                  title="Long Rest: Replenish all spell slots, daily abilities, and daily item uses">Long Rest</button>
+              </div>
+              <div class="party-controls" id="partyControlsContainer">
+                <button id="partyButton" class="hpbutton" style="display: none;"
+                  onclick="showPartyModal()">Party</button>
+              </div>
             </div>
           </div>
 
-          <div class="stat-group">
+          <div class="dashboard-statuses-area">
+            <div class="stat-group">
             <div class="stat-group-header">
               <h3>Statuses</h3>
               <div class="statuses-header-actions">
@@ -286,6 +295,7 @@
               </div>
               <datalist id="quickStatusesList"></datalist>
             </div>
+          </div>
           </div>
         </div>
       </div>

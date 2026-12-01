@@ -41,7 +41,7 @@ export function doGet(e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.H
         const template = HtmlService.createTemplateFromFile('client/html/unauthorized');
         // @ts-ignore
         template.userEmail = userEmail;
-        return template.evaluate();
+        return template.evaluate().addMetaTag('viewport', 'width=device-width, initial-scale=1');
     }
 
     const characterId = e && e.parameter ? (e.parameter.id || e.parameter.docId) : null;
@@ -77,7 +77,9 @@ export function doGet(e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.H
         template.characterId = characterId || '';
         // @ts-ignore
         template.characterPayload = characterPayload ? JSON.stringify(characterPayload) : 'null';
-        return template.evaluate().setTitle(title);
+        return template.evaluate()
+            .setTitle(title)
+            .addMetaTag('viewport', 'width=device-width, initial-scale=1');
     } catch (error) {
         Logger.log('ERROR in rendering: ' + (error as Error).message);
         return 'ERROR: Could not render page. ' + (error as Error).message;
