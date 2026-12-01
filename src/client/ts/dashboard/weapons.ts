@@ -146,17 +146,19 @@ function renderWeaponTogglesHtml(): string {
   const hasSneak = Boolean(characterRep && characterRep.sneakAttack && characterRep.sneakAttack.dice > 0);
   const sneakTitle = hasSneak ? ` title="Sneak Attack: ${characterRep.sneakAttack.string}"` : '';
   return `
-    <label class="full-attack-toggle">
-      <input type="checkbox" id="fullAttackToggle" onchange="onFullAttackToggle(this)" ${showFullAttack ? 'checked' : ''}>
-      show full
-    </label>
-    ${showFullAttack ? '<button type="button" class="roll-all-attacks-btn" onclick="rollAllFullAttacks()" title="Roll all remaining attacks in this Full Attack sequence">🎲 Roll All</button>' : ''}
-    ${hasSneak ? `
-      <label class="full-attack-toggle"${sneakTitle}>
-        <input type="checkbox" id="sneakAttackToggle" onchange="onSneakAttackToggle(this)" ${showSneakAttack ? 'checked' : ''}>
-        sneak attack
+    <div class="weapon-toggles-group">
+      <label class="full-attack-toggle">
+        <input type="checkbox" id="fullAttackToggle" onchange="onFullAttackToggle(this)" ${showFullAttack ? 'checked' : ''}>
+        show full
       </label>
-    ` : ''}
+      ${showFullAttack ? '<button type="button" class="roll-all-attacks-btn" onclick="rollAllFullAttacks()" title="Roll all remaining attacks in this Full Attack sequence">🎲 Roll All</button>' : ''}
+      ${hasSneak ? `
+        <label class="full-attack-toggle"${sneakTitle}>
+          <input type="checkbox" id="sneakAttackToggle" onchange="onSneakAttackToggle(this)" ${showSneakAttack ? 'checked' : ''}>
+          sneak attack
+        </label>
+      ` : ''}
+    </div>
   `;
 }
 
@@ -171,17 +173,19 @@ function renderWeaponStats(
 ) {
   statsElement.innerHTML = `
     <div class="weapon-stat-item">
-      <label>Attack:</label>
-      <span id="${idPrefix}AtkValue">${atkValue}</span>
+      <label class="weapon-field-label">ATTACK</label>
+      <span id="${idPrefix}AtkValue" class="ability-card-mod weapon-stat-pill">${atkValue}</span>
     </div>
     <div class="weapon-stat-item">
-      <label>Damage:</label>
-      <span id="${idPrefix}DmgValue">${dmgValue}</span>
-      ${warningText ? `<span id="${idPrefix}WarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${warningText}">⚠️</span>` : ''}
+      <label class="weapon-field-label">DAMAGE</label>
+      <div class="weapon-stat-value-row">
+        <span id="${idPrefix}DmgValue" class="ability-card-mod weapon-stat-pill weapon-stat-pill-text">${dmgValue}</span>
+        ${warningText ? `<span id="${idPrefix}WarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${warningText}">⚠️</span>` : ''}
+      </div>
     </div>
     <div class="weapon-stat-item">
-      <label>Crit:</label>
-      <span id="${idPrefix}CritValue">${critValue}</span>
+      <label class="weapon-field-label">CRIT</label>
+      <span id="${idPrefix}CritValue" class="ability-card-mod weapon-stat-pill">${critValue}</span>
     </div>
     ${idPrefix === 'weapon' ? renderWeaponTogglesHtml() : ''}
   `;
@@ -363,17 +367,19 @@ function updateWeaponStatsDisplay() {
 
       mainStats.innerHTML = `
         <div class="weapon-stat-item">
-          <label>Attack:</label>
-          <span class="multi-atk-group">${attacksHtml}</span>
+          <label class="weapon-field-label">ATTACK</label>
+          <span class="ability-card-mod weapon-stat-pill weapon-stat-pill-text multi-atk-group">${attacksHtml}</span>
         </div>
         <div class="weapon-stat-item">
-          <label>Damage:</label>
-          <span id="weaponDmgValue">${mainDmgValue}</span>
-          ${mainWeapon.additionalDamageWarning ? `<span id="weaponWarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${mainWeapon.additionalDamageWarning}">⚠️</span>` : ''}
+          <label class="weapon-field-label">DAMAGE</label>
+          <div class="weapon-stat-value-row">
+            <span id="weaponDmgValue" class="ability-card-mod weapon-stat-pill weapon-stat-pill-text">${mainDmgValue}</span>
+            ${mainWeapon.additionalDamageWarning ? `<span id="weaponWarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${mainWeapon.additionalDamageWarning}">⚠️</span>` : ''}
+          </div>
         </div>
         <div class="weapon-stat-item">
-          <label>Crit:</label>
-          <span id="weaponCritValue">${mainWeapon.critValue}</span>
+          <label class="weapon-field-label">CRIT</label>
+          <span id="weaponCritValue" class="ability-card-mod weapon-stat-pill">${mainWeapon.critValue}</span>
         </div>
         ${renderWeaponTogglesHtml()}
       `;

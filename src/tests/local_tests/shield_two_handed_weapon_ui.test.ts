@@ -157,20 +157,20 @@ describe('Shield vs Bow / Two-Handed Weapon Blocking', () => {
     elements.weaponSelect.value = String(bowIdx);
     onWeaponChange();
     expect(elements.weaponCombinedStats.textContent).toBe('Cannot use Longbow when Heavy Shield is used.');
-    expect(elements.weaponCombinedStats.innerHTML).not.toContain('Attack:');
+    expect(elements.weaponCombinedStats.innerHTML).not.toContain('ATTACK');
     expect(elements.attacksOfOpportunity.dataset.rolzRollMessage).toBeUndefined();
 
     // Select Greatsword -> blocked
     elements.weaponSelect.value = String(greatswordIdx);
     onWeaponChange();
     expect(elements.weaponCombinedStats.textContent).toBe('Cannot use Greatsword when Heavy Shield is used.');
-    expect(elements.weaponCombinedStats.innerHTML).not.toContain('Attack:');
+    expect(elements.weaponCombinedStats.innerHTML).not.toContain('ATTACK');
     expect(elements.attacksOfOpportunity.dataset.rolzRollMessage).toBeUndefined();
 
     // Select Longsword -> allowed
     elements.weaponSelect.value = String(longswordIdx);
     onWeaponChange();
-    expect(elements.weaponCombinedStats.innerHTML).toContain('Attack:');
-    expect(elements.weaponCombinedStats.innerHTML).toContain('Damage:');
+    expect(elements.weaponCombinedStats.innerHTML).toContain('ATTACK');
+    expect(elements.weaponCombinedStats.innerHTML).toContain('DAMAGE');
   });
 });

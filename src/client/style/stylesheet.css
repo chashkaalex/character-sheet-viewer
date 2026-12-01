@@ -1542,72 +1542,110 @@
     /* Weapon section styles */
     .weapon-section {
         border: 2px solid var(--border-color);
-        background-color: var(--background-secondary);
-        padding: 15px;
+        background-color: var(--background-primary);
+        padding: 12px 14px;
         border-radius: 8px;
         margin-top: 15px;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
     }
 
     .weapon-row {
         display: flex;
-        align-items: center;
-        gap: 15px;
+        align-items: flex-end;
+        gap: 14px;
         flex-wrap: wrap;
     }
 
-    .weapon-row label {
+    .weapon-select-group {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        flex: 1 1 200px;
+        min-width: 0;
+    }
+
+    .weapon-field-label {
+        font-size: 0.8em;
         font-weight: bold;
+        letter-spacing: 0.06em;
         color: var(--primary-color);
+        text-transform: uppercase;
+        text-align: center;
         white-space: nowrap;
+        border-bottom: 1px solid rgba(139, 107, 62, 0.35);
+        padding-bottom: 2px;
+        width: 100%;
+    }
+
+    .weapon-select-group .weapon-field-label {
+        text-align: left;
     }
 
     .weapon-row select {
-        min-width: 150px;
-        padding: 8px 12px;
+        width: 100%;
+        min-width: 0;
+        padding: 7px 10px;
         border: 1px solid var(--border-color);
-        border-radius: 4px;
+        border-radius: 6px;
         font-family: inherit;
         background-color: var(--background-secondary);
         font-size: 1em;
+        box-sizing: border-box;
     }
 
     .weapon-stats {
         display: flex;
-        justify-content: space-around;
-        align-items: center;
-        gap: 10px;
-        padding: 5px 10px;
-        background-color: var(--background-primary);
-        border: 1px solid var(--border-color);
-        border-radius: 4px;
-        flex: 1;
-        min-height: 40px;
+        justify-content: flex-start;
+        align-items: flex-end;
+        gap: 12px;
+        padding: 0;
+        background-color: transparent;
+        border: none;
+        flex: 2 1 320px;
+        flex-wrap: wrap;
+        min-width: 0;
     }
 
     .weapon-stat-item {
         display: flex;
+        flex-direction: column;
         align-items: center;
-        gap: 8px;
+        gap: 4px;
+        min-width: 0;
     }
 
-    .weapon-stat-item label {
-        font-weight: bold;
-        color: var(--primary-color);
-        font-size: 0.9em;
-        white-space: nowrap;
+    .weapon-stat-value-row {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
-    .weapon-stat-item span {
-        font-size: 1.05em;
-        font-weight: bold;
-        color: var(--accent-color);
-        min-width: 40px;
+    .weapon-stat-pill {
+        font-size: 1.35em;
+        padding: 3px 10px;
+        min-width: 44px;
+        min-height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         text-align: center;
-        padding: 2px 6px;
-        background-color: rgba(255, 255, 255, 0.3);
-        border-radius: 3px;
+        box-sizing: border-box;
         cursor: help;
+    }
+
+    .weapon-stat-pill-text {
+        font-size: 1.08em;
+    }
+
+    .weapon-toggles-group {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 4px;
+        margin-left: auto;
+        align-self: center;
     }
 
     /* Off-hand weapon row (TWF) */
@@ -2698,21 +2736,27 @@
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
     }
 
+    .weapon-select-group {
+        flex: 1 1 190px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
     .weapon-row select {
-        flex: 1 1 180px;
+        width: 100%;
         min-width: 0;
         max-width: 100%;
     }
 
     .weapon-stats {
-        flex: 2 1 300px;
+        flex: 2 1 320px;
         flex-wrap: wrap;
-        justify-content: space-between;
+        justify-content: flex-start;
         min-width: 0;
     }
 
     .weapon-stats .full-attack-toggle {
-        margin-left: 8px;
+        margin-left: 0;
     }
 
     .special-attack-row select {
@@ -2943,10 +2987,25 @@
             gap: 8px;
         }
 
-        .weapon-row select,
+        .weapon-select-group {
+            flex: 1 1 100%;
+        }
+
+        .weapon-row select {
+            min-height: 38px;
+        }
+
         .special-attack-row select {
             flex: 1 1 100%;
             min-height: 38px;
+        }
+
+        .weapon-toggles-group {
+            margin-left: 0;
+            flex-direction: row;
+            flex-wrap: wrap;
+            width: 100%;
+            gap: 10px;
         }
 
         .special-attack-separator {

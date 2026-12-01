@@ -177,18 +177,22 @@
               </div>
               <div class="weapon-section">
                 <div class="weapon-row">
-                  <label for="weaponSelect">Weapon:</label>
-                  <select id="weaponSelect" onchange="onWeaponChange()">
-                    <option value="">Loading weapons...</option>
-                  </select>
+                  <div class="weapon-select-group">
+                    <label for="weaponSelect" class="weapon-field-label">WEAPON</label>
+                    <select id="weaponSelect" onchange="onWeaponChange()">
+                      <option value="">Loading weapons...</option>
+                    </select>
+                  </div>
                   <span id="weaponCombinedStats" class="weapon-stats">-</span>
                 </div>
                 <div id="twfToggleRow" class="twf-toggle-row" style="display: none;"></div>
                 <div class="weapon-row off-hand-row" id="offHandRow" style="display: none;">
-                  <label for="offHandSelect">Off-hand:</label>
-                  <select id="offHandSelect" onchange="onOffHandChange()">
-                    <option value="">None</option>
-                  </select>
+                  <div class="weapon-select-group">
+                    <label for="offHandSelect" class="weapon-field-label">OFF-HAND</label>
+                    <select id="offHandSelect" onchange="onOffHandChange()">
+                      <option value="">None</option>
+                    </select>
+                  </div>
                   <span id="offHandStats" class="weapon-stats">-</span>
                 </div>
               </div>
