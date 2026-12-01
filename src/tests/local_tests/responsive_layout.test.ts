@@ -19,10 +19,12 @@ describe('Phase 1 & 2: Responsive Shell, GAS Viewport & 2-Column Dashboard Layou
     expect(mainHtml).toContain('class="dashboard-statuses-area"');
   });
 
-  test('stylesheet.css defines wide desktop 2-column grid, fluid container, and phone edge-to-edge rules', () => {
+  test('stylesheet.css defines wide desktop 2-column grid, consistent container width across tabs, and phone edge-to-edge rules', () => {
     const css = fs.readFileSync(path.join(rootDir, 'src/client/style/stylesheet.css'), 'utf-8');
+    expect(css).toContain('.character-sheet-container');
     expect(css).toContain('max-width: min(1600px, 96vw)');
     expect(css).toContain('@media (min-width: 1100px)');
+    expect(css).toContain('grid-template-rows: auto 1fr;');
     expect(css).toContain('"hp controls"');
     expect(css).toContain('"combat statuses"');
     expect(css).toContain('@media (max-width: 640px)');
