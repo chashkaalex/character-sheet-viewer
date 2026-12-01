@@ -14,7 +14,9 @@ export function populateInventory() {
   populateBodySlots(characterRep.battleGear);
   renderInventoryWeightSummaries(characterRep);
 
-  // Update filter button appearances based on current filters
+  // Render filter dropdowns and update filter button appearances based on current filters
+  renderFilterDropdown('battleGear');
+  renderFilterDropdown('possessions');
   updateFilterButtonAppearance('battleGear', currentFilters.battleGear);
   updateFilterButtonAppearance('possessions', currentFilters.possessions);
 
@@ -47,30 +49,49 @@ export function populateInventoryList(element, items, listType) {
 }
 
 /**
- * Filters items based on the filter type
+ * Filters items based on either a legacy filter string or a set of selected leaf categories.
  */
-export function filterItemsByType(items, filterType) {
-  if (filterType === 'all') {
+export function filterItemsByType(items: any[], filterSelection: string | Set<InventoryLeafFilter>) {
+  if (!Array.isArray(items)) return [];
+
+  if (typeof filterSelection === 'string') {
+    if (filterSelection === 'all') {
+      return items;
+    }
+    if (filterSelection === 'equipment') {
+      return items.filter(item => item.bodySlot !== null && item.bodySlot !== undefined);
+    }
+    const group = INVENTORY_FILTER_GROUPS.find(g => g.id === filterSelection);
+    if (group) {
+      return filterItemsByType(items, new Set(group.children.map(c => c.id)));
+    }
+    return filterItemsByType(items, new Set([filterSelection as InventoryLeafFilter]));
+  }
+
+  if (filterSelection.size === ALL_LEAF_FILTERS.length) {
     return items;
+  }
+  if (filterSelection.size === 0) {
+    return [];
   }
 
   return items.filter(item => {
-    switch (filterType) {
-      case 'equipment':
-        // Items with bodySlot not being null (equipment that can be worn)
-        return item.bodySlot !== null && item.bodySlot !== undefined;
-      case 'weapons':
-        // Items that are weapons
-        return item.isWeapon === true;
-      case 'potions':
-        // Items that are potions
-        return item.isPotion === true;
-      case 'scrolls':
-        // Items that are scrolls
-        return item.isScroll === true;
-      default:
-        return true;
+    if (filterSelection.has('potions') && item.isPotion === true) return true;
+    if (filterSelection.has('scrolls') && item.isScroll === true) return true;
+    if (filterSelection.has('shields') && item.isShield === true) return true;
+    if (filterSelection.has('weapons') && item.isWeapon === true && item.isShield !== true) return true;
+    if (item.bodySlot && filterSelection.has(`slot:${item.bodySlot}` as InventoryLeafFilter)) return true;
+    if (
+      filterSelection.has('other') &&
+      item.isPotion !== true &&
+      item.isScroll !== true &&
+      item.isWeapon !== true &&
+      item.isShield !== true &&
+      (item.bodySlot === null || item.bodySlot === undefined)
+    ) {
+      return true;
     }
+    return false;
   });
 }
 
@@ -179,14 +200,213 @@ export function toggleCollapse(listType: string) {
   btn.textContent = isCollapsed ? '▼' : '▲';
 }
 
-// Filter functionality
-const currentFilters = {
-  battleGear: 'all',
-  possessions: 'all'
+export const SLOT_ICONS: Record<string, string> = {
+  'Head': '🪖',
+  'Eyes': '👓',
+  'Neck': '📿',
+  'Torso': '👕',
+  'Body': '👘',
+  'Shoulders': '🧣',
+  'Arms': '🦾',
+  'Hands': '🧤',
+  'Fingers': '💍',
+  'Waist': '🎗',
+  'Feet': '🥾',
+  'Holy Symbol': '⛪'
 };
 
-export function toggleFilterDropdown(listType) {
+export type InventoryListType = 'battleGear' | 'possessions';
+export type InventorySlotFilter =
+  | 'slot:Head'
+  | 'slot:Eyes'
+  | 'slot:Neck'
+  | 'slot:Torso'
+  | 'slot:Body'
+  | 'slot:Shoulders'
+  | 'slot:Arms'
+  | 'slot:Hands'
+  | 'slot:Fingers'
+  | 'slot:Waist'
+  | 'slot:Feet'
+  | 'slot:Holy Symbol';
+export type InventoryLeafFilter =
+  | 'weapons'
+  | 'shields'
+  | InventorySlotFilter
+  | 'other'
+  | 'potions'
+  | 'scrolls';
+export type InventoryGroupFilter = 'wearables' | 'consumables';
+
+export const INVENTORY_FILTER_GROUPS: Array<{
+  id: InventoryGroupFilter;
+  label: string;
+  icon: string;
+  children: Array<{ id: InventoryLeafFilter; label: string; icon: string }>;
+}> = [
+  {
+    id: 'wearables',
+    label: 'Wearables',
+    icon: '🧥',
+    children: [
+      { id: 'weapons', label: 'Weapons', icon: '⚔' },
+      { id: 'shields', label: 'Shields', icon: '🛡️' },
+      ...Object.entries(SLOT_ICONS).map(([slotName, icon]) => ({
+        id: `slot:${slotName}` as InventorySlotFilter,
+        label: slotName,
+        icon
+      })),
+      { id: 'other', label: 'Other', icon: '🎒' }
+    ]
+  },
+  {
+    id: 'consumables',
+    label: 'Consumables',
+    icon: '⚗️',
+    children: [
+      { id: 'potions', label: 'Potions', icon: '🧪' },
+      { id: 'scrolls', label: 'Scrolls', icon: '📜' }
+    ]
+  }
+];
+
+const ALL_LEAF_FILTERS: InventoryLeafFilter[] = INVENTORY_FILTER_GROUPS.flatMap(g => g.children.map(c => c.id));
+const LEAF_ICON_MAP: Record<string, string> = Object.fromEntries(
+  INVENTORY_FILTER_GROUPS.flatMap(g => g.children.map(c => [c.id, c.icon]))
+);
+
+// Filter functionality
+const currentFilters: Record<InventoryListType, Set<InventoryLeafFilter>> = {
+  battleGear: new Set<InventoryLeafFilter>(ALL_LEAF_FILTERS),
+  possessions: new Set<InventoryLeafFilter>(ALL_LEAF_FILTERS)
+};
+
+const collapsedFilterGroups: Record<InventoryListType, Record<InventoryGroupFilter, boolean>> = {
+  battleGear: { wearables: true, consumables: true },
+  possessions: { wearables: true, consumables: true }
+};
+
+function applyCurrentFilter(listType: InventoryListType) {
+  updateFilterButtonAppearance(listType, currentFilters[listType]);
+  renderFilterDropdown(listType);
+
+  const listEl = document.getElementById(listType + 'List');
+  if (listEl && characterRep) {
+    populateInventoryList(listEl, characterRep[listType], listType);
+  }
+}
+
+export function renderFilterDropdown(listType: InventoryListType) {
   const dropdown = document.getElementById(listType + 'Filter');
+  if (!dropdown) return;
+
+  const selected = currentFilters[listType];
+  const allChecked = selected.size === ALL_LEAF_FILTERS.length;
+  const allIndeterminate = selected.size > 0 && !allChecked;
+
+  dropdown.innerHTML = '';
+
+  // "All" row
+  const allRow = document.createElement('div');
+  allRow.className = 'filter-row';
+  const allLabel = document.createElement('label');
+  allLabel.className = 'filter-label filter-group-label';
+  const allCheckbox = document.createElement('input');
+  allCheckbox.type = 'checkbox';
+  allCheckbox.checked = allChecked;
+  allCheckbox.indeterminate = allIndeterminate;
+  allCheckbox.onchange = () => {
+    if (allChecked) {
+      currentFilters[listType].clear();
+    } else {
+      ALL_LEAF_FILTERS.forEach(id => currentFilters[listType].add(id));
+    }
+    applyCurrentFilter(listType);
+  };
+  allLabel.appendChild(allCheckbox);
+  allLabel.appendChild(document.createTextNode(' 📦 All'));
+  allRow.appendChild(allLabel);
+  dropdown.appendChild(allRow);
+
+  const divider = document.createElement('div');
+  divider.className = 'filter-divider';
+  dropdown.appendChild(divider);
+
+  // Collapsible category groups
+  INVENTORY_FILTER_GROUPS.forEach(group => {
+    const childIds = group.children.map(c => c.id);
+    const checkedCount = childIds.filter(id => selected.has(id)).length;
+    const groupChecked = checkedCount === childIds.length;
+    const groupIndeterminate = checkedCount > 0 && !groupChecked;
+    const isCollapsed = collapsedFilterGroups[listType][group.id];
+
+    const groupRow = document.createElement('div');
+    groupRow.className = 'filter-row';
+
+    const collapseBtn = document.createElement('button');
+    collapseBtn.type = 'button';
+    collapseBtn.className = 'filter-collapse-btn';
+    collapseBtn.textContent = isCollapsed ? '▸' : '▾';
+    collapseBtn.title = isCollapsed ? `Expand ${group.label}` : `Collapse ${group.label}`;
+    collapseBtn.onclick = (e: Event) => {
+      e.stopPropagation();
+      collapsedFilterGroups[listType][group.id] = !isCollapsed;
+      renderFilterDropdown(listType);
+    };
+
+    const groupLabel = document.createElement('label');
+    groupLabel.className = 'filter-label filter-group-label';
+    const groupCheckbox = document.createElement('input');
+    groupCheckbox.type = 'checkbox';
+    groupCheckbox.checked = groupChecked;
+    groupCheckbox.indeterminate = groupIndeterminate;
+    groupCheckbox.onchange = () => {
+      if (groupChecked) {
+        childIds.forEach(id => currentFilters[listType].delete(id));
+      } else {
+        childIds.forEach(id => currentFilters[listType].add(id));
+      }
+      applyCurrentFilter(listType);
+    };
+
+    groupLabel.appendChild(groupCheckbox);
+    groupLabel.appendChild(document.createTextNode(` ${group.icon} ${group.label}`));
+
+    groupRow.appendChild(collapseBtn);
+    groupRow.appendChild(groupLabel);
+    dropdown.appendChild(groupRow);
+
+    if (!isCollapsed) {
+      group.children.forEach(child => {
+        const subRow = document.createElement('div');
+        subRow.className = 'filter-row filter-sub-row';
+
+        const subLabel = document.createElement('label');
+        subLabel.className = 'filter-label';
+        const subCheckbox = document.createElement('input');
+        subCheckbox.type = 'checkbox';
+        subCheckbox.checked = selected.has(child.id);
+        subCheckbox.onchange = () => {
+          if (selected.has(child.id)) {
+            selected.delete(child.id);
+          } else {
+            selected.add(child.id);
+          }
+          applyCurrentFilter(listType);
+        };
+
+        subLabel.appendChild(subCheckbox);
+        subLabel.appendChild(document.createTextNode(` ${child.icon} ${child.label}`));
+        subRow.appendChild(subLabel);
+        dropdown.appendChild(subRow);
+      });
+    }
+  });
+}
+
+export function toggleFilterDropdown(listType: InventoryListType) {
+  const dropdown = document.getElementById(listType + 'Filter');
+  if (!dropdown) return;
   const isShowing = dropdown.classList.contains('show');
 
   // Close all other dropdowns
@@ -196,41 +416,59 @@ export function toggleFilterDropdown(listType) {
 
   // Toggle current dropdown
   if (!isShowing) {
+    renderFilterDropdown(listType);
     dropdown.classList.add('show');
   }
 }
 
-export function filterItems(listType, filterType) {
-  currentFilters[listType] = filterType;
+export function filterItems(listType: InventoryListType, filterType: string) {
+  if (filterType === 'all') {
+    currentFilters[listType] = new Set(ALL_LEAF_FILTERS);
+  } else {
+    const group = INVENTORY_FILTER_GROUPS.find(g => g.id === filterType);
+    if (group) {
+      currentFilters[listType] = new Set(group.children.map(c => c.id));
+    } else {
+      currentFilters[listType] = new Set([filterType as InventoryLeafFilter]);
+    }
+  }
 
-  // Close dropdown
-  document.getElementById(listType + 'Filter').classList.remove('show');
-
-  // Update filter button appearance
-  updateFilterButtonAppearance(listType, filterType);
-
-  // Re-populate the inventory with the current filter
-  populateInventoryList(
-    document.getElementById(listType + 'List'),
-    characterRep[listType],
-    listType
-  );
+  document.getElementById(listType + 'Filter')?.classList.remove('show');
+  applyCurrentFilter(listType);
 }
 
-export function updateFilterButtonAppearance(listType, filterType) {
+export function updateFilterButtonAppearance(listType: InventoryListType, filterSelection: string | Set<InventoryLeafFilter>) {
   const filterButton = document.getElementById(`${listType}FilterBtn`);
+  if (!filterButton) return;
 
-  // Map filter types to their corresponding icons
-  const filterIcons = {
-    'all': '🔽',
-    'equipment': '𐂫',
-    'weapons': '⚔',
-    'potions': '🧪',
-    'scrolls': '📜'
+  const filterIcons: Record<string, string> = {
+    all: '🔽',
+    wearables: '🧥',
+    consumables: '⚗️',
+    equipment: '𐂫',
+    ...LEAF_ICON_MAP
   };
 
-  // Update the button icon based on the current filter
-  filterButton.textContent = filterIcons[filterType] || '🔽';
+  if (typeof filterSelection === 'string') {
+    filterButton.textContent = filterIcons[filterSelection] || '🔽';
+    return;
+  }
+
+  if (filterSelection.size === ALL_LEAF_FILTERS.length) {
+    filterButton.textContent = '🔽';
+    return;
+  }
+
+  if (filterSelection.size === 1) {
+    const [only] = Array.from(filterSelection);
+    filterButton.textContent = filterIcons[only] || '🔍';
+    return;
+  }
+
+  const matchedGroup = INVENTORY_FILTER_GROUPS.find(
+    g => g.children.length === filterSelection.size && g.children.every(c => filterSelection.has(c.id))
+  );
+  filterButton.textContent = matchedGroup ? matchedGroup.icon : '🔍';
 }
 
 // Close dropdowns when clicking outside
@@ -272,21 +510,6 @@ export function populateBodySlots(battleGear) {
     { name: 'Feet', possibleAmount: 1 },
     { name: 'Holy Symbol', possibleAmount: 1 }
   ];
-
-  const SLOT_ICONS = {
-    'Head': '🪖',
-    'Eyes': '👓',
-    'Neck': '📿',
-    'Torso': '👕',
-    'Body': '👘',
-    'Shoulders': '🧣',
-    'Arms': '🦾',
-    'Hands': '🧤',
-    'Fingers': '💍',
-    'Waist': '🎗',
-    'Feet': '🥾',
-    'Holy Symbol': '⛪'
-  };
 
   const assignedItems = new Set();
 

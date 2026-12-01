@@ -129,6 +129,10 @@ export class Item {
       currentRegistry.registerItem(this);
     }
   }
+  public get isShield(): boolean {
+    return false;
+  }
+
   get state() {
     return {
       name: this.name,
@@ -138,6 +142,7 @@ export class Item {
       isPotion: this.isPotion,
       isScroll: this.isScroll,
       isWeapon: this.isWeapon,
+      isShield: this.isShield,
       weight: this.weight,
       isWeightKnown: this.isWeightKnown,
       description: this.description
@@ -181,6 +186,10 @@ export class Armor extends Item {
   public maxDex: number | null = null;
   public attackPenalty: number = 0;
   public enhancement: number = 0;
+
+  public override get isShield(): boolean {
+    return this.armorType === 'Shield';
+  }
 
   constructor(name: string, amount = 1, description = '') {
     super(name, amount, description);
