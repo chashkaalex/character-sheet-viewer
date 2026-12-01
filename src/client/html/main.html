@@ -101,29 +101,43 @@
               </div>
               <div id="roundActionsBar" class="round-actions-bar" style="display: none;"></div>
               <div class="saves-grid">
-                <div class="save-item">
-                  <label>Armor Class:</label>
-                  <span id="acValue">-</span>
+                <div class="skill-card dashboard-summary-card">
+                  <div class="skill-card-info">
+                    <div class="skill-card-name">Armor Class</div>
+                  </div>
+                  <div class="dashboard-summary-pills">
+                    <div class="dashboard-summary-pill-group">
+                      <span id="acValue" class="skill-card-bonus dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">Normal</span>
+                    </div>
+                    <div class="dashboard-summary-pill-group">
+                      <span id="touchAcValue" class="skill-card-bonus dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">Touch</span>
+                    </div>
+                    <div class="dashboard-summary-pill-group">
+                      <span id="flatFootedAcValue" class="skill-card-bonus dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">FF</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="save-item">
-                  <label>Touch AC:</label>
-                  <span id="touchAcValue">-</span>
-                </div>
-                <div class="save-item">
-                  <label>Flat-Footed AC:</label>
-                  <span id="flatFootedAcValue">-</span>
-                </div>
-                <div class="save-item">
-                  <label>Fortitude:</label>
-                  <span id="fortBonus">-</span>
-                </div>
-                <div class="save-item">
-                  <label>Reflex:</label>
-                  <span id="refBonus">-</span>
-                </div>
-                <div class="save-item">
-                  <label>Will:</label>
-                  <span id="willBonus">-</span>
+                <div class="skill-card dashboard-summary-card">
+                  <div class="skill-card-info">
+                    <div class="skill-card-name">Saving Throws</div>
+                  </div>
+                  <div class="dashboard-summary-pills">
+                    <div class="dashboard-summary-pill-group">
+                      <span id="fortBonus" class="skill-card-bonus dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">Fort</span>
+                    </div>
+                    <div class="dashboard-summary-pill-group">
+                      <span id="refBonus" class="skill-card-bonus dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">Ref</span>
+                    </div>
+                    <div class="dashboard-summary-pill-group">
+                      <span id="willBonus" class="skill-card-bonus dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">Will</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="combat-grid">
