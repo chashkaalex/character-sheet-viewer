@@ -1223,6 +1223,14 @@
         align-items: start;
     }
 
+    .dashboard-summary-pills-1 {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-summary-pills-2 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
     .dashboard-summary-pill-group {
         display: flex;
         flex-direction: column;
@@ -1237,6 +1245,24 @@
         min-width: 44px;
         text-align: center;
         box-sizing: border-box;
+    }
+
+    .dashboard-summary-pill-text {
+        font-size: 1.05em;
+        line-height: 1.25;
+        padding: 6px 10px;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .init-bonus-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .dashboard-summary-pill-label {

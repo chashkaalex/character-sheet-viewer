@@ -142,18 +142,37 @@
                 </div>
               </div>
               <div class="combat-grid">
-                <div class="combat-item">
-                  <label>Speed:</label>
-                  <span id="speedValue">-</span>
+                <div class="ability-card dashboard-summary-card">
+                  <div class="ability-card-name">SPEED</div>
+                  <div class="dashboard-summary-pills dashboard-summary-pills-1">
+                    <div class="dashboard-summary-pill-group">
+                      <span id="speedValue" class="ability-card-mod dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">ft.</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="combat-item">
-                  <label>Load:</label>
-                  <span id="loadValue">-</span>
+                <div class="ability-card dashboard-summary-card">
+                  <div class="ability-card-name">LOAD</div>
+                  <div class="dashboard-summary-pills dashboard-summary-pills-1">
+                    <div class="dashboard-summary-pill-group">
+                      <span id="loadValue" class="ability-card-mod dashboard-summary-pill dashboard-summary-pill-text">-</span>
+                      <span class="dashboard-summary-pill-label">Weight</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="combat-item">
-                  <label>Init:</label>
-                  <span class="init-combined-value">(<span id="initBonusSign">+</span><span id="initBonus">-</span>)<span id="currentInit" onclick="onCurrentInitClick()" style="cursor: pointer;"
-                    title="Roll Initiative or click to enter/edit Combat">-</span></span>
+                <div class="ability-card dashboard-summary-card">
+                  <div class="ability-card-name">INITIATIVE</div>
+                  <div class="dashboard-summary-pills dashboard-summary-pills-2">
+                    <div class="dashboard-summary-pill-group">
+                      <span class="ability-card-mod dashboard-summary-pill init-bonus-pill"><span id="initBonusSign">+</span><span id="initBonus">-</span></span>
+                      <span class="dashboard-summary-pill-label">Bonus</span>
+                    </div>
+                    <div class="dashboard-summary-pill-group">
+                      <span id="currentInit" class="ability-card-mod dashboard-summary-pill" onclick="onCurrentInitClick()" style="cursor: pointer;"
+                        title="Roll Initiative or click to enter/edit Combat">-</span>
+                      <span class="dashboard-summary-pill-label">Current</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="weapon-section">

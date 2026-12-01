@@ -16,11 +16,13 @@ describe('Party Button, United Init Display, and Party Modal Rolz Room Link', ()
     expect(btnTag).not.toContain('passed-button');
   });
 
-  test('2. main.html unites Init Bonus and Current Init into a single Init: (+bonus)X item', () => {
+  test('2. main.html unites Init Bonus and Current Init into a single INITIATIVE card with Bonus and Current labels', () => {
     const html = fs.readFileSync(htmlPath, 'utf8');
     expect(html).not.toContain('<label>Init Bonus:</label>');
     expect(html).not.toContain('<label>Current Init:</label>');
-    expect(html).toContain('<label>Init:</label>');
+    expect(html).toContain('>INITIATIVE<');
+    expect(html).toContain('>Bonus<');
+    expect(html).toContain('>Current<');
     expect(html).toContain('id="initBonusSign"');
     expect(html).toContain('id="initBonus"');
     expect(html).toContain('id="currentInit"');
