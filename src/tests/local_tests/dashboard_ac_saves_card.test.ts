@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-describe('Dashboard Collapsed AC and Saves Cards', () => {
-  test('main.html renders AC and SAVES as two ability-card-style summary cards with all 6 value IDs', () => {
+describe('Dashboard Collapsed AC, Saves, Initiative, Speed, Load, and AoO Cards', () => {
+  test('main.html renders AC/SAVES/INITIATIVE in saves-grid, SPEED/LOAD/AOO in combat-grid, and stacked Special Attack card', () => {
     const mainHtmlPath = path.resolve(__dirname, '../../client/html/main.html');
     const html = fs.readFileSync(mainHtmlPath, 'utf-8');
 
@@ -11,12 +11,15 @@ describe('Dashboard Collapsed AC and Saves Cards', () => {
     const savesGridHtml = savesGridMatch![1];
 
     const summaryCards = savesGridHtml.match(/class="ability-card dashboard-summary-card"/g) || [];
-    expect(summaryCards).toHaveLength(2);
+    expect(summaryCards).toHaveLength(3);
 
     expect(savesGridHtml).toContain('>AC<');
     expect(savesGridHtml).toContain('>SAVES<');
+    expect(savesGridHtml).toContain('>INITIATIVE<');
+    expect(savesGridHtml).toContain('>Bonus<');
+    expect(savesGridHtml).toContain('>Current<');
 
-    ['acValue', 'touchAcValue', 'flatFootedAcValue', 'fortBonus', 'refBonus', 'willBonus'].forEach(id => {
+    ['acValue', 'touchAcValue', 'flatFootedAcValue', 'fortBonus', 'refBonus', 'willBonus', 'initBonusSign', 'initBonus', 'currentInit'].forEach(id => {
       expect(savesGridHtml).toContain(`id="${id}"`);
     });
 
@@ -28,12 +31,18 @@ describe('Dashboard Collapsed AC and Saves Cards', () => {
     expect(combatCards).toHaveLength(3);
     expect(combatGridHtml).toContain('>SPEED<');
     expect(combatGridHtml).toContain('>LOAD<');
-    expect(combatGridHtml).toContain('>INITIATIVE<');
-    expect(combatGridHtml).toContain('>Bonus<');
-    expect(combatGridHtml).toContain('>Current<');
+    expect(combatGridHtml).toContain('>AOO<');
 
-    ['speedValue', 'loadValue', 'initBonusSign', 'initBonus', 'currentInit'].forEach(id => {
+    ['speedValue', 'loadValue', 'attacksOfOpportunity'].forEach(id => {
       expect(combatGridHtml).toContain(`id="${id}"`);
     });
+
+    const specialAttackMatch = html.match(/<div class="special-attack-section">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*<div class="dashboard-controls-area">/);
+    expect(specialAttackMatch).not.toBeNull();
+    const specialHtml = specialAttackMatch![1];
+    expect(specialHtml).toContain('>SPECIAL ATTACK<');
+    expect(specialHtml).toContain('>BONUS<');
+    expect(specialHtml).toContain('id="specialAttackSelect"');
+    expect(specialHtml).toContain('id="specialAttackBonus"');
   });
 });

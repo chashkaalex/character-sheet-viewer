@@ -1596,7 +1596,7 @@
 
     .weapon-stats {
         display: flex;
-        justify-content: flex-start;
+        justify-content: space-evenly;
         align-items: flex-end;
         gap: 12px;
         padding: 0;
@@ -1644,7 +1644,6 @@
         align-items: flex-start;
         justify-content: center;
         gap: 4px;
-        margin-left: auto;
         align-self: center;
     }
 
@@ -1717,40 +1716,49 @@
         gap: 2px;
     }
 
-    /* Special Attack section styles */
+    /* Special Attack section styles (matches Weapon card design) */
     .special-attack-section {
         border: 2px solid var(--border-color);
-        background-color: var(--background-secondary);
-        padding: 15px;
+        background-color: var(--background-primary);
+        padding: 12px 14px;
         border-radius: 8px;
         margin-top: 15px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
     }
 
     .special-attack-row {
         display: flex;
-        align-items: center;
-        gap: 15px;
+        align-items: flex-end;
+        gap: 14px;
         flex-wrap: wrap;
     }
 
-    .special-attack-row label {
-        font-weight: bold;
-        color: var(--primary-color);
-        white-space: nowrap;
+    .special-attack-select-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
     }
 
     .special-attack-row select {
+        flex: 1;
         min-width: 0;
-        width: auto;
+        width: 100%;
         max-width: 100%;
-        padding: 8px 12px;
+        padding: 7px 10px;
         border: 1px solid var(--border-color);
-        border-radius: 4px;
+        border-radius: 6px;
         font-family: inherit;
         font-size: 1em;
         color: var(--text-color);
         background-color: var(--background-secondary);
         cursor: pointer;
+        box-sizing: border-box;
+    }
+
+    .special-attack-stats {
+        flex: 1 1 140px;
+        justify-content: space-evenly;
     }
 
     .special-attack-bonus {
@@ -2729,7 +2737,7 @@
     }
 
     .saves-grid {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
     }
 
     .combat-grid {
@@ -2737,7 +2745,7 @@
     }
 
     .weapon-select-group {
-        flex: 1 1 190px;
+        flex: 1 1 200px;
         min-width: 0;
         max-width: 100%;
     }
@@ -2751,7 +2759,7 @@
     .weapon-stats {
         flex: 2 1 320px;
         flex-wrap: wrap;
-        justify-content: flex-start;
+        justify-content: space-evenly;
         min-width: 0;
     }
 

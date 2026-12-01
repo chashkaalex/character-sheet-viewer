@@ -140,6 +140,20 @@
                     </div>
                   </div>
                 </div>
+                <div class="ability-card dashboard-summary-card">
+                  <div class="ability-card-name">INITIATIVE</div>
+                  <div class="dashboard-summary-pills dashboard-summary-pills-2">
+                    <div class="dashboard-summary-pill-group">
+                      <span class="ability-card-mod dashboard-summary-pill init-bonus-pill"><span id="initBonusSign">+</span><span id="initBonus">-</span></span>
+                      <span class="dashboard-summary-pill-label">Bonus</span>
+                    </div>
+                    <div class="dashboard-summary-pill-group">
+                      <span id="currentInit" class="ability-card-mod dashboard-summary-pill" onclick="onCurrentInitClick()" style="cursor: pointer;"
+                        title="Roll Initiative or click to enter/edit Combat">-</span>
+                      <span class="dashboard-summary-pill-label">Current</span>
+                    </div>
+                  </div>
+                </div>
               </div>
               <div class="combat-grid">
                 <div class="ability-card dashboard-summary-card">
@@ -161,16 +175,11 @@
                   </div>
                 </div>
                 <div class="ability-card dashboard-summary-card">
-                  <div class="ability-card-name">INITIATIVE</div>
-                  <div class="dashboard-summary-pills dashboard-summary-pills-2">
+                  <div class="ability-card-name">AOO</div>
+                  <div class="dashboard-summary-pills dashboard-summary-pills-1">
                     <div class="dashboard-summary-pill-group">
-                      <span class="ability-card-mod dashboard-summary-pill init-bonus-pill"><span id="initBonusSign">+</span><span id="initBonus">-</span></span>
-                      <span class="dashboard-summary-pill-label">Bonus</span>
-                    </div>
-                    <div class="dashboard-summary-pill-group">
-                      <span id="currentInit" class="ability-card-mod dashboard-summary-pill" onclick="onCurrentInitClick()" style="cursor: pointer;"
-                        title="Roll Initiative or click to enter/edit Combat">-</span>
-                      <span class="dashboard-summary-pill-label">Current</span>
+                      <span id="attacksOfOpportunity" class="ability-card-mod dashboard-summary-pill">-</span>
+                      <span class="dashboard-summary-pill-label">Per Round</span>
                     </div>
                   </div>
                 </div>
@@ -198,22 +207,22 @@
               </div>
               <div class="special-attack-section">
                 <div class="special-attack-row">
-                  <label for="specialAttackSelect">Special Attack:</label>
-                  <select id="specialAttackSelect" onchange="onSpecialAttackChange()">
-                    <option value="">Loading special attacks...</option>
-                  </select>
-                  <button type="button" id="pinSpecialAttackBtn" class="pin-fav-btn"
-                    onclick="toggleFavoriteSpecialAttack()" title="Pin as default Special Attack">☆</button>
-                  <span class="special-attack-bonus">
-                    <label>Bonus:</label>
-                    <span id="specialAttackBonus">-</span>
-                  </span>
-                  <span class="special-attack-separator" aria-hidden="true"></span>
-                  <span class="special-attack-bonus">
-                    <label>Attacks of Opportunity:</label>
-                    <span id="attacksOfOpportunity">-</span>
-
-                  </span>
+                  <div class="weapon-select-group special-attack-select-group">
+                    <label for="specialAttackSelect" class="weapon-field-label">SPECIAL ATTACK</label>
+                    <div class="special-attack-select-controls">
+                      <select id="specialAttackSelect" onchange="onSpecialAttackChange()">
+                        <option value="">Loading special attacks...</option>
+                      </select>
+                      <button type="button" id="pinSpecialAttackBtn" class="pin-fav-btn"
+                        onclick="toggleFavoriteSpecialAttack()" title="Pin as default Special Attack">☆</button>
+                    </div>
+                  </div>
+                  <div class="weapon-stats special-attack-stats">
+                    <div class="weapon-stat-item">
+                      <label class="weapon-field-label">BONUS</label>
+                      <span id="specialAttackBonus" class="ability-card-mod weapon-stat-pill">-</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
