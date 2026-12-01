@@ -1211,34 +1211,39 @@
     }
 
     .dashboard-summary-card {
-        flex-wrap: wrap;
+        padding: 10px 12px;
+        gap: 8px;
     }
 
     .dashboard-summary-pills {
-        display: flex;
-        align-items: flex-start;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        width: 100%;
         gap: 8px;
-        flex-shrink: 0;
+        align-items: start;
     }
 
     .dashboard-summary-pill-group {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 2px;
+        gap: 4px;
+        min-width: 0;
     }
 
     .dashboard-summary-pill {
-        font-size: 1.15em;
-        padding: 3px 9px;
-        min-width: 38px;
+        font-size: 1.55em;
+        padding: 3px 10px;
+        min-width: 44px;
+        text-align: center;
+        box-sizing: border-box;
     }
 
     .dashboard-summary-pill-label {
-        font-size: 0.72em;
+        font-size: 0.8em;
         color: #6b5b45;
         text-transform: uppercase;
-        letter-spacing: 0.03em;
+        letter-spacing: 0.04em;
         line-height: 1;
     }
 
