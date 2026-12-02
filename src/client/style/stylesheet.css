@@ -2736,12 +2736,9 @@
         min-width: 120px;
     }
 
-    .saves-grid {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-    }
-
+    .saves-grid,
     .combat-grid {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
     }
 
     .weapon-select-group {
