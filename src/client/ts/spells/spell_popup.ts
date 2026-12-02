@@ -128,10 +128,19 @@ export function renderTargetSelector(targetType: string | null): string {
   }
 
   if (targetType === 'MultipleCreatures' || targetType === 'Party') {
+    const allCheckboxHtml = otherMembers.length > 0
+      ? `
+          <label class="spell-target-option spell-target-all-option">
+            <input type="checkbox" name="spellTargetAll" value="All">
+            <strong>All</strong>
+          </label>
+        `
+      : '';
     return `
       <div class="spell-targets-container" data-target-type="${targetType}">
         <label class="spell-targets-title">Targets:</label>
         <div class="spell-targets-list">
+          ${allCheckboxHtml}
           <label class="spell-target-option">
             <input type="checkbox" name="spellTarget" value="Self">
             Self
@@ -588,10 +597,31 @@ export function setupPopupEventListeners(popup, slotData) {
     });
   }
 
-  // Target radio / checkbox changes
+  // Target radio / checkbox changes (including "All" toggle for Party / MultipleCreatures)
   popup.addEventListener('change', function (event: Event) {
-    const target = event.target as HTMLElement;
-    if (target && target.matches('input[name="spellTarget"]')) {
+    const target = event.target as HTMLInputElement | null;
+    if (!target) return;
+
+    if (target.matches('input[name="spellTargetAll"]')) {
+      const memberCheckboxes = popup.querySelectorAll('input[name="spellTarget"]');
+      memberCheckboxes.forEach((cb: HTMLInputElement) => {
+        if (!cb.disabled) {
+          cb.checked = target.checked;
+        }
+      });
+      target.indeterminate = false;
+      updateCastButton(popup);
+      return;
+    }
+
+    if (target.matches('input[name="spellTarget"]')) {
+      const allCheckbox = popup.querySelector('input[name="spellTargetAll"]') as HTMLInputElement | null;
+      if (allCheckbox) {
+        const memberCheckboxes = Array.from(popup.querySelectorAll('input[name="spellTarget"]')) as HTMLInputElement[];
+        const checkedCount = memberCheckboxes.filter(cb => cb.checked).length;
+        allCheckbox.checked = memberCheckboxes.length > 0 && checkedCount === memberCheckboxes.length;
+        allCheckbox.indeterminate = checkedCount > 0 && checkedCount < memberCheckboxes.length;
+      }
       updateCastButton(popup);
     }
   });

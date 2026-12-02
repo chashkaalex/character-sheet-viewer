@@ -564,7 +564,7 @@ export function OnUseAction(docId: string, actionName: string, rawTargets?: stri
   if (targets.includes('All')) {
     targets = ['Self', ...(character.partyMembers || [])];
   }
-  const selfNames = ['Self', character.name];
+  const selfNames = ['Self', character.name, character.partyNickname].filter(Boolean) as string[];
   const isTargetingSelf = targets.some(t => selfNames.includes(t));
   if (isTargetingSelf) {
     _addStatusToCharacter(docId, resolvedStatusName, duration);
