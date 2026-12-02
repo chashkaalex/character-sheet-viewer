@@ -7,6 +7,7 @@ import { renderRoundActionsUI } from './round_actions';
 import { addTooltip, UpdateValueAndTooltip } from './character/tooltip_rolz';
 import { populateInventory } from './character/inventory';
 import { renderSkillsSection } from './character/skills_ui';
+import { updateHpMeter } from './dashboard/hp';
 
 export * from './character/tooltip_rolz';
 export * from './character/inventory';
@@ -112,8 +113,13 @@ export function onCharacterRepresentation(response) {
   document.getElementById('hpCurrent').innerHTML = String(characterRep.hp.current);
   document.getElementById('hpMax').innerHTML = String(characterRep.hp.max);
   const hpMeter = document.getElementById('hpMeter') as HTMLMeterElement;
-  hpMeter.value = Math.max(0, characterRep.hp.current);
-  hpMeter.max = characterRep.hp.max;
+  updateHpMeter(
+    hpMeter,
+    characterRep.hp.current,
+    characterRep.hp.max,
+    characterRep.nonlethalDamage ?? 0,
+    characterRep.temporaryHp ?? 0
+  );
 
   const hpTempBadge = document.getElementById('hpTempBadge');
   if (hpTempBadge) {

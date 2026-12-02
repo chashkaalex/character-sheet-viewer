@@ -1,5 +1,153 @@
 import { characterRep } from '../state';
-import { onCharacterRepresentation } from '../character_script';
+import { addTooltip, onCharacterRepresentation } from '../character_script';
+
+export type HealthStateKey =
+  | 'healthy'
+  | 'wounded'
+  | 'critical'
+  | 'staggered'
+  | 'unconscious'
+  | 'disabled'
+  | 'dying'
+  | 'dead';
+
+export interface HealthStateInfo {
+  state: HealthStateKey;
+  label: string;
+  cssClass: string;
+  tooltip: string;
+}
+
+const HP_STATE_CLASSES: string[] = [
+  'hp-state-healthy',
+  'hp-state-wounded',
+  'hp-state-critical',
+  'hp-state-staggered',
+  'hp-state-unconscious',
+  'hp-state-disabled',
+  'hp-state-dying',
+  'hp-state-dead'
+];
+
+/**
+ * Resolves the D&D 3.5e health state (PHB p. 145-146) and descriptive tooltip
+ * from current HP, max HP, nonlethal damage, and temporary HP.
+ */
+export function getHealthStateInfo(
+  currentHp: number,
+  maxHp: number,
+  nonlethalDamage = 0,
+  temporaryHp = 0
+): HealthStateInfo {
+  const safeMax = Math.max(1, maxHp);
+  const pct = Math.max(0, Math.round((currentHp / safeMax) * 100));
+  const extras: string[] = [];
+  if (temporaryHp > 0) extras.push(`+${temporaryHp} temp HP`);
+  if (nonlethalDamage > 0) extras.push(`${nonlethalDamage} nonlethal`);
+  const extraStr = extras.length > 0 ? ` [${extras.join(', ')}]` : '';
+  const summary = `${currentHp}/${maxHp} HP (${pct}%)${extraStr}`;
+
+  if (currentHp <= -10) {
+    return {
+      state: 'dead',
+      label: 'Dead',
+      cssClass: 'hp-state-dead',
+      tooltip: `Dead — ${summary}\nAt -10 HP or lower, the character is dead. Requires Raise Dead, Resurrection, or similar magic to return to life (PHB p. 145).`
+    };
+  }
+
+  if (currentHp <= -1) {
+    return {
+      state: 'dying',
+      label: 'Dying',
+      cssClass: 'hp-state-dying',
+      tooltip: `Dying — ${summary}\nUnconscious and near death (-1 to -9 HP). Lose 1 HP each round unless stabilized (10% chance per round, DC 15 Heal check, or any magical healing). At -10 HP the character dies (PHB p. 145).`
+    };
+  }
+
+  if (currentHp === 0) {
+    return {
+      state: 'disabled',
+      label: 'Disabled',
+      cssClass: 'hp-state-disabled',
+      tooltip: `Disabled — ${summary}\nAt 0 HP you may take only a single move or standard action each round (not both, nor full-round actions). Performing a standard (strenuous) action deals 1 point of damage after the action, dropping you to -1 HP and Dying (PHB p. 145).`
+    };
+  }
+
+  if (nonlethalDamage > currentHp) {
+    return {
+      state: 'unconscious',
+      label: 'Unconscious (Nonlethal)',
+      cssClass: 'hp-state-unconscious',
+      tooltip: `Unconscious — ${summary}\nNonlethal damage exceeds current HP. You fall unconscious and are helpless (Dex 0, -4 AC vs. melee) until nonlethal damage is healed below current HP (PHB p. 146).`
+    };
+  }
+
+  if (nonlethalDamage > 0 && nonlethalDamage === currentHp) {
+    return {
+      state: 'staggered',
+      label: 'Staggered (Nonlethal)',
+      cssClass: 'hp-state-staggered',
+      tooltip: `Staggered — ${summary}\nNonlethal damage equals current HP. You may take only a single move action or standard action each round, not both (nor full-round actions) (PHB p. 146).`
+    };
+  }
+
+  const ratio = currentHp / safeMax;
+  if (ratio <= 0.25) {
+    return {
+      state: 'critical',
+      label: 'Critically Wounded',
+      cssClass: 'hp-state-critical',
+      tooltip: `Critically Wounded — ${summary}\nSeverely injured (25% HP or less). Still able to act normally, but at 0 HP you become Disabled and at -1 to -9 HP you are Dying (PHB p. 145).`
+    };
+  }
+
+  if (ratio <= 0.5) {
+    return {
+      state: 'wounded',
+      label: 'Wounded',
+      cssClass: 'hp-state-wounded',
+      tooltip: `Wounded — ${summary}\nAt or below half hit points. In D&D 3.5e you suffer no combat penalties while above 0 HP (PHB p. 145).`
+    };
+  }
+
+  return {
+    state: 'healthy',
+    label: 'Healthy',
+    cssClass: 'hp-state-healthy',
+    tooltip: `Healthy — ${summary}\nUnimpaired. No hit point penalties (PHB p. 145).`
+  };
+}
+
+/**
+ * Updates the HP <meter> thresholds, color state class, and PHB tooltip.
+ */
+export function updateHpMeter(
+  hpMeter: HTMLMeterElement | null,
+  currentHp: number,
+  maxHp: number,
+  nonlethalDamage = 0,
+  temporaryHp = 0
+): HealthStateInfo {
+  const info = getHealthStateInfo(currentHp, maxHp, nonlethalDamage, temporaryHp);
+  if (!hpMeter) return info;
+
+  const safeMax = Math.max(1, maxHp);
+  hpMeter.min = 0;
+  hpMeter.max = safeMax;
+  hpMeter.value = Math.max(0, Math.min(safeMax, currentHp));
+  hpMeter.optimum = safeMax;
+  hpMeter.high = safeMax * 0.5;
+  hpMeter.low = safeMax * 0.25;
+
+  if (hpMeter.classList) {
+    hpMeter.classList.remove(...HP_STATE_CLASSES);
+    hpMeter.classList.add(info.cssClass);
+  }
+
+  addTooltip(hpMeter, info.tooltip);
+  return info;
+}
 
 export function PromprForPositiveInteger(message) {
   const amount = prompt(message, '1');
