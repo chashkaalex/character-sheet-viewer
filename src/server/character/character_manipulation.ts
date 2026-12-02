@@ -8,7 +8,15 @@ import { adapter } from './adapter_selector';
 declare let require: any;
 
 import { ClassesData } from '../classes_data/classes_general_data';
-import { resolveSpellDuration, SpellsData, SpellTarget } from './spells';
+import {
+  resolveSpellDuration,
+  SpellsData,
+  SpellTarget,
+  ParseMetamagicSpellName,
+  GetMetamagicSlotAdjustment,
+  IsValidSpontaneousConversion,
+  GetSpellData
+} from './spells';
 import { ActionsData, getActionDailyPoolState, NumberAction } from './actions/actions_effects';
 import { GetScriptProperty } from '../services/gdoc_utilities';
 import { sanitizeDbLink } from './parser_utils';
@@ -393,7 +401,42 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
     return character;
   }
 
-  const spellObject = SpellsData[slotData.spellName] || {
+  const spellCasterClassData = character.spellCasting.GetSpellCasterClassData(slotData.casterClassName);
+  if (!spellCasterClassData) {
+    return new CharacterError(`${character.name} does not have a spell caster class data for ${slotData.casterClassName}`);
+  }
+
+  const classData = ClassesData.get(slotData.casterClassName);
+  const isSpontaneous = classData && classData.spellCastingData && classData.spellCastingData.preparation === 'Spontaneous';
+
+  // Parse metamagic tags from spellName and merge with explicit slotData.metamagicMods
+  const parsedMeta = ParseMetamagicSpellName(slotData.spellName);
+  const mergedMetamagicMods: string[] = [...parsedMeta.metamagicMods];
+  if (Array.isArray(slotData.metamagicMods)) {
+    slotData.metamagicMods.forEach(mod => {
+      if (mod && !mergedMetamagicMods.some(m => m.toLowerCase() === mod.toLowerCase())) {
+        mergedMetamagicMods.push(mod);
+      }
+    });
+  }
+
+  // Validate spontaneous conversion (Cleric Cure/Inflict, Druid Summon Nature's Ally)
+  let effectiveSpellName = parsedMeta.baseSpellName;
+  if (slotData.spontaneousConvertTo) {
+    if (isSpontaneous) {
+      return new CharacterError(`${slotData.casterClassName} is a spontaneous caster and does not convert prepared slots`);
+    }
+    if (String(slotData.spellLevel).toLowerCase().includes('domain')) {
+      return new CharacterError('Domain spell slots cannot be spontaneously converted');
+    }
+    const slotLevelNum = parseInt(String(slotData.spellLevel), 10);
+    if (isNaN(slotLevelNum) || !IsValidSpontaneousConversion(slotData.casterClassName, slotLevelNum, String(slotData.spellLevel), slotData.spontaneousConvertTo)) {
+      return new CharacterError(`${slotData.spontaneousConvertTo} is not a valid spontaneous conversion for ${slotData.casterClassName} level ${slotData.spellLevel}`);
+    }
+    effectiveSpellName = ParseMetamagicSpellName(slotData.spontaneousConvertTo).baseSpellName;
+  }
+
+  const spellObject = GetSpellData(effectiveSpellName) || {
     range: 'Close',
     target: SpellTarget.OneCreature,
     durationFormula: '1 min/level' as const,
@@ -404,25 +447,46 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
   const selfNames = ['Self', character.name, character.partyNickname].filter(Boolean) as string[];
   const isTargetingSelf = targets.some(t => selfNames.includes(t));
 
-  const spellCasterClassData = character.spellCasting.GetSpellCasterClassData(slotData.casterClassName);
-  if (!spellCasterClassData) {
-    return new CharacterError(`${character.name} does not have a spell caster class data for ${slotData.casterClassName}`);
-  }
-
-  const classData = ClassesData.get(slotData.casterClassName);
-  const isSpontaneous = classData && classData.spellCastingData && classData.spellCastingData.preparation === 'Spontaneous';
+  let slotDataForConsumption: SpellSlotData = slotData;
 
   if (!isSpontaneous) {
     if (!character.spellCasting.IsSpellPrepared(slotData.casterClassName, slotData.spellName, slotData.spellLevel)) {
       return new CharacterError('Spell not prepared');
     }
+    const classAndLevelSpells = spellCasterClassData.preparedSpells[slotData.spellLevel];
+    if (!classAndLevelSpells || classAndLevelSpells.length === 0) {
+      return new CharacterError(`No level ${slotData.spellLevel} spell slots found for ${slotData.casterClassName}`);
+    }
+  } else {
+    // Spontaneous caster: applying metamagic consumes a higher-level slot (PHB p. 88)
+    let targetSlotLevel = String(slotData.spellLevel);
+    if (mergedMetamagicMods.length > 0 && targetSlotLevel !== 'songs') {
+      const baseLevelNum = parseInt(targetSlotLevel, 10);
+      if (!isNaN(baseLevelNum)) {
+        const { slotAdjustment } = GetMetamagicSlotAdjustment(mergedMetamagicMods);
+        targetSlotLevel = String(baseLevelNum + slotAdjustment);
+      }
+    }
+    const targetLevelSlots = spellCasterClassData.preparedSpells[targetSlotLevel];
+    if (!targetLevelSlots || targetLevelSlots.length === 0 || !targetLevelSlots.some(s => !s.isUsed)) {
+      return new CharacterError(`No level ${targetSlotLevel} spell slots remaining for ${slotData.casterClassName}`);
+    }
+    slotDataForConsumption = {
+      ...slotData,
+      spellLevel: targetSlotLevel
+    };
   }
 
-  const duration = resolveSpellDuration(spellObject, spellCasterClassData, character);
-
-  const classAndLevelSpells = spellCasterClassData.preparedSpells[slotData.spellLevel];
-  if (!classAndLevelSpells || classAndLevelSpells.length === 0) {
-    return new CharacterError(`No level ${slotData.spellLevel} spell slots found for ${slotData.casterClassName}`);
+  let duration = resolveSpellDuration(spellObject, spellCasterClassData, character);
+  const isExtended = mergedMetamagicMods.some(m => m.toLowerCase() === 'extended');
+  if (
+    isExtended &&
+    duration > 0 &&
+    spellObject.durationFormula !== 'instantaneous' &&
+    spellObject.durationFormula !== 'permanent' &&
+    spellObject.durationFormula !== 'concentration'
+  ) {
+    duration *= 2;
   }
 
   const spellCastingData = classData && classData.spellCastingData;
@@ -430,14 +494,14 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
     return new CharacterError(`ConsumeSpellSlot method not implemented for caster class ${slotData.casterClassName}`);
   }
 
-  const result = spellCastingData.ConsumeSpellSlot(docId, slotData, adapter);
+  const result = spellCastingData.ConsumeSpellSlot(docId, slotDataForConsumption, adapter);
   if (!result.success) {
     console.error('Failed to cast spell:', result.error);
     return new CharacterError(`Failed to cast spell: ${result.error}`);
   }
 
   const context = {
-    statusName: spellObject.statusName || slotData.spellName,
+    statusName: spellObject.statusName || effectiveSpellName,
     duration: duration
   };
 
@@ -447,6 +511,37 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
     removeStatus: (statusName: string) => _removeStatusFromCharacter(docId, statusName)
   };
   character.manipulationCallbacks.OnCastSpell.forEach(cb => cb(character, slotData, context, helpers));
+
+  // Spell healing integration (Cure spells & Heal on Self when rolzRoomId is set)
+  let healingMessage: string | undefined;
+  if (isTargetingSelf && spellObject.healFormula && character.rolzRoomId && character.rolzRoomId.trim() !== '') {
+    let effectiveCl = character.spellCasting.GetEffectiveCasterLevel(slotData.casterClassName, spellObject.school, character);
+    // Healing domain granted power (PHB p. 187): +1 caster level for healing spells
+    if (spellObject.isHealingSpell && slotData.casterClassName === 'Cleric' && spellCasterClassData.domains?.includes('Healing')) {
+      effectiveCl += 1;
+    }
+    const formula = spellObject.healFormula(effectiveCl);
+    let healedRollTotal: number | null = null;
+    let rollDetail = formula;
+    if (/^\d+$/.test(formula.trim())) {
+      healedRollTotal = parseInt(formula.trim(), 10);
+    } else {
+      const roll = RollWithRolz(character.rolzRoomId, formula, character.name, effectiveSpellName);
+      if (roll) {
+        healedRollTotal = roll.total;
+        rollDetail = roll.detail;
+      }
+    }
+    if (healedRollTotal !== null) {
+      const oldHp = character.hp.current;
+      const healRes = UpdateHp(docId, healedRollTotal, 'cure');
+      if (!(healRes instanceof CharacterError)) {
+        const newHp = healRes.hp.current;
+        const healedAmount = newHp - oldHp;
+        healingMessage = `Cast ${effectiveSpellName}. Healed for ${healedAmount} HP (${rollDetail}). HP is now ${newHp}/${healRes.hp.max}.`;
+      }
+    }
+  }
 
   // Apply to self if targeted
   if (isTargetingSelf) {
@@ -460,7 +555,11 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
   const remoteTargets = targets.filter(t => !selfNames.includes(t));
   pushStatusToRemoteTargets(character, remoteTargets, context.statusName, context.duration);
 
-  return GetCharacterRepByDocId(docId);
+  const updatedRep = GetCharacterRepByDocId(docId);
+  if (!(updatedRep instanceof CharacterError) && healingMessage) {
+    updatedRep.mutationMessage = healingMessage;
+  }
+  return updatedRep;
 }
 
 /**

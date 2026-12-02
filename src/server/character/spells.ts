@@ -62,6 +62,212 @@ export interface SpellData {
   range: SpellRange;
   target: SpellTarget;
   requiresWeaponSelection?: boolean;
+  healFormula?: (casterLevel: number) => string;
+  isHealingSpell?: boolean;
+}
+
+export interface MetamagicDefinition {
+  tag: string;
+  featName: string;
+  slotAdjustment: number;
+}
+
+export const METAMAGIC_DEFINITIONS: Record<string, MetamagicDefinition> = {
+  extended: { tag: 'Extended', featName: 'Extend Spell', slotAdjustment: 1 },
+  silent: { tag: 'Silent', featName: 'Silent Spell', slotAdjustment: 1 },
+  still: { tag: 'Still', featName: 'Still Spell', slotAdjustment: 1 },
+  enlarged: { tag: 'Enlarged', featName: 'Enlarge Spell', slotAdjustment: 1 },
+  empowered: { tag: 'Empowered', featName: 'Empower Spell', slotAdjustment: 2 },
+  maximized: { tag: 'Maximized', featName: 'Maximize Spell', slotAdjustment: 3 },
+  widened: { tag: 'Widened', featName: 'Widen Spell', slotAdjustment: 3 },
+  quickened: { tag: 'Quickened', featName: 'Quicken Spell', slotAdjustment: 4 },
+  heightened: { tag: 'Heightened', featName: 'Heighten Spell', slotAdjustment: 1 }
+};
+
+export interface ParsedMetamagicSpell {
+  baseSpellName: string;
+  metamagicMods: string[];
+  slotAdjustment: number;
+  heightenBonus: number;
+  nonHeightenAdjustment: number;
+}
+
+export function ParseMetamagicSpellName(spellText: string): ParsedMetamagicSpell {
+  if (typeof spellText !== 'string') {
+    return { baseSpellName: '', metamagicMods: [], slotAdjustment: 0, heightenBonus: 0, nonHeightenAdjustment: 0 };
+  }
+  let remaining = spellText.trim();
+  const metamagicMods: string[] = [];
+  let slotAdjustment = 0;
+  let heightenBonus = 0;
+  let nonHeightenAdjustment = 0;
+
+  while (remaining.startsWith('[')) {
+    const closeIdx = remaining.indexOf(']');
+    if (closeIdx === -1) break;
+    const rawInside = remaining.slice(1, closeIdx).trim();
+    const parts = rawInside.split(',').map(p => p.trim()).filter(Boolean);
+    if (parts.length === 0) break;
+
+    let allRecognized = true;
+    const parsedBatch: Array<{ canonicalTag: string; adj: number; isHeighten: boolean }> = [];
+
+    for (const part of parts) {
+      const heightenMatch = part.match(/^Heightened(?:\s*\+?(\d+))?$/i);
+      if (heightenMatch) {
+        const bonus = heightenMatch[1] ? Math.max(1, parseInt(heightenMatch[1], 10)) : 1;
+        parsedBatch.push({
+          canonicalTag: heightenMatch[1] ? `Heightened +${bonus}` : 'Heightened',
+          adj: bonus,
+          isHeighten: true
+        });
+        continue;
+      }
+
+      const key = part.toLowerCase();
+      const def = METAMAGIC_DEFINITIONS[key];
+      if (def) {
+        parsedBatch.push({
+          canonicalTag: def.tag,
+          adj: def.slotAdjustment,
+          isHeighten: false
+        });
+      } else {
+        allRecognized = false;
+        break;
+      }
+    }
+
+    if (!allRecognized) break;
+
+    for (const item of parsedBatch) {
+      metamagicMods.push(item.canonicalTag);
+      slotAdjustment += item.adj;
+      if (item.isHeighten) {
+        heightenBonus += item.adj;
+      } else {
+        nonHeightenAdjustment += item.adj;
+      }
+    }
+    remaining = remaining.slice(closeIdx + 1).trim();
+  }
+
+  return {
+    baseSpellName: remaining,
+    metamagicMods,
+    slotAdjustment,
+    heightenBonus,
+    nonHeightenAdjustment
+  };
+}
+
+export function GetMetamagicSlotAdjustment(metamagicMods: string[]): {
+  slotAdjustment: number;
+  heightenBonus: number;
+  nonHeightenAdjustment: number;
+} {
+  let slotAdjustment = 0;
+  let heightenBonus = 0;
+  let nonHeightenAdjustment = 0;
+  for (const mod of metamagicMods) {
+    const parsed = ParseMetamagicSpellName(`[${mod}]`);
+    slotAdjustment += parsed.slotAdjustment;
+    heightenBonus += parsed.heightenBonus;
+    nonHeightenAdjustment += parsed.nonHeightenAdjustment;
+  }
+  return { slotAdjustment, heightenBonus, nonHeightenAdjustment };
+}
+
+export function GetCharacterAvailableMetamagic(character: Readonly<ICharacter> | null | undefined): MetamagicDefinition[] {
+  if (!character) return [];
+  if (typeof (character as any).hasFeat === 'function') {
+    return Object.values(METAMAGIC_DEFINITIONS).filter(def => (character as any).hasFeat(def.featName));
+  }
+  if (!Array.isArray(character.feats)) return [];
+  const featSet = new Set<string>();
+  character.feats.forEach((f: any) => {
+    if (typeof f === 'string') {
+      featSet.add(f.trim().toLowerCase());
+    } else if (Array.isArray(f)) {
+      f.forEach((e: any) => {
+        if (e && typeof e.status === 'string') {
+          featSet.add(e.status.trim().toLowerCase());
+        }
+      });
+    } else if (f && typeof f.name === 'string') {
+      featSet.add(f.name.trim().toLowerCase());
+    }
+  });
+  return Object.values(METAMAGIC_DEFINITIONS).filter(def => featSet.has(def.featName.toLowerCase()));
+}
+
+export const CLERIC_SPONTANEOUS_CURE_SPELLS: Record<number, string> = {
+  0: 'Cure Minor Wounds',
+  1: 'Cure Light Wounds',
+  2: 'Cure Moderate Wounds',
+  3: 'Cure Serious Wounds',
+  4: 'Cure Critical Wounds',
+  5: 'Cure Light Wounds, Mass',
+  6: 'Cure Moderate Wounds, Mass',
+  7: 'Cure Serious Wounds, Mass',
+  8: 'Cure Critical Wounds, Mass'
+};
+
+export const CLERIC_SPONTANEOUS_INFLICT_SPELLS: Record<number, string> = {
+  0: 'Inflict Minor Wounds',
+  1: 'Inflict Light Wounds',
+  2: 'Inflict Moderate Wounds',
+  3: 'Inflict Serious Wounds',
+  4: 'Inflict Critical Wounds',
+  5: 'Inflict Light Wounds, Mass',
+  6: 'Inflict Moderate Wounds, Mass',
+  7: 'Inflict Serious Wounds, Mass',
+  8: 'Inflict Critical Wounds, Mass'
+};
+
+export const DRUID_SPONTANEOUS_SNA_SPELLS: Record<number, string> = {
+  1: 'Summon Nature\'s Ally I',
+  2: 'Summon Nature\'s Ally II',
+  3: 'Summon Nature\'s Ally III',
+  4: 'Summon Nature\'s Ally IV',
+  5: 'Summon Nature\'s Ally V',
+  6: 'Summon Nature\'s Ally VI',
+  7: 'Summon Nature\'s Ally VII',
+  8: 'Summon Nature\'s Ally VIII',
+  9: 'Summon Nature\'s Ally IX'
+};
+
+export function GetSpontaneousConversionOptions(
+  casterClassName: string,
+  spellLevel: number,
+  spellLevelName: string
+): string[] {
+  if (spellLevelName.toLowerCase().includes('domain')) {
+    return [];
+  }
+  const options: string[] = [];
+  if (casterClassName === 'Cleric') {
+    for (let lvl = spellLevel; lvl >= 0; lvl--) {
+      if (CLERIC_SPONTANEOUS_CURE_SPELLS[lvl]) options.push(CLERIC_SPONTANEOUS_CURE_SPELLS[lvl]);
+      if (CLERIC_SPONTANEOUS_INFLICT_SPELLS[lvl]) options.push(CLERIC_SPONTANEOUS_INFLICT_SPELLS[lvl]);
+    }
+  } else if (casterClassName === 'Druid') {
+    for (let lvl = spellLevel; lvl >= 1; lvl--) {
+      if (DRUID_SPONTANEOUS_SNA_SPELLS[lvl]) options.push(DRUID_SPONTANEOUS_SNA_SPELLS[lvl]);
+    }
+  }
+  return options;
+}
+
+export function IsValidSpontaneousConversion(
+  casterClassName: string,
+  spellLevel: number,
+  spellLevelName: string,
+  targetSpell: string
+): boolean {
+  const options = GetSpontaneousConversionOptions(casterClassName, spellLevel, spellLevelName);
+  const normTarget = normalizeQuotes(targetSpell).trim().toLowerCase();
+  return options.some(opt => normalizeQuotes(opt).toLowerCase() === normTarget);
 }
 
 export function resolveSpellDuration(
@@ -489,6 +695,12 @@ const SpellsData: Record<string, SpellData> = {
   'Cure Light Wounds': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `1d8+${Math.min(cl, 5)}`,
     calculateDuration: function (_spellCasting) {
       return 1;
     }
@@ -572,6 +784,8 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'Will half (harmless)',
     sr: true,
     durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `2d8+${Math.min(cl, 10)}`,
     calculateDuration: function (_spellCasting) {
       return 1;
     }
@@ -605,6 +819,8 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'Will half (harmless)',
     sr: true,
     durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `3d8+${Math.min(cl, 15)}`,
     calculateDuration: function (_spellCasting) {
       return 1;
     }
@@ -1239,31 +1455,262 @@ const SpellsData: Record<string, SpellData> = {
     calculateDuration: function (_spellCasterClassData) {
       return 1;
     }
+  },
+  'Cure Minor Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: () => '1',
+    calculateDuration: () => 1
+  },
+  'Cure Critical Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `4d8+${Math.min(cl, 20)}`,
+    calculateDuration: () => 1
+  },
+  'Cure Light Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `1d8+${Math.min(cl, 25)}`,
+    calculateDuration: () => 1
+  },
+  'Cure Moderate Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `2d8+${Math.min(cl, 30)}`,
+    calculateDuration: () => 1
+  },
+  'Cure Serious Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `3d8+${Math.min(cl, 35)}`,
+    calculateDuration: () => 1
+  },
+  'Cure Critical Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'Will half (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `4d8+${Math.min(cl, 40)}`,
+    calculateDuration: () => 1
+  },
+  'Heal': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Will negates (harmless)',
+    sr: true,
+    durationFormula: 'instantaneous',
+    isHealingSpell: true,
+    healFormula: (cl: number) => `${Math.min(cl * 10, 150)}`,
+    calculateDuration: () => 1
+  },
+  'Inflict Minor Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Necromancy',
+    savingThrow: 'Will negates',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Light Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Moderate Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Serious Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Critical Wounds': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Light Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Moderate Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Serious Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Inflict Critical Wounds, Mass': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Necromancy',
+    savingThrow: 'Will half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Summon Nature\'s Ally I': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally II': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally III': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally IV': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally V': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally VI': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally VII': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally VIII': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Summon Nature\'s Ally IX': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
   }
 };
 
 export function GetSpellData(spellName: string): SpellData | null {
-  return SpellsData[spellName] || null;
+  const { baseSpellName } = ParseMetamagicSpellName(spellName);
+  return SpellsData[baseSpellName] || SpellsData[spellName] || null;
 }
 
 export function GetSpellTarget(spellName: string): SpellTarget | null {
-  return SpellsData[spellName]?.target || null;
+  return GetSpellData(spellName)?.target || null;
 }
 
 export function GetSpellRange(spellName: string): SpellRange | null {
-  return SpellsData[spellName]?.range || null;
+  return GetSpellData(spellName)?.range || null;
 }
 
 export function GetSpellRequiresWeaponSelection(spellName: string): boolean {
-  return Boolean(SpellsData[spellName]?.requiresWeaponSelection);
+  return Boolean(GetSpellData(spellName)?.requiresWeaponSelection);
 }
 
 export function GetSpellSchool(spellName: string): SpellSchool | null {
-  return SpellsData[spellName]?.school || null;
+  return GetSpellData(spellName)?.school || null;
 }
 
 export function GetSpellSavingThrow(spellName: string): string | null {
-  return SpellsData[spellName]?.savingThrow || null;
+  return GetSpellData(spellName)?.savingThrow || null;
 }
 
 export function isOffensiveSavingThrow(savingThrow?: string | null): boolean {
@@ -1282,12 +1729,16 @@ export function calculateSpellSaveDc(
   spellName: string
 ): { saveDc: number | null; saveDcString: string | null } {
   if (!spellName) return { saveDc: null, saveDcString: null };
-  const spellData = SpellsData[spellName];
+  const parsedMeta = ParseMetamagicSpellName(spellName);
+  const spellData = SpellsData[parsedMeta.baseSpellName] || SpellsData[spellName];
   if (!spellData || !isOffensiveSavingThrow(spellData.savingThrow)) {
     return { saveDc: null, saveDcString: null };
   }
 
-  const levelNum = Math.max(0, isNaN(spellLevel) ? 0 : spellLevel);
+  // Per D&D 3.5 PHB p. 88 & 95: only Heighten Spell raises effective spell level for Save DC;
+  // other metamagic feats occupy a higher slot without raising the Save DC.
+  const rawLevelNum = Math.max(0, isNaN(spellLevel) ? 0 : spellLevel);
+  const levelNum = Math.max(0, rawLevelNum - parsedMeta.nonHeightenAdjustment);
   const abilityMod = casterClassData.ability ? casterClassData.ability.modifier : 0;
   const abilityName = casterClassData.ability ? casterClassData.ability.name : 'Ability';
 
@@ -1425,6 +1876,7 @@ class SpellCasting {
 
   public get state(): any {
     return {
+      availableMetamagic: GetCharacterAvailableMetamagic(this.characterRef),
       classSpellCastingData: Array.from(this.classSpellCastingData.entries())
         .map(([className, casterClassData]) => ({
           className: className,
@@ -1463,6 +1915,7 @@ class SpellCasting {
           preparedSpells: Object.fromEntries(
             Object.entries(casterClassData.preparedSpells).map(([level, spells]) => {
               const levelNum = parseInt(level, 10) || 0;
+              const conversionOptions = GetSpontaneousConversionOptions(className, levelNum, level);
               return [
                 level,
                 spells.map(({ spellName, isUsed, isEmpty, isValid }) => {
@@ -1471,6 +1924,7 @@ class SpellCasting {
                   const { saveDc, saveDcString } = spellName
                     ? calculateSpellSaveDc(this.characterRef, casterClassData, levelNum, spellName)
                     : { saveDc: null, saveDcString: null };
+                  const parsedMeta = spellName ? ParseMetamagicSpellName(spellName) : null;
                   return {
                     spell: spellName,
                     used: isUsed,
@@ -1483,6 +1937,8 @@ class SpellCasting {
                     savingThrow: spellName ? GetSpellSavingThrow(spellName) : null,
                     saveDc,
                     saveDcString,
+                    metamagicMods: parsedMeta && parsedMeta.metamagicMods.length > 0 ? parsedMeta.metamagicMods : undefined,
+                    spontaneousConversionOptions: conversionOptions.length > 0 ? conversionOptions : undefined,
                     requiresWeaponSelection: spellName ? GetSpellRequiresWeaponSelection(spellName) : false
                   };
                 })
@@ -1583,7 +2039,7 @@ export function ExtractAndValidateSpell(
   spellLevelName: string,
   spellLineText: string,
   domains: string[]
-): { extractedName: string; isValid: boolean } {
+): { extractedName: string; isValid: boolean; baseSpellName?: string; metamagicMods?: string[]; slotAdjustment?: number } {
   if (typeof spellLineText !== 'string') {
     return { extractedName: '', isValid: false };
   }
@@ -1592,23 +2048,39 @@ export function ExtractAndValidateSpell(
     return { extractedName: '', isValid: true };
   }
 
+  const parsedMeta = ParseMetamagicSpellName(cleanLine);
+  const effectiveLine = parsedMeta.baseSpellName;
+  const maxAllowedBaseLevel = spellLevel - parsedMeta.slotAdjustment;
+
+  if (parsedMeta.metamagicMods.length > 0 && (effectiveLine === '' || maxAllowedBaseLevel < 0)) {
+    return {
+      extractedName: cleanLine,
+      isValid: false,
+      baseSpellName: effectiveLine,
+      metamagicMods: parsedMeta.metamagicMods,
+      slotAdjustment: parsedMeta.slotAdjustment
+    };
+  }
+
   const classData = ClassesData.get(casterClassName);
   const hasStaticSpells = classData && classData.spellCastingData && classData.spellCastingData.spells && Object.keys(classData.spellCastingData.spells).length > 0;
 
   let candidateSpells: string[] = [];
 
   if (hasStaticSpells) {
-    // Prepared caster: must be in the class static list/domains AND exist in SpellsData
+    // Prepared caster: must be in the class static list/domains AND fit within (spellLevel - slotAdjustment)
     const casterClassSpells = classData!.spellCastingData!.spells!;
     const correctSpells: string[] = [];
     if (spellLevelName.includes('domain')) {
-      domains.forEach(domain => {
-        if (classData!.domainsData && classData!.domainsData[domain]) {
-          correctSpells.push(...classData!.domainsData[domain].spells.slice(0, spellLevel));
-        }
-      });
+      if (maxAllowedBaseLevel >= 1) {
+        domains.forEach(domain => {
+          if (classData!.domainsData && classData!.domainsData[domain]) {
+            correctSpells.push(...classData!.domainsData[domain].spells.slice(0, maxAllowedBaseLevel));
+          }
+        });
+      }
     } else {
-      for (let level = 0; level <= spellLevel; level++) {
+      for (let level = 0; level <= maxAllowedBaseLevel; level++) {
         if (casterClassSpells[level]) {
           correctSpells.push(...casterClassSpells[level]);
         }
@@ -1627,20 +2099,35 @@ export function ExtractAndValidateSpell(
   // Sort candidates by length descending
   const sortedCandidates = [...candidateSpells].sort((a, b) => b.length - a.length);
 
-  const normalizedLine = normalizeQuotes(cleanLine).toLowerCase();
+  const normalizedLine = normalizeQuotes(effectiveLine).toLowerCase();
+  const metaPrefix = parsedMeta.metamagicMods.length > 0
+    ? parsedMeta.metamagicMods.map(m => `[${m}]`).join(' ') + ' '
+    : '';
 
   for (const candidate of sortedCandidates) {
     const normalizedCandidate = normalizeQuotes(candidate).toLowerCase();
     if (normalizedLine.startsWith(normalizedCandidate)) {
       const matchLength = candidate.length;
-      if (cleanLine.length === matchLength || !/[a-zA-Z0-9]/.test(cleanLine.charAt(matchLength))) {
-        return { extractedName: candidate, isValid: true };
+      if (effectiveLine.length === matchLength || !/[a-zA-Z0-9]/.test(effectiveLine.charAt(matchLength))) {
+        return {
+          extractedName: `${metaPrefix}${candidate}`,
+          isValid: true,
+          baseSpellName: candidate,
+          metamagicMods: parsedMeta.metamagicMods,
+          slotAdjustment: parsedMeta.slotAdjustment
+        };
       }
     }
   }
 
   // Keep the original string as the name, but mark it invalid
-  return { extractedName: cleanLine, isValid: false };
+  return {
+    extractedName: cleanLine,
+    isValid: false,
+    baseSpellName: effectiveLine,
+    metamagicMods: parsedMeta.metamagicMods,
+    slotAdjustment: parsedMeta.slotAdjustment
+  };
 }
 
 export { SpellsData, SpellCasterClassData, SpellCasting };

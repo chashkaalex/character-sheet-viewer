@@ -83,6 +83,61 @@ export function renderWeaponTargetSelector(): string {
   `;
 }
 
+export function renderMetamagicSelector(slotLevel: number | string): string {
+  if (slotLevel === 'songs') return '';
+  const availableMetamagic: Array<{ tag: string; featName: string; slotAdjustment: number }> =
+    (characterRep?.spellCasting as any)?.availableMetamagic || [];
+  if (!Array.isArray(availableMetamagic) || availableMetamagic.length === 0) return '';
+
+  const optionsHtml = availableMetamagic.map(m => `
+    <label class="spell-target-option">
+      <input type="checkbox" name="spellMetamagic" value="${m.tag}" data-adjustment="${m.slotAdjustment}">
+      ${m.tag} (+${m.slotAdjustment} lvl)
+    </label>
+  `).join('');
+
+  return `
+    <div class="spell-metamagic-container" style="margin-top: 8px;">
+      <label class="spell-targets-title">Apply Metamagic:</label>
+      <div class="spell-targets-list">
+        ${optionsHtml}
+      </div>
+    </div>
+  `;
+}
+
+export function renderSpontaneousConversionSelector(slotData: any): string {
+  if (slotData.preparation === 'Spontaneous' || slotData.isDomain || slotData.isUsed || slotData.isValid === false) {
+    return '';
+  }
+  const className = slotData.casterClass || slotData.casterClassName;
+  const casterClassData = characterRep?.spellCasting?.classSpellCastingData?.find((c: any) => c.className === className);
+  const levelKey = String(slotData.level);
+  const levelSlots = casterClassData?.preparedSpells?.[levelKey];
+  const slotEntry = Array.isArray(levelSlots) ? levelSlots[slotData.slot] || levelSlots[0] : null;
+  const conversionOptions: string[] = slotEntry?.spontaneousConversionOptions || [];
+
+  if (!Array.isArray(conversionOptions) || conversionOptions.length === 0) {
+    return '';
+  }
+
+  const optionsHtml = conversionOptions
+    .map(sp => `<option value="${sp}">Convert to ${sp}</option>`)
+    .join('');
+
+  return `
+    <div class="spell-conversion-container" style="margin-top: 8px;">
+      <label class="spell-targets-title">Spontaneous Conversion:</label>
+      <div class="spell-dropdown" style="margin-top: 4px;">
+        <select id="spontaneousConvertSelect">
+          <option value="">Cast prepared (${slotData.spell})</option>
+          ${optionsHtml}
+        </select>
+      </div>
+    </div>
+  `;
+}
+
 /**
  * Renders target selection options based on SpellTarget enum.
  */
@@ -341,6 +396,7 @@ export function createSpontaneousCastMenu(slotData) {
             </select>
         </div>
 
+        ${!isSong ? renderMetamagicSelector(slotData.level) : ''}
         <div id="spellTargetContainer"></div>
         
         <div class="spell-actions">
@@ -437,6 +493,8 @@ export function createCastMenu(slotData) {
   const target = slotData.target || 'N/A';
   const targetHtml = renderTargetSelector(slotData.target);
   const weaponHtml = slotData.requiresWeaponSelection ? renderWeaponTargetSelector() : '';
+  const metamagicHtml = (slotData.preparation === 'Spontaneous' && !isUsed) ? renderMetamagicSelector(slotData.level) : '';
+  const conversionHtml = renderSpontaneousConversionSelector(slotData);
   const targetInitiallyValid = (!slotData.target || slotData.target === 'Self' || slotData.target === 'Area' || slotData.target === 'Object' || slotData.target === 'Special');
 
   const castButtonDisabled = (isUsed || !isValid || !targetInitiallyValid) ? 'disabled' : '';
@@ -458,6 +516,8 @@ export function createCastMenu(slotData) {
             ${statusText}
         </div>
 
+        ${conversionHtml}
+        ${metamagicHtml}
         ${targetHtml}
         ${weaponHtml}
         
@@ -830,6 +890,16 @@ export function castSpell() {
     const weaponSelect = popup.querySelector('#spellWeaponSelect') as HTMLSelectElement | null;
     if (weaponSelect && weaponSelect.value) {
       slotData.targetWeapon = weaponSelect.value;
+    }
+
+    const convertSelect = popup.querySelector('#spontaneousConvertSelect') as HTMLSelectElement | null;
+    if (convertSelect && convertSelect.value) {
+      slotData.spontaneousConvertTo = convertSelect.value;
+    }
+
+    const metamagicChecked = popup.querySelectorAll('input[name="spellMetamagic"]:checked');
+    if (metamagicChecked && metamagicChecked.length > 0) {
+      slotData.metamagicMods = Array.from(metamagicChecked).map((el: any) => el.value);
     }
   }
 

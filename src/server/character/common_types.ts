@@ -20,6 +20,8 @@ export interface SpellSlotData {
   range?: string | null;
   target?: string | null;
   preparation?: string;
+  metamagicMods?: string[];
+  spontaneousConvertTo?: string;
 }
 
 export interface ParsedSpellSlot {
