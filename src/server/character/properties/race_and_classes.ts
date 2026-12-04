@@ -93,15 +93,17 @@ export function ApplyClassesEffects(character: ICharacter): void {
                     const casterLevelAddition = classSpellCastingData.GetCasterLevelAddition
                         ? classSpellCastingData.GetCasterLevelAddition(c.level)
                         : c.level;
-                    character.spellCasting
-                        .AddSpellCasterClass(
-                            classSpellCastingData.casterClass,
-                            casterLevelAddition,
-                            character.abilities[classSpellCastingData.bonusSpellAbility],
-                            classSpellCastingData);
-                    character.spellCasting
-                        .GetSpellCasterClassData(classSpellCastingData.casterClass)!
-                        .AddSpecialProperties(character);
+                    if (casterLevelAddition > 0) {
+                        character.spellCasting
+                            .AddSpellCasterClass(
+                                classSpellCastingData.casterClass,
+                                casterLevelAddition,
+                                character.abilities[classSpellCastingData.bonusSpellAbility],
+                                classSpellCastingData);
+                        character.spellCasting
+                            .GetSpellCasterClassData(classSpellCastingData.casterClass)!
+                            .AddSpecialProperties(character);
+                    }
                 }
             }
             const levelData = classData.levelTable[c.level];

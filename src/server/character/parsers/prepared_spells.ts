@@ -11,7 +11,7 @@ import { CharacterSpellSlots, CasterClassSpellSlots } from '../common_types';
 export function ParsePreparedSpells(preparedSpellsLines: string[]): CharacterSpellSlots {
     const preparedSpells: CharacterSpellSlots = {};
 
-    if (preparedSpellsLines.length === 0) return preparedSpells;
+    if (!preparedSpellsLines || preparedSpellsLines.length === 0) return preparedSpells;
 
     // First line must bear a caster class name
     const firstLine = preparedSpellsLines[0].trim();

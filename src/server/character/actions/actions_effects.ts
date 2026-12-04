@@ -709,6 +709,137 @@ export const ActionsData: Record<string, ActionData> = {
       }
     ]
   },
+  'Rage': {
+    statusName: 'Rage',
+    category: 'class',
+    actionType: 'free',
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const barbLevel = character.GetClassLevel('Barbarian');
+      return Math.max(1, 1 + Math.floor(barbLevel / 4));
+    },
+    calculateDuration: (character: ICharacter) => {
+      const barbLevel = character.GetClassLevel('Barbarian');
+      const conBonus = barbLevel >= 20 ? 8 : barbLevel >= 11 ? 6 : 4;
+      const baseConScore = character.abilities.Con?.currentScore ?? 10;
+      const improvedConMod = Math.floor((baseConScore + conBonus - 10) / 2);
+      return Math.max(1, 3 + improvedConMod);
+    },
+    effects: [
+      {
+        status: 'Rage',
+        property: 'Str',
+        modifierType: 'Morale',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          return lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
+        }
+      },
+      {
+        status: 'Rage',
+        property: 'Con',
+        modifierType: 'Morale',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          return lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
+        }
+      },
+      {
+        status: 'Rage',
+        property: 'Will',
+        modifierType: 'Morale',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          return lvl >= 20 ? 4 : lvl >= 11 ? 3 : 2;
+        }
+      },
+      {
+        status: 'Rage',
+        property: 'ac',
+        modifierType: 'Generic',
+        value: -2
+      },
+      {
+        status: 'Rage',
+        description: 'Temporary Constitution increase grants +2/+3/+4 HP per Hit Die while raging.',
+        callback: (character: ICharacter) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          const conBonus = lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
+          const hpGain = Math.floor(conBonus / 2) * Math.max(1, character.HD || 1);
+          // Max HP is automatically increased by conModDelta * HD in Character.ParseCharacter;
+          // Rage also grants those extra HP to current HP immediately (PHB p. 25).
+          character.hp.current += hpGain;
+        }
+      }
+    ]
+  },
+  'Smite Evil': {
+    statusName: 'Smite Evil',
+    category: 'class',
+    actionType: 'free',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const palLevel = character.GetClassLevel('Paladin');
+      return Math.max(1, 1 + Math.floor(palLevel / 5));
+    },
+    effects: [
+      {
+        status: 'Smite Evil',
+        property: 'meleeAttackBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => Math.max(0, character.abilities.Cha?.modifier || 0)
+      },
+      {
+        status: 'Smite Evil',
+        property: 'meleeDamageBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => character.GetClassLevel('Paladin')
+      }
+    ]
+  },
+  'Favored Enemy': {
+    statusName: 'Favored Enemy',
+    category: 'class',
+    actionType: 'free',
+    calculateDuration: (_character) => -1,
+    effects: [
+      {
+        status: 'Favored Enemy',
+        property: 'damageBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Bluff',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Listen',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Sense Motive',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Spot',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Survival',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      }
+    ]
+  },
   'Chameleon Power (Disguise Self)': {
     statusName: 'Disguise Self',
     category: 'item',

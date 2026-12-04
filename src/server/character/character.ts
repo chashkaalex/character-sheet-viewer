@@ -45,6 +45,9 @@ import '../classes_data/shadowdancer';
 import '../classes_data/beguiler';
 import '../classes_data/unseen_seer';
 import '../classes_data/crusader';
+import '../classes_data/barbarian';
+import '../classes_data/paladin';
+import '../classes_data/ranger';
 
 // Ensure data files are loaded (side effects)
 import '../races_data/dwarf';
@@ -372,6 +375,7 @@ export class Character implements ICharacter, IPropertyRegistry {
 
             // Parsing Feats
             ParseFeats(this);
+            this.registerProperty('Feats', {} as any);
 
             // Parsing Flaws
             ParseFlaws(this);

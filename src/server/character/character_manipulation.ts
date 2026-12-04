@@ -219,7 +219,13 @@ function _removeStatusFromCharacter(docId: string, statusName: string, quiet: bo
  * Removes a status from the character
  */
 export function RemoveStatusFromCharacter(docId: string, statusName: string): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
   _removeStatusFromCharacter(docId, statusName);
+  if (!(character instanceof CharacterError) && statusName === 'Rage' && character.GetClassLevel('Barbarian') < 17) {
+    if (!character.HasStatus('Fatigued') && !character.HasStatus('Exhausted')) {
+      _addStatusToCharacter(docId, 'Fatigued', -1);
+    }
+  }
   return GetCharacterRepByDocId(docId);
 }
 
@@ -253,6 +259,7 @@ export function OnRoundsElapsed(docId: string, amount: number): CharacterRep | C
   if (character.statuses && character.statuses.length > 0) {
     const ROUNDS_PER_HOUR = 600;
     const nonlethalRegex = /^(Nonlethal(?:\s+Damage)?)\s+([+-]?\d+)$/i;
+    const hadRage = character.HasStatus('Rage');
     const statusesToKeep = character.OnRoundsElapsed(amount);
 
     let updatedNonlethalValue: number | null = null;
@@ -304,6 +311,16 @@ export function OnRoundsElapsed(docId: string, amount: number): CharacterRep | C
       !finalStatuses.some(s => s.name === 'Staggered')
     ) {
       finalStatuses.push({ name: 'Staggered', elapsed: 1, duration: -1 });
+    }
+
+    // Barbarian Rage expiration applies Fatigued unless level >= 17 (Tireless Rage, PHB p. 25)
+    if (
+      hadRage &&
+      !finalStatuses.some(s => s.name === 'Rage') &&
+      character.GetClassLevel('Barbarian') < 17 &&
+      !finalStatuses.some(s => s.name === 'Fatigued' || s.name === 'Exhausted')
+    ) {
+      finalStatuses.push({ name: 'Fatigued', elapsed: 1, duration: -1 });
     }
 
     // remove all the statuses in one pass

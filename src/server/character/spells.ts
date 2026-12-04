@@ -1957,17 +1957,23 @@ class SpellCasting {
       if (!classData || !classData.spellCastingData) return;
 
       const classSpellcastingData = classData.spellCastingData;
-      const baseSlots = classSpellcastingData.spellSlots[casterClassData.level.score];
+      const classLevel = character.GetClassLevel(casterClassName);
+      const slotTableLevel = (classSpellcastingData.GetCasterLevelAddition && classLevel > 0)
+        ? classLevel
+        : casterClassData.level.score;
+      const baseSlots = classSpellcastingData.spellSlots[slotTableLevel];
       if (!baseSlots) return;
 
-      casterClassData.spellSlots = [...baseSlots];
+      casterClassData.spellSlots = baseSlots.map(v => (v < 0 ? 0 : v));
       const bonusSpells = casterClassData.ability ? getBonusSpells(casterClassData.ability.modifier) : new Array(10).fill(0);
 
       casterClassData.spellSlots.forEach((_spellSlot, index) => {
-        const isUnlocked = baseSlots[index] > 0 || (
+        const rawBase = baseSlots[index];
+        const isHalfCasterBonusOnly = Boolean(classSpellcastingData.GetCasterLevelAddition) && rawBase === 0 && index > 0;
+        const isUnlocked = rawBase > 0 || isHalfCasterBonusOnly || (
           classSpellcastingData.spellsKnown &&
-          classSpellcastingData.spellsKnown[casterClassData.level.score] &&
-          classSpellcastingData.spellsKnown[casterClassData.level.score][index] > 0
+          classSpellcastingData.spellsKnown[slotTableLevel] &&
+          classSpellcastingData.spellsKnown[slotTableLevel][index] > 0
         );
         if (isUnlocked) {
           casterClassData.spellSlots[index] += bonusSpells[index];
