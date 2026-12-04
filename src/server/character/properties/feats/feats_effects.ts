@@ -101,8 +101,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Athletic', property: 'Swim', modifierType: 'Generic', value: 2 }
   ],
   'Augment Summoning': [
-    { status: 'Augment Summoning', property: 'Summoned Creatures Strength', modifierType: 'Enhancement', value: 4 },
-    { status: 'Augment Summoning', property: 'Summoned Creatures Constitution', modifierType: 'Enhancement', value: 4 }
+    { status: 'Augment Summoning', description: 'Each creature you conjure with any summon spell gains a +4 enhancement bonus to Strength and Constitution for the duration of the spell.' }
   ],
   'Blind-Fight': [
     { status: 'Blind-Fight', description: 'Reroll miss chance for concealment [3].' }
@@ -164,7 +163,15 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Diligent', property: 'Decipher Script', modifierType: 'Generic', value: 2 }
   ],
   'Dodge': [
-    { status: 'Dodge', property: 'AC (against selected opponent)', modifierType: 'Dodge', value: 1 }
+    {
+      status: 'Dodge',
+      description: 'Designate an opponent and receive a +1 dodge bonus to Armor Class against attacks from that opponent.',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Dodge (+1 AC vs Target)')) {
+          character.actions.push('Dodge (+1 AC vs Target)');
+        }
+      }
+    } as MutatingEffectData
   ],
   'Dragon Hunter': [
     {
@@ -185,7 +192,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Dragonfoe', description: 'Dragons take a —2 penalty on saving throws against your spells, spell-like abilities, and supernatural abilities.' }
   ],
   'Endurance': [
-    { status: 'Endurance', property: 'Checks/Saves (resist nonlethal damage)', modifierType: 'Generic', value: 4 }
+    { status: 'Endurance', description: '+4 bonus on Swim checks to resist nonlethal damage, Constitution checks to continue running/avoid starvation/thirst/hold breath, and Fortitude saves to avoid nonlethal damage from hot/cold environments or suffocation.' }
   ],
   'Eschew Materials': [
     { status: 'Eschew Materials', description: 'Cast spells without material components that have negligible cost [9, 10].' }
@@ -274,7 +281,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Great Fortitude', property: 'Fort', modifierType: 'Generic', value: 2 }
   ],
   'Improved Bull Rush': [
-    { status: 'Improved Bull Rush', property: 'Bull Rush', modifierType: 'Generic', value: 4 }
+    { status: 'Improved Bull Rush', property: 'Bull rush', modifierType: 'Generic', value: 4 }
   ],
   'Improved Counterspell': [
     { status: 'Improved Counterspell', description: 'When counterspelling, you may use a spell of the same school that is one or more spell levels higher than the target spell [15].' }
@@ -323,7 +330,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Improved Overrun', description: 'The target may not choose to avoid you.' }
   ],
   'Improved Turning': [
-    { status: 'Improved Turning', property: 'Turning Checks (effective level)', modifierType: 'Generic', value: 1 }
+    { status: 'Improved Turning', description: 'Turn or rebuke creatures as if you were one level higher than you are in the class that grants you the ability.' }
   ],
   'Improved Unarmed Strike': [
     { status: 'Improved Unarmed Strike', description: 'Your unarmed strikes are considered armed, allowing you to deal lethal or nonlethal damage at your option, and do not provoke attacks of opportunity [9, 17, 18].' }
@@ -370,7 +377,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Leadership', description: 'Attract a cohort and followers [24, 25].' }
   ],
   'Lightning Reflexes': [
-    { status: 'Lightning Reflexes', property: 'Reflex Saves', modifierType: 'Generic', value: 2 }
+    { status: 'Lightning Reflexes', property: 'Ref', modifierType: 'Generic', value: 2 }
   ],
   'Lyric Spell': [
     {
@@ -388,11 +395,22 @@ export const FeatEffects: Record<string, EffectData[]> = {
       description: 'Whenever a Concentration check would be required to cast a spell or use a spell-like ability (such as when you cast defensively or are distracted or injured while casting), you can make a Perform check instead. In addition, you can cast spells and activate magic items by command word or spell completion while using a bardic music ability. Bardic music abilities that require concentration still take a standard action to perform.'
     }
   ],
+  'Manyshot': [
+    {
+      status: 'Manyshot',
+      description: 'As a standard action, fire two arrows (BAB +6: -4), three arrows (BAB +11: -6), or four arrows (BAB +16: -8) at a single opponent within 30 feet using one attack roll.',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Manyshot')) {
+          character.actions.push('Manyshot');
+        }
+      }
+    } as MutatingEffectData
+  ],
   'Martial Weapon Proficiency': [
-    { status: 'Martial Weapon Proficiency', property: 'Attack Rolls (specific martial weapon)', modifierType: 'Generic', value: 0, description: 'Removes the –4 nonproficiency penalty when using the selected martial weapon [26]. This feat can be gained multiple times for different weapons [27].' }
+    { status: 'Martial Weapon Proficiency', description: 'Removes the -4 nonproficiency penalty when using the selected martial weapon [26]. This feat can be gained multiple times for different weapons [27].' }
   ],
   'Mobility': [
-    { status: 'Mobility', property: 'AC (against attacks of opportunity from selected opponent)', modifierType: 'Dodge', value: 4, description: 'Against attacks of opportunity provoked by moving out of a threatened square from the opponent you designated with the Dodge feat [6].' }
+    { status: 'Mobility', description: '+4 dodge bonus to Armor Class against attacks of opportunity provoked by moving out of or within a threatened area [6].' }
   ],
   'Mounted Combat': [
     { status: 'Mounted Combat', description: 'You can make a Ride check (as a reaction) to negate a hit on your mount if your Ride check result is greater than the opponent’s attack roll [6, 28].' }
@@ -433,8 +451,15 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Persuasive', property: 'Intimidate', modifierType: 'Generic', value: 2 }
   ],
   'Point Blank Shot': [
-    { status: 'Point Blank Shot', property: 'Ranged Attack Rolls (within 30 ft.)', modifierType: 'Generic', value: 1 },
-    { status: 'Point Blank Shot', property: 'Ranged Damage Rolls (within 30 ft.)', modifierType: 'Generic', value: 1 }
+    {
+      status: 'Point Blank Shot',
+      description: 'You get a +1 bonus on attack and damage rolls with ranged weapons at ranges of up to 30 feet.',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Point Blank Shot (< 30 ft.)')) {
+          character.actions.push('Point Blank Shot (< 30 ft.)');
+        }
+      }
+    } as MutatingEffectData
   ],
   'Power Attack': [
     {
@@ -484,8 +509,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Rapid Reload', description: 'Reload a crossbow more quickly [33].' }
   ],
   'Run': [
-    { status: 'Run', description: 'When running, you move five times your normal speed (instead of four times for light/medium load or three times for heavy load) [33, 34].' },
-    { status: 'Run', property: 'Jump Checks (running start)', modifierType: 'Generic', value: 4 },
+    { status: 'Run', description: 'When running, you move five times your normal speed (instead of four times for light/medium load or three times for heavy load) and gain a +4 bonus on Jump checks made after a running start [33, 34].' },
     {
       status: 'Run',
       property: 'speed',
@@ -580,10 +604,31 @@ export const FeatEffects: Record<string, EffectData[]> = {
     }
   ],
   'Simple Weapon Proficiency': [
-    { status: 'Simple Weapon Proficiency', property: 'Attack Rolls (simple weapons)', modifierType: 'Generic', value: 0, description: 'Removes the -4 nonproficiency penalty when using simple weapons [38].' }
+    { status: 'Simple Weapon Proficiency', description: 'Removes the -4 nonproficiency penalty when using simple weapons [38].' }
   ],
   'Skill Focus': [
-    { status: 'Skill Focus', property: 'Skill Checks (selected skill)', modifierType: 'Generic', value: 3, description: 'You get a +3 bonus on all checks involving the selected skill. This feat can be gained multiple times for different skills [22].' }
+    {
+      status: 'Skill Focus',
+      description: 'You get a +3 bonus on all checks involving the selected skill. This feat can be gained multiple times for different skills [22].',
+      callback: (character: ICharacter, args: Record<string, unknown>) => {
+        const params = args['params'] as string[] | undefined;
+        const skillParam = params?.[0]?.trim();
+        if (!skillParam) return;
+        const targetLower = skillParam.toLowerCase();
+        character.skills.forEach((skill: any) => {
+          if (skill.name.toLowerCase() === targetLower) {
+            skill.applyEffect(
+              new StaticPropertyEffect({
+                status: `Skill Focus (${skillParam})`,
+                property: skill.name,
+                modifierType: 'Generic',
+                value: 3
+              })
+            );
+          }
+        });
+      }
+    } as MutatingEffectData
   ],
   'Song of the Heart': [
     { status: 'Song of the Heart', property: 'Inspire Courage', modifierType: 'Generic', value: 1 },
@@ -643,10 +688,10 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Spell Mastery', description: 'You can prepare some spells without a spellbook [41].' }
   ],
   'Spell Penetration': [
-    { status: 'Spell Penetration', property: 'Caster Level Checks (to defeat spell resistance)', modifierType: 'Generic', value: 2 }
+    { status: 'Spell Penetration', description: '+2 bonus on caster level checks (1d20 + caster level) made to overcome a creature\'s spell resistance.' }
   ],
   'Greater Spell Penetration': [
-    { status: 'Greater Spell Penetration', property: 'Caster Level Checks (to defeat spell resistance)', modifierType: 'Generic', value: 2, description: 'This bonus stacks with the one from Spell Penetration [42].' }
+    { status: 'Greater Spell Penetration', description: '+2 bonus on caster level checks made to overcome a creature\'s spell resistance. This bonus stacks with Spell Penetration [42].' }
   ],
   'Stealthy': [
     { status: 'Stealthy', property: 'Hide', modifierType: 'Generic', value: 2 },
@@ -656,7 +701,22 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Superior Unarmed Strike', description: 'Your unarmed strikes deal more damage [48].' }
   ],
   'Toughness': [
-    { status: 'Toughness', property: 'Hit Points', modifierType: 'Generic', value: 3, description: 'You gain +3 hit points. This feat can be gained multiple times, and its effects stack [37, 43].' }
+    {
+      status: 'Toughness',
+      description: 'You gain +3 hit points. This feat can be gained multiple times, and its effects stack [37, 43].',
+      callback: (character: ICharacter) => {
+        character.hp.max += 3;
+      }
+    } as MutatingEffectData
+  ],
+  'Improved Toughness': [
+    {
+      status: 'Improved Toughness',
+      description: 'You gain a number of hit points equal to your current Hit Dice.',
+      callback: (character: ICharacter) => {
+        character.hp.max += Math.max(1, character.HD || 1);
+      }
+    } as MutatingEffectData
   ],
   'Track': [
     { status: 'Track', description: 'You can use the Survival skill to track creatures [41].' }

@@ -864,6 +864,48 @@ export const ActionsData: Record<string, ActionData> = {
       }
     ]
   },
+  'Point Blank Shot (< 30 ft.)': {
+    statusName: 'Point Blank Shot (< 30 ft.)',
+    category: 'feat',
+    actionType: 'free',
+    calculateDuration: (_character) => -1,
+    effects: [
+      { status: 'Point Blank Shot (< 30 ft.)', property: 'rangedAttackBonus', modifierType: 'Generic', value: 1 },
+      { status: 'Point Blank Shot (< 30 ft.)', property: 'rangedDamageBonus', modifierType: 'Generic', value: 1 }
+    ]
+  },
+  'Dodge (+1 AC vs Target)': {
+    statusName: 'Dodge (+1 AC vs Target)',
+    category: 'feat',
+    actionType: 'free',
+    calculateDuration: (_character) => -1,
+    effects: [
+      { status: 'Dodge (+1 AC vs Target)', property: 'ac', modifierType: 'Dodge', value: 1 }
+    ]
+  },
+  'Manyshot': {
+    statusName: 'Manyshot',
+    category: 'feat',
+    actionType: 'standard',
+    calculateDuration: (_character) => 1,
+    effects: [
+      {
+        status: 'Manyshot',
+        property: 'rangedAttackBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const bab = character.bab?.currentScore || 0;
+          if (bab >= 16) return -8; // 4 arrows
+          if (bab >= 11) return -6; // 3 arrows
+          return -4;                // 2 arrows
+        }
+      },
+      {
+        status: 'Manyshot',
+        description: 'Fires 2 arrows at -4 (BAB +6), 3 arrows at -6 (BAB +11), or 4 arrows at -8 (BAB +16) on a single ranged attack roll within 30 ft.'
+      }
+    ]
+  },
   'Chameleon Power (Disguise Self)': {
     statusName: 'Disguise Self',
     category: 'item',
