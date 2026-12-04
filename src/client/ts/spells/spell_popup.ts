@@ -83,18 +83,36 @@ export function renderWeaponTargetSelector(): string {
   `;
 }
 
-export function renderMetamagicSelector(slotLevel: number | string): string {
+export function hasAvailableSpontaneousSlotAtLevel(className: string, targetLevel: number): boolean {
+  if (isNaN(targetLevel) || targetLevel < 0 || targetLevel > 9) return false;
+  const casterClassData = characterRep?.spellCasting?.classSpellCastingData?.find((c: any) => c.className === className);
+  const levelSlots = casterClassData?.preparedSpells?.[String(targetLevel)];
+  if (!Array.isArray(levelSlots) || levelSlots.length === 0) return false;
+  return levelSlots.some((s: any) => !s.used);
+}
+
+export function renderMetamagicSelector(slotLevel: number | string, casterClassName?: string): string {
   if (slotLevel === 'songs') return '';
   const availableMetamagic: Array<{ tag: string; featName: string; slotAdjustment: number }> =
     (characterRep?.spellCasting as any)?.availableMetamagic || [];
   if (!Array.isArray(availableMetamagic) || availableMetamagic.length === 0) return '';
 
-  const optionsHtml = availableMetamagic.map(m => `
-    <label class="spell-target-option">
-      <input type="checkbox" name="spellMetamagic" value="${m.tag}" data-adjustment="${m.slotAdjustment}">
-      ${m.tag} (+${m.slotAdjustment} lvl)
+  const baseLevel = typeof slotLevel === 'number' ? slotLevel : parseInt(String(slotLevel), 10);
+  const className = casterClassName || getCurrentSpellcastingClass();
+
+  const optionsHtml = availableMetamagic.map(m => {
+    const targetLevel = baseLevel + m.slotAdjustment;
+    const canUse = !isNaN(baseLevel) && hasAvailableSpontaneousSlotAtLevel(className, targetLevel);
+    const labelText = canUse
+      ? `${m.tag} (+${m.slotAdjustment} lvl → lvl ${targetLevel})`
+      : `${m.tag} (+${m.slotAdjustment} lvl — no lvl ${targetLevel} slots)`;
+    return `
+    <label class="spell-target-option${canUse ? '' : ' disabled'}">
+      <input type="checkbox" name="spellMetamagic" value="${m.tag}" data-adjustment="${m.slotAdjustment}"${canUse ? '' : ' disabled'}>
+      ${labelText}
     </label>
-  `).join('');
+  `;
+  }).join('');
 
   return `
     <div class="spell-metamagic-container" style="margin-top: 8px;">
@@ -396,7 +414,7 @@ export function createSpontaneousCastMenu(slotData) {
             </select>
         </div>
 
-        ${!isSong ? renderMetamagicSelector(slotData.level) : ''}
+        ${!isSong ? renderMetamagicSelector(slotData.level, className) : ''}
         <div id="spellTargetContainer"></div>
         
         <div class="spell-actions">
@@ -493,7 +511,9 @@ export function createCastMenu(slotData) {
   const target = slotData.target || 'N/A';
   const targetHtml = renderTargetSelector(slotData.target);
   const weaponHtml = slotData.requiresWeaponSelection ? renderWeaponTargetSelector() : '';
-  const metamagicHtml = (slotData.preparation === 'Spontaneous' && !isUsed) ? renderMetamagicSelector(slotData.level) : '';
+  const metamagicHtml = (slotData.preparation === 'Spontaneous' && !isUsed)
+    ? renderMetamagicSelector(slotData.level, slotData.casterClass || slotData.casterClassName)
+    : '';
   const conversionHtml = renderSpontaneousConversionSelector(slotData);
   const targetInitiallyValid = (!slotData.target || slotData.target === 'Self' || slotData.target === 'Area' || slotData.target === 'Object' || slotData.target === 'Special');
 
@@ -684,6 +704,9 @@ export function setupPopupEventListeners(popup, slotData) {
       }
       updateCastButton(popup);
     }
+    if (target.matches('input[name="spellMetamagic"]')) {
+      updateCastButton(popup);
+    }
   });
 }
 
@@ -749,7 +772,17 @@ export function updateCastButton(popup: HTMLElement, selectedSpell?: string, tar
   const isUsed = currentSlotData?.isUsed || false;
   const isValid = currentSlotData?.isValid !== false;
 
-  const isDisabled = !hasSpell || !targetValid || isUsed || !isValid;
+  let metamagicSlotValid = true;
+  const checkedMetamagic = popup.querySelectorAll('input[name="spellMetamagic"]:checked');
+  if (checkedMetamagic && checkedMetamagic.length > 0 && currentSlotData) {
+    const baseLevel = parseInt(String(currentSlotData.spellLevel), 10);
+    const totalAdj = Array.from(checkedMetamagic).reduce((sum, el: any) => sum + (parseInt(el.dataset?.adjustment || '0', 10) || 0), 0);
+    if (!isNaN(baseLevel) && totalAdj > 0) {
+      metamagicSlotValid = hasAvailableSpontaneousSlotAtLevel(currentSlotData.casterClassName, baseLevel + totalAdj);
+    }
+  }
+
+  const isDisabled = !hasSpell || !targetValid || isUsed || !isValid || !metamagicSlotValid;
   castButton.disabled = isDisabled;
 
   if (isDisabled) {

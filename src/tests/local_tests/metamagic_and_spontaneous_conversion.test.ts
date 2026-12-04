@@ -374,16 +374,22 @@ describe('Step 5.2: Metamagic Tags & Spontaneous Conversion', () => {
   });
 
   describe('Client Spell Popup UI Helpers', () => {
-    test('renderMetamagicSelector renders Silent (+1 lvl) checkbox for Morty', () => {
+    test('renderMetamagicSelector enables Silent for Morty on Level 1 spell and disables it on Level 3 spell (no Level 4 slots)', () => {
       const sheetPath = createTempSheet('morty_test.txt', 'morty_ui_meta');
       tempFiles.push(sheetPath);
       const rep = GetCharacterRepByDocId(sheetPath) as CharacterRep;
       setCharacterRep(rep);
 
-      const html = renderMetamagicSelector(1);
-      expect(html).toContain('name="spellMetamagic"');
-      expect(html).toContain('value="Silent"');
-      expect(html).toContain('Silent (+1 lvl)');
+      const lvl1Html = renderMetamagicSelector(1, 'Beguiler');
+      expect(lvl1Html).toContain('name="spellMetamagic"');
+      expect(lvl1Html).toContain('value="Silent"');
+      expect(lvl1Html).toContain('Silent (+1 lvl → lvl 2)');
+      expect(lvl1Html).not.toContain('disabled');
+
+      const lvl3Html = renderMetamagicSelector(3, 'Beguiler');
+      expect(lvl3Html).toContain('value="Silent"');
+      expect(lvl3Html).toContain('disabled');
+      expect(lvl3Html).toContain('no lvl 4 slots');
     });
 
     test('renderSpontaneousConversionSelector renders Cure/Inflict dropdown for Cleric non-domain slot and omits it for domain slot', () => {
