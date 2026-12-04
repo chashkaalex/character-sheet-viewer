@@ -51,6 +51,9 @@ import '../races_data/dwarf';
 import '../races_data/elf';
 import '../races_data/human';
 import '../races_data/half-elf';
+import '../races_data/gnome';
+import '../races_data/halfling';
+import '../races_data/half-orc';
 
 import { RacesData } from '../races_data/races_general_data';
 
