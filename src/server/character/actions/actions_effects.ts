@@ -840,6 +840,30 @@ export const ActionsData: Record<string, ActionData> = {
       }
     ]
   },
+  'Wild Shape': {
+    statusName: 'Wild Shape',
+    category: 'class',
+    actionType: 'standard',
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const lvl = character.GetClassLevel('Druid');
+      if (lvl >= 18) return 6;
+      if (lvl >= 14) return 5;
+      if (lvl >= 10) return 4;
+      if (lvl >= 7) return 3;
+      if (lvl >= 6) return 2;
+      return 1;
+    },
+    calculateDuration: (character: ICharacter) => {
+      const lvl = Math.max(1, character.GetClassLevel('Druid'));
+      return lvl * 600; // 1 hour per Druid level (600 rounds/hour)
+    },
+    effects: [
+      {
+        status: 'Wild Shape',
+        description: 'Transformed into an animal, plant, or elemental form (1 hour/Druid level; heals as if rested for a night on transformation).'
+      }
+    ]
+  },
   'Chameleon Power (Disguise Self)': {
     statusName: 'Disguise Self',
     category: 'item',

@@ -48,6 +48,9 @@ import '../classes_data/crusader';
 import '../classes_data/barbarian';
 import '../classes_data/paladin';
 import '../classes_data/ranger';
+import '../classes_data/wizard';
+import '../classes_data/sorcerer';
+import '../classes_data/druid';
 
 // Ensure data files are loaded (side effects)
 import '../races_data/dwarf';
