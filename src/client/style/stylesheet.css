@@ -312,6 +312,161 @@
         border-color: #185566;
     }
 
+    /* Tome of Battle Maneuvers cards */
+    .maneuver-header-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+    }
+
+    .maneuver-summary {
+        font-size: 0.9em;
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+
+    .maneuver-recover-btn {
+        margin: 0;
+        padding: 5px 12px;
+        font-size: 0.85em;
+    }
+
+    .maneuver-recover-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        filter: grayscale(40%);
+    }
+
+    .maneuver-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 10px;
+    }
+
+    .maneuver-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 2px solid var(--border-color);
+        background-color: var(--background-primary);
+        color: var(--text-color);
+        text-align: left;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        box-sizing: border-box;
+    }
+
+    .maneuver-card-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .maneuver-name {
+        font-weight: 700;
+        font-size: 0.95em;
+        line-height: 1.25;
+        word-break: break-word;
+    }
+
+    .maneuver-type-badge {
+        flex-shrink: 0;
+        font-size: 0.74em;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background-color: rgba(44, 62, 80, 0.14);
+        white-space: nowrap;
+    }
+
+    .maneuver-card-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .maneuver-state-badge {
+        font-size: 0.78em;
+        font-weight: 600;
+        opacity: 0.9;
+        white-space: nowrap;
+    }
+
+    .maneuver-ready-btn {
+        flex-shrink: 0;
+        padding: 2px 8px;
+        font-size: 0.76em;
+        font-weight: 600;
+        border-radius: 4px;
+        border: 1px solid var(--border-color);
+        background-color: var(--background-secondary);
+        color: var(--text-color);
+        cursor: pointer;
+        transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .maneuver-ready-btn:hover {
+        background-color: var(--accent-color);
+        border-color: var(--accent-color);
+        color: #fff;
+    }
+
+    .maneuver-card.maneuver-available {
+        background-color: #2e7d5b;
+        border-color: #1f5a40;
+        color: #fff;
+        cursor: pointer;
+    }
+
+    .maneuver-card.maneuver-available:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .maneuver-card.maneuver-available .maneuver-type-badge {
+        background-color: rgba(255, 255, 255, 0.2);
+        color: #fff;
+    }
+
+    .maneuver-card.maneuver-available .maneuver-ready-btn {
+        background-color: rgba(255, 255, 255, 0.18);
+        border-color: rgba(255, 255, 255, 0.45);
+        color: #fff;
+    }
+
+    .maneuver-card.maneuver-available .maneuver-ready-btn:hover {
+        background-color: rgba(255, 255, 255, 0.32);
+    }
+
+    .maneuver-card.maneuver-withheld {
+        background-color: rgba(193, 127, 36, 0.12);
+        border-color: #c17f24;
+    }
+
+    .maneuver-card.maneuver-expended {
+        background-color: var(--background-secondary);
+        border-color: var(--border-color);
+        color: var(--text-muted);
+        opacity: 0.65;
+    }
+
+    .maneuver-card.maneuver-expended .maneuver-name {
+        text-decoration: line-through;
+    }
+
+    .maneuver-card.maneuver-unreadied {
+        background-color: var(--background-primary);
+        border-style: dashed;
+        opacity: 0.85;
+    }
+
     .spellcasting-class {
         background-color: var(--background-secondary);
         border: 2px solid var(--border-color);

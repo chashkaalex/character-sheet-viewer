@@ -131,11 +131,11 @@ export function renderGeneralActionsUI() {
 
       panelsHtml += `
         <div class="action-tab-panel${isActive ? ' active' : ''}" data-action-category="maneuvers">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
-            <span style="font-size: 0.9em; color: var(--text-muted); font-weight: 600;">${readiedLabel} &middot; Available: ${availableCount}</span>
-            <button type="button" class="replenish-button" style="margin: 0; padding: 5px 12px; font-size: 0.85em;" onclick="recoverManeuvers()"${hasExpended ? '' : ' disabled'}>Recover Maneuvers</button>
+          <div class="maneuver-header-bar">
+            <span class="maneuver-summary">${readiedLabel} &middot; Available: ${availableCount}</span>
+            <button type="button" class="replenish-button maneuver-recover-btn" onclick="recoverManeuvers()"${hasExpended ? '' : ' disabled'}>Recover Maneuvers</button>
           </div>
-          <div class="spell-slot-grid">
+          <div class="maneuver-grid">
       `;
 
       maneuvers.forEach(m => {
@@ -147,15 +147,30 @@ export function renderGeneralActionsUI() {
             : m.isReadied
               ? 'Withheld'
               : 'Not Readied';
-        const usedClass = (m.isExpended || !isAvailableNow) ? ' used' : '';
+        const stateClass = m.isExpended
+          ? 'maneuver-expended'
+          : isAvailableNow
+            ? 'maneuver-available'
+            : m.isReadied
+              ? 'maneuver-withheld'
+              : 'maneuver-unreadied';
         const escapedHtmlName = m.name.replace(/"/g, '&quot;');
         const escapedJsName = m.name.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
         const clickAttr = isAvailableNow ? ` onclick="useManeuver('${escapedJsName}', '${m.type}')"` : '';
-        const typeBadge = `<span class="action-slot-mod">${m.type}</span>`;
-        const stateBadge = `<span class="action-slot-mod" style="opacity: 0.85;">${stateLabel}</span>`;
         const readyBtnLabel = m.isReadied ? 'Unready' : 'Ready';
-        const readyBtn = `<button type="button" class="spell-button" style="margin-left: 6px; padding: 1px 6px; font-size: 0.75em;" onclick="event.stopPropagation(); toggleReadyManeuver('${escapedJsName}')">${readyBtnLabel}</button>`;
-        panelsHtml += `<div class="spell-slot filled${usedClass}" data-maneuver="${escapedHtmlName}" data-maneuver-type="${m.type}" data-readied="${m.isReadied}" data-available="${isAvailableNow}" data-expended="${m.isExpended}" title="${escapedHtmlName} (${m.type} - ${stateLabel})"${clickAttr}>${m.name} ${typeBadge} ${stateBadge}${readyBtn}</div>`;
+        const readyBtnClass = m.isReadied ? 'maneuver-ready-btn is-readied' : 'maneuver-ready-btn';
+        panelsHtml += `
+          <div class="maneuver-card ${stateClass}" data-maneuver="${escapedHtmlName}" data-maneuver-type="${m.type}" data-readied="${m.isReadied}" data-available="${isAvailableNow}" data-expended="${m.isExpended}" title="${escapedHtmlName} (${m.type} - ${stateLabel})"${clickAttr}>
+            <div class="maneuver-card-header">
+              <span class="maneuver-name">${m.name}</span>
+              <span class="maneuver-type-badge">${m.type}</span>
+            </div>
+            <div class="maneuver-card-footer">
+              <span class="maneuver-state-badge">${stateLabel}</span>
+              <button type="button" class="${readyBtnClass}" onclick="event.stopPropagation(); toggleReadyManeuver('${escapedJsName}')">${readyBtnLabel}</button>
+            </div>
+          </div>
+        `;
       });
 
       panelsHtml += `
