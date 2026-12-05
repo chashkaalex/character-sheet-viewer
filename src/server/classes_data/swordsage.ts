@@ -145,6 +145,34 @@ export const Swordsage: ClassData = createClassData({
         description: '3/day use two boost maneuvers simultaneously with a single swift action.'
       }));
     }
+
+    // Tome of Battle Table 1-2: Swordsage maneuvers readied
+    const maxReadied = level >= 20 ? 12 : level >= 18 ? 11 : level >= 16 ? 10 : level >= 14 ? 9 : level >= 12 ? 8 : level >= 10 ? 7 : level >= 6 ? 6 : level >= 4 ? 5 : 4;
+    character.maneuverLimits = { maxReadied };
+
+    character.manipulationCallbacks.OnStartCombat.push((char, helpers) => {
+      const updates: Record<string, { isReadied: boolean; isAvailable: boolean; isExpended: boolean }> = {};
+      (char.maneuvers || []).forEach(m => {
+        if (m.isReadied) {
+          updates[m.name] = { isReadied: true, isAvailable: true, isExpended: false };
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        helpers.updateManeuverStates(updates);
+      }
+    });
+
+    character.manipulationCallbacks.OnEndCombat.push((char, helpers) => {
+      const updates: Record<string, { isReadied: boolean; isAvailable: boolean; isExpended: boolean }> = {};
+      (char.maneuvers || []).forEach(m => {
+        if (m.isAvailable || m.isExpended) {
+          updates[m.name] = { isReadied: m.isReadied, isAvailable: false, isExpended: false };
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        helpers.updateManeuverStates(updates);
+      }
+    });
   }
 });
 

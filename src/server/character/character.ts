@@ -66,9 +66,15 @@ import '../races_data/half-orc';
 import { RacesData } from '../races_data/races_general_data';
 
 import { ClassesData } from '../classes_data/classes_general_data';
-import { UpdateHpCallback, OnCastSpellCallback } from './manipulation_types';
+import {
+    UpdateHpCallback,
+    OnCastSpellCallback,
+    OnStartCombatCallback,
+    OnRoundElapsedCallback,
+    OnEndCombatCallback
+} from './manipulation_types';
 import { ApplyEncumbranceEffects, EncumbranceState } from './properties/encumbrance';
-import { ManeuverEntry, ParseManeuvers } from './maneuvers';
+import { ManeuverEntry, ManeuverLimits, ParseManeuvers } from './maneuvers';
 import './actions/actions_effects';
 
 export class Character implements ICharacter, IPropertyRegistry {
@@ -94,6 +100,7 @@ export class Character implements ICharacter, IPropertyRegistry {
     public statuses: Status[] = [];
     public actions: string[] = [...STANDARD_COMBAT_ACTIONS];
     public maneuvers: ManeuverEntry[] = [];
+    public maneuverLimits?: ManeuverLimits;
     public actionCategoryResources: Record<string, { remaining: number; max: number; label?: string }> = {};
     public feats: EffectData[][] = [];
     public flaws: EffectData[][] = [];
@@ -124,7 +131,10 @@ export class Character implements ICharacter, IPropertyRegistry {
     public partyNickname: string | null = null;
     public manipulationCallbacks = {
         UpdateHp: [] as UpdateHpCallback[],
-        OnCastSpell: [] as OnCastSpellCallback[]
+        OnCastSpell: [] as OnCastSpellCallback[],
+        OnStartCombat: [] as OnStartCombatCallback[],
+        OnRoundElapsed: [] as OnRoundElapsedCallback[],
+        OnEndCombat: [] as OnEndCombatCallback[]
     };
 
     // Added during parsing

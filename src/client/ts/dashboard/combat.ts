@@ -1,4 +1,5 @@
 import { characterRep } from '../state';
+import { onCharacterRepresentation } from '../character_script';
 import { addTooltip } from '../character_script';
 import {
 
@@ -69,20 +70,39 @@ export function startCombatMode() {
   const parsed = input.trim() === '' ? null : parseInt(input.trim(), 10);
   enterCombat(characterRep.docId, parsed !== null && !isNaN(parsed) ? parsed : null);
   updateAttacksOfOpportunityDisplay();
+
+  if (characterRep.hasCombatLifecycleHooks && typeof google !== 'undefined' && google.script?.run) {
+    google.script.run
+      .withSuccessHandler((rep: any) => onCharacterRepresentation(rep))
+      .withFailureHandler((err: any) => {
+        console.error('Error in OnStartCombat:', err);
+        alert('Error starting combat: ' + (err?.message || err));
+      })
+      .OnStartCombat(characterRep.docId);
+  }
 }
 
 export function endCombatMode() {
   if (!characterRep?.docId) return;
   endCombat(characterRep.docId);
   updateAttacksOfOpportunityDisplay();
+
+  if (characterRep.hasCombatLifecycleHooks && typeof google !== 'undefined' && google.script?.run) {
+    google.script.run
+      .withSuccessHandler((rep: any) => onCharacterRepresentation(rep))
+      .withFailureHandler((err: any) => {
+        console.error('Error in OnEndCombat:', err);
+        alert('Error ending combat: ' + (err?.message || err));
+      })
+      .OnEndCombat(characterRep.docId);
+  }
 }
 
 export function toggleCombatMode() {
   if (!characterRep?.docId) return;
   const state = getRoundState(characterRep.docId);
   if (state.inCombat) {
-    endCombat(characterRep.docId);
-    updateAttacksOfOpportunityDisplay();
+    endCombatMode();
   } else {
     startCombatMode();
   }
@@ -99,8 +119,7 @@ export function onCurrentInitClick() {
   const input = window.prompt('Edit Initiative score (or type "end" to exit Combat):', currentStr);
   if (input === null) return;
   if (input.trim().toLowerCase() === 'end') {
-    endCombat(characterRep.docId);
-    updateAttacksOfOpportunityDisplay();
+    endCombatMode();
     return;
   }
   const parsed = input.trim() === '' ? null : parseInt(input.trim(), 10);

@@ -1,4 +1,5 @@
 import { AdapterResult } from './common_types';
+import type { ManeuverStateUpdate } from './maneuvers';
 
 /**
  * Interface/Base class for document manipulation adapters.
@@ -142,6 +143,14 @@ export abstract class DocumentAdapter {
         partyName: string,
         targetMember: string,
         payload: any
+    ): AdapterResult;
+
+    /**
+     * Updates inline [R]/[A]/[X] state tags on maneuver lines in the character document.
+     */
+    abstract UpdateManeuverStates(
+        docId: string,
+        updates: Record<string, ManeuverStateUpdate>
     ): AdapterResult;
 
     /**

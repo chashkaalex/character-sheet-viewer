@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import { DocumentAdapter } from '../../server/character/document_adapter';
 import { GetFirstNumberFromALine, normalizeQuotes } from '../../server/character/parser_utils';
+import { ExtractManeuverFromLine, FormatManeuverLineWithState, ManeuverStateUpdate } from '../../server/character/maneuvers';
 import { IsSectionLine } from '../../server/character/parsers/doc_parser';
 import { AdapterResult } from '../../server/character/common_types';
 import { ClassesData } from '../../server/classes_data/classes_general_data';
@@ -469,6 +470,45 @@ export class LocalAdapter extends DocumentAdapter {
 
     PushPartyMemberStatus(dbLink: string, partyName: string, targetMember: string, payload: any): AdapterResult {
         this.pushedPartyStatuses.push({ dbLink, partyName, targetMember, payload });
+        return { success: true };
+    }
+
+    UpdateManeuverStates(docId: string, updates: Record<string, ManeuverStateUpdate>): AdapterResult {
+        const lines = this._readLines(docId);
+        if (!lines) return { success: false, error: 'File not found' };
+
+        const normalizedUpdates = new Map<string, ManeuverStateUpdate>();
+        Object.entries(updates).forEach(([name, state]) => {
+            normalizedUpdates.set(name.trim().toLowerCase(), state);
+        });
+        if (normalizedUpdates.size === 0) return { success: true };
+
+        let inManeuverSection = false;
+        let updatedAny = false;
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+            if (IsSectionLine(trimmed)) {
+                inManeuverSection =
+                    trimmed.startsWith('Stances and Maneuvers') ||
+                    trimmed.startsWith('Readied Maneuvers') ||
+                    trimmed.startsWith('Maneuvers');
+                continue;
+            }
+            if (!inManeuverSection || !trimmed) continue;
+
+            const parsed = ExtractManeuverFromLine(lines[i], false);
+            if (!parsed || parsed.type === 'Stance') continue;
+
+            const targetState = normalizedUpdates.get(parsed.name.toLowerCase());
+            if (targetState) {
+                lines[i] = FormatManeuverLineWithState(lines[i], targetState);
+                updatedAny = true;
+            }
+        }
+
+        if (updatedAny) {
+            this._writeLines(docId, lines);
+        }
         return { success: true };
     }
 }

@@ -1,6 +1,8 @@
 import { Character, CharacterError } from './character';
 import { SpellSlotData } from './common_types';
 import { CharacterRep, getCharacterRep } from './character_rep';
+import { CombatLifecycleHelpers } from './manipulation_types';
+import { ManeuverStateUpdate } from './maneuvers';
 import { getPinnedSpecialAttack, getSkillFilterPreference, getSpellLayoutPreference } from './character_preferences';
 import { getStatusesRemovedBy } from './state/conditions';
 import { adapter } from './adapter_selector';
@@ -331,7 +333,18 @@ export function OnRoundsElapsed(docId: string, amount: number): CharacterRep | C
       AddStatusLine(docId, `${status.name}: ${status.elapsed} rounds/${status.duration} rounds`);
     });
   }
-  return GetCharacterRepByDocId(docId);
+
+  const messages: string[] = [];
+  if (character.manipulationCallbacks.OnRoundElapsed.length > 0) {
+    const helpers = createCombatLifecycleHelpers(docId, character, messages);
+    character.manipulationCallbacks.OnRoundElapsed.forEach(cb => cb(character, amount, helpers));
+  }
+
+  const rep = GetCharacterRepByDocId(docId);
+  if (!(rep instanceof CharacterError) && messages.length > 0) {
+    rep.mutationMessage = messages.join(' ');
+  }
+  return rep;
 }
 
 /**
@@ -765,8 +778,112 @@ export function OnLongRest(docId: string): CharacterRep | CharacterError {
   return GetCharacterRepByDocId(docId);
 }
 
+function createCombatLifecycleHelpers(
+  docId: string,
+  character: Character,
+  messages: string[]
+): CombatLifecycleHelpers {
+  return {
+    addStatus: (statusName: string, duration: number) => _addStatusToCharacter(docId, statusName, duration),
+    removeStatus: (statusName: string) => _removeStatusFromCharacter(docId, statusName, true),
+    updateManeuverStates: (updates: Record<string, ManeuverStateUpdate>) => {
+      adapter.UpdateManeuverStates(docId, updates);
+    },
+    rollDie: (sides: number, label: string) => {
+      const safeSides = Math.max(1, Math.floor(sides));
+      if (character.rolzRoomId && character.rolzRoomId.trim() !== '') {
+        const roll = RollWithRolz(character.rolzRoomId, `1d${safeSides}`, character.name, label);
+        if (roll && roll.total >= 1 && roll.total <= safeSides) {
+          return { result: roll.total, detail: roll.detail };
+        }
+      }
+      const result = Math.floor(Math.random() * safeSides) + 1;
+      return { result, detail: `rolled 1d${safeSides} = ${result}` };
+    },
+    appendMessage: (msg: string) => {
+      if (msg) messages.push(msg);
+    }
+  };
+}
+
 /**
- * Expends a readied Tome of Battle maneuver for the current encounter.
+ * Triggers registered OnStartCombat callbacks (e.g. Crusader granted maneuver draw, Warblade/Swordsage availability).
+ */
+export function OnStartCombat(docId: string): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  const messages: string[] = [];
+  const helpers = createCombatLifecycleHelpers(docId, character, messages);
+  character.manipulationCallbacks.OnStartCombat.forEach(cb => cb(character, helpers));
+
+  const rep = GetCharacterRepByDocId(docId);
+  if (!(rep instanceof CharacterError) && messages.length > 0) {
+    rep.mutationMessage = messages.join(' ');
+  }
+  return rep;
+}
+
+/**
+ * Triggers registered OnEndCombat callbacks (e.g. resetting maneuver combat states while keeping Readied loadout).
+ */
+export function OnEndCombat(docId: string): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  const messages: string[] = [];
+  const helpers = createCombatLifecycleHelpers(docId, character, messages);
+  character.manipulationCallbacks.OnEndCombat.forEach(cb => cb(character, helpers));
+
+  const rep = GetCharacterRepByDocId(docId);
+  if (!(rep instanceof CharacterError) && messages.length > 0) {
+    rep.mutationMessage = messages.join(' ');
+  }
+  return rep;
+}
+
+/**
+ * Toggles a maneuver's Readied ([R]) state in the character document, enforcing class maxReadied limits.
+ */
+export function OnToggleReadyManeuver(docId: string, maneuverName: string): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  const entry = (character.maneuvers || []).find(m => m.name.toLowerCase() === maneuverName.trim().toLowerCase());
+  if (!entry) {
+    return new CharacterError(`Maneuver '${maneuverName}' not found on ${character.name}`);
+  }
+
+  const nextReadied = !entry.isReadied;
+  if (nextReadied && character.maneuverLimits?.maxReadied) {
+    const currentReadiedCount = (character.maneuvers || []).filter(m => m.isReadied).length;
+    if (currentReadiedCount >= character.maneuverLimits.maxReadied) {
+      return new CharacterError(`Maximum readied maneuvers (${character.maneuverLimits.maxReadied}) already reached`);
+    }
+  }
+
+  const res = adapter.UpdateManeuverStates(docId, {
+    [entry.name]: {
+      isReadied: nextReadied,
+      isAvailable: false,
+      isExpended: false
+    }
+  });
+  if (!res.success) {
+    return new CharacterError(`Failed to update maneuver state: ${res.error}`);
+  }
+
+  return GetCharacterRepByDocId(docId);
+}
+
+/**
+ * Expends an available Tome of Battle maneuver for the current encounter (writes [R][X] inline).
  */
 export function OnUseManeuver(docId: string, maneuverName: string): CharacterRep | CharacterError {
   const character = GetCharacterByDocId(docId);
@@ -776,18 +893,30 @@ export function OnUseManeuver(docId: string, maneuverName: string): CharacterRep
 
   const entry = (character.maneuvers || []).find(m => m.name.toLowerCase() === maneuverName.trim().toLowerCase());
   if (!entry) {
-    return new CharacterError(`Maneuver '${maneuverName}' is not readied on ${character.name}`);
+    return new CharacterError(`Maneuver '${maneuverName}' is not listed on ${character.name}`);
   }
   if (entry.isExpended) {
     return new CharacterError(`Maneuver '${entry.name}' is already expended`);
   }
+  if (!entry.isAvailable) {
+    return new CharacterError(`Maneuver '${entry.name}' is not currently available`);
+  }
 
-  _addStatusToCharacter(docId, `${entry.name} (Expended)`, -1);
+  const res = adapter.UpdateManeuverStates(docId, {
+    [entry.name]: {
+      isReadied: entry.isReadied,
+      isAvailable: false,
+      isExpended: true
+    }
+  });
+  if (!res.success) {
+    return new CharacterError(`Failed to expend maneuver: ${res.error}`);
+  }
   return GetCharacterRepByDocId(docId);
 }
 
 /**
- * Recovers all expended Tome of Battle maneuvers for the encounter.
+ * Recovers all expended readied Tome of Battle maneuvers for the encounter (resets [R][X] -> [R][A]).
  */
 export function OnRecoverManeuvers(docId: string): CharacterRep | CharacterError {
   const character = GetCharacterByDocId(docId);
@@ -795,11 +924,26 @@ export function OnRecoverManeuvers(docId: string): CharacterRep | CharacterError
     return character;
   }
 
+  // Clear any legacy "(Expended)" status entries if present
   const expendedPattern = /\(Expended\)$/;
   (character.statuses || [])
     .map(s => s.name)
     .filter(name => expendedPattern.test(name))
     .forEach(statusName => _removeStatusFromCharacter(docId, statusName, true));
+
+  const updates: Record<string, ManeuverStateUpdate> = {};
+  (character.maneuvers || []).forEach(m => {
+    if (m.isExpended) {
+      updates[m.name] = {
+        isReadied: m.isReadied,
+        isAvailable: m.isReadied,
+        isExpended: false
+      };
+    }
+  });
+  if (Object.keys(updates).length > 0) {
+    adapter.UpdateManeuverStates(docId, updates);
+  }
 
   return GetCharacterRepByDocId(docId);
 }

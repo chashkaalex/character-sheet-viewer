@@ -134,6 +134,34 @@ export const Warblade: ClassData = createClassData({
         description: 'You can have two stances active simultaneously.'
       }));
     }
+
+    // Tome of Battle Table 1-3: Warblade maneuvers readied
+    const maxReadied = level >= 20 ? 7 : level >= 15 ? 6 : level >= 10 ? 5 : level >= 4 ? 4 : 3;
+    character.maneuverLimits = { maxReadied };
+
+    character.manipulationCallbacks.OnStartCombat.push((char, helpers) => {
+      const updates: Record<string, { isReadied: boolean; isAvailable: boolean; isExpended: boolean }> = {};
+      (char.maneuvers || []).forEach(m => {
+        if (m.isReadied) {
+          updates[m.name] = { isReadied: true, isAvailable: true, isExpended: false };
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        helpers.updateManeuverStates(updates);
+      }
+    });
+
+    character.manipulationCallbacks.OnEndCombat.push((char, helpers) => {
+      const updates: Record<string, { isReadied: boolean; isAvailable: boolean; isExpended: boolean }> = {};
+      (char.maneuvers || []).forEach(m => {
+        if (m.isAvailable || m.isExpended) {
+          updates[m.name] = { isReadied: m.isReadied, isAvailable: false, isExpended: false };
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        helpers.updateManeuverStates(updates);
+      }
+    });
   }
 });
 

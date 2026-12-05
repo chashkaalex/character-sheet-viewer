@@ -42,6 +42,9 @@ interface Window {
   rollAllFullAttacks: () => void;
   PrepareSpellsUI: () => void;
   selectActionCategoryTab: (category: string) => void;
+  useManeuver: (maneuverName: string, maneuverType?: string) => void;
+  toggleReadyManeuver: (maneuverName: string) => void;
+  recoverManeuvers: () => void;
   selectSpontaneousLevelTab: (className: string, level: string) => void;
   setSpellLayoutMode: (mode: 'tabs' | 'list') => void;
   hideSpellPopup: () => void;

@@ -116,6 +116,99 @@ export const Crusader: ClassData = createClassData({
         character.actions.push('Smite');
       }
     }
+
+    // Tome of Battle Table 1-1: Crusader maneuvers readied & initially granted
+    const maxReadied = level >= 20 ? 7 : level >= 10 ? 6 : 5;
+    const baseInitialGranted = level >= 20 ? 4 : level >= 10 ? 3 : 2;
+    character.maneuverLimits = {
+      maxReadied,
+      initialGranted: baseInitialGranted
+    };
+
+    // Extra Granted Maneuver feat (+1 initially granted maneuver, ToB p. 30)
+    EffectFactory({
+      status: 'Crusader Granted Maneuver Count',
+      property: 'Feats',
+      callback: (char: ICharacter) => {
+        if (char.maneuverLimits && char.HasFeat('Extra Granted Maneuver')) {
+          char.maneuverLimits.initialGranted = baseInitialGranted + 1;
+        }
+      }
+    }).ApplyEffect(character);
+
+    const drawFreshHand = (char: ICharacter, helpers: any, reasonLabel: string) => {
+      const readied = (char.maneuvers || []).filter(m => m.isReadied);
+      if (readied.length === 0) {
+        helpers.appendMessage('No readied maneuvers selected. Mark maneuvers as Readied before starting combat.');
+        return;
+      }
+      const grantCount = Math.min(char.maneuverLimits?.initialGranted || baseInitialGranted, readied.length);
+      const pool = [...readied];
+      const drawnNames: string[] = [];
+      const rollDetails: string[] = [];
+
+      for (let i = 0; i < grantCount; i++) {
+        const roll = helpers.rollDie(pool.length, `${reasonLabel} (${i + 1}/${grantCount})`);
+        const idx = Math.max(0, Math.min(pool.length - 1, roll.result - 1));
+        const chosen = pool.splice(idx, 1)[0];
+        drawnNames.push(chosen.name);
+        rollDetails.push(`${chosen.name} (${roll.detail})`);
+      }
+
+      const drawnSet = new Set(drawnNames.map(n => n.toLowerCase()));
+      const updates: Record<string, { isReadied: boolean; isAvailable: boolean; isExpended: boolean }> = {};
+      readied.forEach(m => {
+        updates[m.name] = {
+          isReadied: true,
+          isAvailable: drawnSet.has(m.name.toLowerCase()),
+          isExpended: false
+        };
+      });
+      helpers.updateManeuverStates(updates);
+      helpers.appendMessage(`${reasonLabel}: Granted ${rollDetails.join(', ')}.`);
+    };
+
+    character.manipulationCallbacks.OnStartCombat.push((char, helpers) => {
+      drawFreshHand(char, helpers, 'Crusader Encounter Draw');
+    });
+
+    character.manipulationCallbacks.OnRoundElapsed.push((char, roundsElapsed, helpers) => {
+      const maneuvers = (char.maneuvers || []).map(m => ({ ...m }));
+      const readied = maneuvers.filter(m => m.isReadied);
+      const inActiveCycle = readied.some(m => m.isAvailable || m.isExpended);
+      if (!inActiveCycle || roundsElapsed <= 0) return;
+
+      const steps = Math.min(roundsElapsed, readied.length + 1);
+      for (let step = 0; step < steps; step++) {
+        const withheld = readied.filter(m => !m.isAvailable && !m.isExpended);
+        if (withheld.length > 0) {
+          const roll = helpers.rollDie(withheld.length, 'Crusader New Round Maneuver');
+          const idx = Math.max(0, Math.min(withheld.length - 1, roll.result - 1));
+          const chosen = withheld[idx];
+          chosen.isAvailable = true;
+          helpers.updateManeuverStates({
+            [chosen.name]: { isReadied: true, isAvailable: true, isExpended: false }
+          });
+          helpers.appendMessage(`Granted maneuver: ${chosen.name} (${roll.detail}).`);
+        } else {
+          // All readied maneuvers were granted -> Crusader auto-recovery cycle (ToB p. 10)
+          drawFreshHand(char, helpers, 'Crusader Auto-Recovery');
+          break;
+        }
+      }
+    });
+
+    character.manipulationCallbacks.OnEndCombat.push((char, helpers) => {
+      const updates: Record<string, { isReadied: boolean; isAvailable: boolean; isExpended: boolean }> = {};
+      (char.maneuvers || []).forEach(m => {
+        if (m.isAvailable || m.isExpended) {
+          updates[m.name] = { isReadied: m.isReadied, isAvailable: false, isExpended: false };
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        helpers.updateManeuverStates(updates);
+      }
+    });
   }
 });
 

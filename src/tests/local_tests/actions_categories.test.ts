@@ -313,7 +313,7 @@ describe('Action Categories & Separated UI Sections', () => {
     expect(mockContainer.children.length).toBe(1);
     const naethanCard = mockContainer.children[0];
     const naethanTabs = Array.from(naethanCard.innerHTML.matchAll(/data-action-tab="([a-z]+)"/g)).map(m => m[1]);
-    expect(naethanTabs).toEqual(['general', 'class', 'feat', 'stance', 'item']);
+    expect(naethanTabs).toEqual(['general', 'class', 'feat', 'stance', 'maneuvers', 'item']);
     expect(naethanCard.innerHTML).toContain('Stances');
     expect(naethanCard.innerHTML).toContain('Iron Guard\'s Glare Stance');
     expect(naethanCard.innerHTML).toContain('Roots of the Mountain Stance');

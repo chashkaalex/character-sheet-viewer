@@ -4,11 +4,15 @@ import { Character, CharacterError } from '../../server/character/character';
 import { ClassesData } from '../../server/classes_data/classes_general_data';
 import {
   GetCharacterByDocId,
+  GetCharacterRepByDocId,
   OnUseAction,
   OnUseManeuver,
   OnRecoverManeuvers,
   RemoveAllStatusesFromCharacter
 } from '../../server/character/character_manipulation';
+import { CharacterRep } from '../../server/character/character_rep';
+import { setCharacterRep } from '../../client/ts/state';
+import { renderGeneralActionsUI } from '../../client/ts/spells/general_actions';
 
 const TEMP_DIR = path.resolve(__dirname, 'test_character_sheets', 'temp');
 
@@ -121,9 +125,9 @@ describe('Step 7.2: Tome of Battle — Single Active Stance Rule, Maneuvers & Wa
     char.ParseCharacter();
 
     expect(char.maneuvers).toHaveLength(3);
-    expect(char.maneuvers[0]).toEqual({ name: 'Steel Wind', type: 'Strike', isExpended: false });
-    expect(char.maneuvers[1]).toEqual({ name: 'Sudden Leap', type: 'Boost', isExpended: false });
-    expect(char.maneuvers[2]).toEqual({ name: 'Wall of Blades', type: 'Counter', isExpended: false });
+    expect(char.maneuvers[0]).toMatchObject({ name: 'Steel Wind', type: 'Strike', isReadied: true, isAvailable: true, isExpended: false });
+    expect(char.maneuvers[1]).toMatchObject({ name: 'Sudden Leap', type: 'Boost', isReadied: true, isAvailable: true, isExpended: false });
+    expect(char.maneuvers[2]).toMatchObject({ name: 'Wall of Blades', type: 'Counter', isReadied: true, isAvailable: true, isExpended: false });
 
     // Expend Steel Wind
     const usedRes = OnUseManeuver(sheetPath, 'Steel Wind');
@@ -169,5 +173,65 @@ describe('Step 7.2: Tome of Battle — Single Active Stance Rule, Maneuvers & Wa
     expect(ss.InitiativeBonus.bonus).toBe(4); // +2 Dex + 2 Quick to Act
     // AC: 10 base + 4 Chain Shirt + 2 Dex + 3 Wis (Swordsage AC Bonus) = 19
     expect(ss.ac.currentArmorClass).toBe(19);
+  });
+
+  test('4. Client Actions UI renders Maneuvers (x/y) tab next to Stances with Recover button and expended state', () => {
+    const naethanSrc = path.resolve(__dirname, 'test_character_sheets', 'naethan_test.txt');
+    const content = fs.readFileSync(naethanSrc, 'utf8')
+      .replace('White Raven Tactics (Boost),', '[R][A] White Raven Tactics (Boost),');
+    const sheetPath = writeTempSheet('naethan_ui_maneuvers', content.split('\n'));
+    tempFiles.push(sheetPath);
+
+    const mockContainer: any = {
+      innerHTML: '',
+      style: { display: '' },
+      children: [] as any[],
+      appendChild(child: any) {
+        this.children.push(child);
+        this.innerHTML += child.innerHTML || '';
+      },
+      querySelectorAll: () => []
+    };
+    const origDocument = (global as any).document;
+    (global as any).document = {
+      getElementById: (id: string) => (id === 'generalActionsContainer' ? mockContainer : null),
+      createElement: () => ({
+        id: '',
+        className: '',
+        innerHTML: '',
+        querySelectorAll: () => []
+      })
+    };
+
+    try {
+      const rep = GetCharacterRepByDocId(sheetPath) as CharacterRep;
+      setCharacterRep(rep);
+      renderGeneralActionsUI();
+
+      // Maneuvers tab appears immediately after Stances tab
+      const html = mockContainer.innerHTML;
+      const stanceIdx = html.indexOf('data-action-tab="stance"');
+      const maneuversIdx = html.indexOf('data-action-tab="maneuvers"');
+      expect(stanceIdx).toBeGreaterThan(-1);
+      expect(maneuversIdx).toBeGreaterThan(stanceIdx);
+      expect(html).toContain('Maneuvers (1/1)');
+      expect(html).toContain('Readied: 1/5');
+      expect(html).toContain('White Raven Tactics');
+      expect(html).toContain('Boost');
+      expect(html).toContain('onclick="recoverManeuvers()" disabled');
+
+      // Expend White Raven Tactics and re-render
+      const afterUse = OnUseManeuver(sheetPath, 'White Raven Tactics') as CharacterRep;
+      setCharacterRep(afterUse);
+      mockContainer.innerHTML = '';
+      renderGeneralActionsUI();
+
+      const updatedHtml = mockContainer.innerHTML;
+      expect(updatedHtml).toContain('Maneuvers (0/1)');
+      expect(updatedHtml).toContain('data-maneuver="White Raven Tactics" data-maneuver-type="Boost" data-readied="true" data-available="false" data-expended="true"');
+      expect(updatedHtml).toContain('onclick="recoverManeuvers()">Recover Maneuvers</button>');
+    } finally {
+      (global as any).document = origDocument;
+    }
   });
 });

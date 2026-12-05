@@ -9,9 +9,15 @@ import { SavesMap } from './properties/saves';
 import { BodySlotsMap, Item } from './gear/items/items';
 import { BaseEffect, EffectData } from './state/effects';
 import { Weapon } from './gear/weapons/weapons';
-import { UpdateHpCallback, OnCastSpellCallback } from './manipulation_types';
+import {
+    UpdateHpCallback,
+    OnCastSpellCallback,
+    OnStartCombatCallback,
+    OnRoundElapsedCallback,
+    OnEndCombatCallback
+} from './manipulation_types';
 import { EncumbranceState } from './properties/encumbrance';
-import type { ManeuverEntry } from './maneuvers';
+import type { ManeuverEntry, ManeuverLimits } from './maneuvers';
 
 export interface ICharacter {
     docId: string;
@@ -32,6 +38,7 @@ export interface ICharacter {
     statuses: Status[];
     actions: string[];
     maneuvers?: ManeuverEntry[];
+    maneuverLimits?: ManeuverLimits;
     feats: EffectData[][];
     flaws: EffectData[][];
     battleGear: Item[];
@@ -68,6 +75,9 @@ export interface ICharacter {
     manipulationCallbacks: {
         UpdateHp: UpdateHpCallback[];
         OnCastSpell: OnCastSpellCallback[];
+        OnStartCombat: OnStartCombatCallback[];
+        OnRoundElapsed: OnRoundElapsedCallback[];
+        OnEndCombat: OnEndCombatCallback[];
     };
 
     ParseCharacter(): void;

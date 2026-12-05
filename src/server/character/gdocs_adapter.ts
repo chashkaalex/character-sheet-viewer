@@ -1,5 +1,7 @@
 import { DocumentAdapter } from './document_adapter';
 import { AdapterResult } from './common_types';
+import { ExtractManeuverFromLine, FormatManeuverLineWithState, ManeuverStateUpdate } from './maneuvers';
+import { IsSectionLine } from './parsers/doc_parser';
 import { normalizeQuotes } from './parser_utils';
 
 import {
@@ -162,6 +164,52 @@ export class GDocsAdapter extends DocumentAdapter {
             return { success: false, error: `Firebase RTDB responded with HTTP ${code}: ${response.getContentText()}` };
         } catch (e) {
             console.error('Firebase RTDB push failed:', e);
+            return { success: false, error: (e as Error).toString() };
+        }
+    }
+
+    UpdateManeuverStates(docId: string, updates: Record<string, ManeuverStateUpdate>): AdapterResult {
+        const normalizedUpdates = new Map<string, ManeuverStateUpdate>();
+        Object.entries(updates).forEach(([name, state]) => {
+            normalizedUpdates.set(name.trim().toLowerCase(), state);
+        });
+        if (normalizedUpdates.size === 0) return { success: true };
+
+        try {
+            return MutateDoc(docId, (doc) => {
+                const body = doc.getBody();
+                let inManeuverSection = false;
+                const numChildren = body.getNumChildren();
+                for (let i = 0; i < numChildren; i++) {
+                    const child = body.getChild(i);
+                    const type = child.getType();
+                    if (type !== DocumentApp.ElementType.PARAGRAPH && type !== DocumentApp.ElementType.LIST_ITEM) {
+                        continue;
+                    }
+                    const textElem = type === DocumentApp.ElementType.PARAGRAPH ? child.asParagraph() : child.asListItem();
+                    const rawText = textElem.getText();
+                    const trimmed = rawText.trim();
+
+                    if (IsSectionLine(trimmed)) {
+                        inManeuverSection =
+                            trimmed.startsWith('Stances and Maneuvers') ||
+                            trimmed.startsWith('Readied Maneuvers') ||
+                            trimmed.startsWith('Maneuvers');
+                        continue;
+                    }
+                    if (!inManeuverSection || !trimmed) continue;
+
+                    const parsed = ExtractManeuverFromLine(rawText, false);
+                    if (!parsed || parsed.type === 'Stance') continue;
+
+                    const targetState = normalizedUpdates.get(parsed.name.toLowerCase());
+                    if (targetState) {
+                        textElem.setText(FormatManeuverLineWithState(rawText, targetState));
+                    }
+                }
+                return { success: true };
+            });
+        } catch (e) {
             return { success: false, error: (e as Error).toString() };
         }
     }

@@ -42,7 +42,10 @@ export function renderGeneralActionsUI() {
 
   container.innerHTML = '';
 
-  if (!characterRep || !characterRep.actions || characterRep.actions.length === 0) {
+  const maneuvers: Array<{ name: string; type: string; isReadied: boolean; isAvailable: boolean; isExpended: boolean }> =
+    Array.isArray(characterRep?.maneuvers) ? characterRep.maneuvers : [];
+
+  if (!characterRep || ((!characterRep.actions || characterRep.actions.length === 0) && maneuvers.length === 0)) {
     container.style.display = 'none';
     return;
   }
@@ -88,6 +91,17 @@ export function renderGeneralActionsUI() {
     section => (categorized[section.category] || []).length > 0
   );
 
+  // Insert Maneuvers tab right next to Stances when the character has maneuvers
+  if (maneuvers.length > 0) {
+    const stanceIdx = nonEmptySections.findIndex(s => s.category === 'stance');
+    const maneuverSection = { category: 'maneuvers', title: 'Maneuvers' };
+    if (stanceIdx !== -1) {
+      nonEmptySections.splice(stanceIdx + 1, 0, maneuverSection);
+    } else {
+      nonEmptySections.push(maneuverSection);
+    }
+  }
+
   if (!activeActionCategoryTab || !nonEmptySections.some(s => s.category === activeActionCategoryTab)) {
     activeActionCategoryTab = nonEmptySections[0]?.category || null;
   }
@@ -102,8 +116,56 @@ export function renderGeneralActionsUI() {
   let globalSlotIndex = 0;
 
   nonEmptySections.forEach(section => {
-    const sectionActions = categorized[section.category] || [];
     const isActive = section.category === activeActionCategoryTab;
+
+    if (section.category === 'maneuvers') {
+      const readiedCount = maneuvers.filter(m => m.isReadied).length;
+      const availableCount = maneuvers.filter(m => m.isAvailable && !m.isExpended).length;
+      const hasExpended = maneuvers.some(m => m.isExpended);
+      const totalCount = maneuvers.length;
+      const maxReadied = characterRep.maneuverLimits?.maxReadied;
+      const tabDenom = readiedCount > 0 ? readiedCount : totalCount;
+      const readiedLabel = maxReadied ? `Readied: ${readiedCount}/${maxReadied}` : `Readied: ${readiedCount}/${totalCount}`;
+
+      tabsHtml += `<span class="action-tab${isActive ? ' active' : ''}" data-action-tab="maneuvers" onclick="selectActionCategoryTab('maneuvers')">Maneuvers (${availableCount}/${tabDenom})</span>`;
+
+      panelsHtml += `
+        <div class="action-tab-panel${isActive ? ' active' : ''}" data-action-category="maneuvers">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap;">
+            <span style="font-size: 0.9em; color: var(--text-muted); font-weight: 600;">${readiedLabel} &middot; Available: ${availableCount}</span>
+            <button type="button" class="replenish-button" style="margin: 0; padding: 5px 12px; font-size: 0.85em;" onclick="recoverManeuvers()"${hasExpended ? '' : ' disabled'}>Recover Maneuvers</button>
+          </div>
+          <div class="spell-slot-grid">
+      `;
+
+      maneuvers.forEach(m => {
+        const isAvailableNow = m.isAvailable && !m.isExpended;
+        const stateLabel = m.isExpended
+          ? 'Expended'
+          : isAvailableNow
+            ? 'Available'
+            : m.isReadied
+              ? 'Withheld'
+              : 'Not Readied';
+        const usedClass = (m.isExpended || !isAvailableNow) ? ' used' : '';
+        const escapedHtmlName = m.name.replace(/"/g, '&quot;');
+        const escapedJsName = m.name.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+        const clickAttr = isAvailableNow ? ` onclick="useManeuver('${escapedJsName}', '${m.type}')"` : '';
+        const typeBadge = `<span class="action-slot-mod">${m.type}</span>`;
+        const stateBadge = `<span class="action-slot-mod" style="opacity: 0.85;">${stateLabel}</span>`;
+        const readyBtnLabel = m.isReadied ? 'Unready' : 'Ready';
+        const readyBtn = `<button type="button" class="spell-button" style="margin-left: 6px; padding: 1px 6px; font-size: 0.75em;" onclick="event.stopPropagation(); toggleReadyManeuver('${escapedJsName}')">${readyBtnLabel}</button>`;
+        panelsHtml += `<div class="spell-slot filled${usedClass}" data-maneuver="${escapedHtmlName}" data-maneuver-type="${m.type}" data-readied="${m.isReadied}" data-available="${isAvailableNow}" data-expended="${m.isExpended}" title="${escapedHtmlName} (${m.type} - ${stateLabel})"${clickAttr}>${m.name} ${typeBadge} ${stateBadge}${readyBtn}</div>`;
+      });
+
+      panelsHtml += `
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const sectionActions = categorized[section.category] || [];
 
     const catResource = (characterRep as any).actionCategoryResources?.[section.category];
     const resourceTag = catResource ? ` (${catResource.remaining}/${catResource.max})` : '';
@@ -209,6 +271,69 @@ export function useAction() {
     .OnUseAction(characterRep.docId, slotData.spellName, targets);
 
   hideSpellPopup();
+}
+
+/**
+ * Expends a readied Tome of Battle maneuver from the Maneuvers tab.
+ */
+export function useManeuver(maneuverName: string, maneuverType?: string) {
+  if (!characterRep || !maneuverName) return;
+
+  const lowerType = (maneuverType || '').toLowerCase();
+  const actionCost: ActionCostType = lowerType === 'boost'
+    ? 'swift'
+    : lowerType === 'counter'
+      ? 'immediate'
+      : 'standard';
+
+  if (!checkActionCostWithPrompt(characterRep.docId, actionCost)) {
+    return;
+  }
+
+  google.script.run
+    .withSuccessHandler((rep: any) => {
+      consumeActionCost(characterRep.docId, maneuverName, actionCost);
+      onCharacterRepresentation(rep);
+    })
+    .withFailureHandler(function (error) {
+      console.error('Error using maneuver:', error);
+      alert('Error using maneuver: ' + error.message);
+    })
+    .OnUseManeuver(characterRep.docId, maneuverName);
+}
+
+/**
+ * Toggles a maneuver's Readied ([R]) state before combat.
+ */
+export function toggleReadyManeuver(maneuverName: string) {
+  if (!characterRep || !maneuverName) return;
+
+  google.script.run
+    .withSuccessHandler((rep: any) => {
+      onCharacterRepresentation(rep);
+    })
+    .withFailureHandler(function (error) {
+      console.error('Error toggling readied maneuver:', error);
+      alert('Error toggling readied maneuver: ' + error.message);
+    })
+    .OnToggleReadyManeuver(characterRep.docId, maneuverName);
+}
+
+/**
+ * Recovers all expended Tome of Battle maneuvers for the encounter.
+ */
+export function recoverManeuvers() {
+  if (!characterRep) return;
+
+  google.script.run
+    .withSuccessHandler((rep: any) => {
+      onCharacterRepresentation(rep);
+    })
+    .withFailureHandler(function (error) {
+      console.error('Error recovering maneuvers:', error);
+      alert('Error recovering maneuvers: ' + error.message);
+    })
+    .OnRecoverManeuvers(characterRep.docId);
 }
 
 /**

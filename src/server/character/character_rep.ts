@@ -6,7 +6,7 @@ import { calculateTwf, TwfData } from './gear/weapons/twf';
 import { calculateNormalFullAttack, calculateTwfFullAttack } from './gear/weapons/full_attack';
 import { BuildWeaponDamageVariants } from './gear/weapons/weapon_extra_damage';
 import { sanitizeDbLink } from './parser_utils';
-import type { ManeuverEntry } from './maneuvers';
+import type { ManeuverEntry, ManeuverLimits } from './maneuvers';
 import { GetScriptProperty } from '../services/gdoc_utilities';
 import { APP_VERSION } from './version';
 import { EncumbranceState } from './properties/encumbrance';
@@ -50,6 +50,8 @@ export interface CharacterRep {
   statuses: any[];
   actions: string[];
   maneuvers?: ManeuverEntry[];
+  maneuverLimits?: ManeuverLimits;
+  hasCombatLifecycleHooks?: boolean;
   spellCasting?: any;
   weapons: any[];
   specialAttacks: Record<string, any>;
@@ -146,6 +148,11 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
     statuses: [],
     actions: [],
     maneuvers: (character.maneuvers || []).map(m => ({ ...m })),
+    maneuverLimits: character.maneuverLimits ? { ...character.maneuverLimits } : undefined,
+    hasCombatLifecycleHooks: Boolean(
+      (character.manipulationCallbacks?.OnStartCombat?.length || 0) > 0 ||
+      (character.manipulationCallbacks?.OnEndCombat?.length || 0) > 0
+    ),
     isMonk: character.GetClassLevel('Monk') > 0,
     battleGear: [],
     possessions: [],
