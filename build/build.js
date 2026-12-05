@@ -77,6 +77,8 @@ const GAS_ENTRY_FUNCTIONS = [
     'OnCastSpell',
     'OnReplenishClassSpellSlots',
     'OnLongRest',
+    'OnUseManeuver',
+    'OnRecoverManeuvers',
     'OnUseAction',
     'OnMoveAction',
     'OnUseNumberAction',

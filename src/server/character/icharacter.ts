@@ -11,6 +11,7 @@ import { BaseEffect, EffectData } from './state/effects';
 import { Weapon } from './gear/weapons/weapons';
 import { UpdateHpCallback, OnCastSpellCallback } from './manipulation_types';
 import { EncumbranceState } from './properties/encumbrance';
+import type { ManeuverEntry } from './maneuvers';
 
 export interface ICharacter {
     docId: string;
@@ -30,6 +31,7 @@ export interface ICharacter {
     skills: Skill[];
     statuses: Status[];
     actions: string[];
+    maneuvers?: ManeuverEntry[];
     feats: EffectData[][];
     flaws: EffectData[][];
     battleGear: Item[];

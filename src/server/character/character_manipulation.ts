@@ -629,6 +629,20 @@ export function OnUseAction(docId: string, actionName: string, rawTargets?: stri
     return new CharacterError(`No daily uses remaining for '${actionName}' (${dailyPool.maxUses}/${dailyPool.maxUses} used)`);
   }
 
+  // Enforce Tome of Battle Single Active Stance Rule: activating a new stance ends any previous active stance
+  if (action.category === 'stance' && character.statuses && character.statuses.length > 0) {
+    const stanceStatusNames = new Set(
+      Object.values(ActionsData)
+        .filter(a => a.category === 'stance')
+        .map(a => a.statusName)
+    );
+    character.statuses.forEach(st => {
+      if (stanceStatusNames.has(st.name) && st.name !== action.statusName) {
+        _removeStatusFromCharacter(docId, st.name, true);
+      }
+    });
+  }
+
   let resolvedStatusName = action.statusName;
   let hookMutationMessage: string | undefined;
   if (action.onUse) {
@@ -718,11 +732,12 @@ export function OnLongRest(docId: string): CharacterRep | CharacterError {
     return character;
   }
 
-  // 1. Remove all daily-use tracking statuses (any status ending with "(Used)" or "(Used X/Y)")
+  // 1. Remove all daily-use tracking statuses (any status ending with "(Used)" or "(Used X/Y)" or "(Expended)")
   const dailyUsedPattern = /\(Used(?:\s+\d+\/\d+)?\)$/;
+  const expendedPattern = /\(Expended\)$/;
   const statusesToClear = (character.statuses || [])
     .map(s => s.name)
-    .filter(name => dailyUsedPattern.test(name));
+    .filter(name => dailyUsedPattern.test(name) || expendedPattern.test(name));
 
   for (const statusName of statusesToClear) {
     _removeStatusFromCharacter(docId, statusName, true);
@@ -746,6 +761,45 @@ export function OnLongRest(docId: string): CharacterRep | CharacterError {
       }
     }
   }
+
+  return GetCharacterRepByDocId(docId);
+}
+
+/**
+ * Expends a readied Tome of Battle maneuver for the current encounter.
+ */
+export function OnUseManeuver(docId: string, maneuverName: string): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  const entry = (character.maneuvers || []).find(m => m.name.toLowerCase() === maneuverName.trim().toLowerCase());
+  if (!entry) {
+    return new CharacterError(`Maneuver '${maneuverName}' is not readied on ${character.name}`);
+  }
+  if (entry.isExpended) {
+    return new CharacterError(`Maneuver '${entry.name}' is already expended`);
+  }
+
+  _addStatusToCharacter(docId, `${entry.name} (Expended)`, -1);
+  return GetCharacterRepByDocId(docId);
+}
+
+/**
+ * Recovers all expended Tome of Battle maneuvers for the encounter.
+ */
+export function OnRecoverManeuvers(docId: string): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  const expendedPattern = /\(Expended\)$/;
+  (character.statuses || [])
+    .map(s => s.name)
+    .filter(name => expendedPattern.test(name))
+    .forEach(statusName => _removeStatusFromCharacter(docId, statusName, true));
 
   return GetCharacterRepByDocId(docId);
 }

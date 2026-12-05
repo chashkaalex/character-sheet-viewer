@@ -24,10 +24,7 @@ Exotic Weapon Proficiency (Spiked Chain),
 Extra Granted Maneuver,
 Faith Unswerving,
 Devoted Bulwark,
-Luck of Heroes,
-Iron Guard's Glare (Stance) – Enemies you threaten take a -4 penalty on attack rolls against your allies,
-Roots of the Mountain (Stance) – +10 bonus on checks against bull rush, overrun, trip, and tumble, and gain DR 2/-,
-Bolstering Voice (Stance) – Allies within 60 ft. gain +2 morale bonus on Will saves (+4 against fear).
+Luck of Heroes.
 
 Special Abilities:
 Furious Counterstrike,
@@ -37,8 +34,21 @@ Zealous Surge (1/day reroll save),
 Smite (1/day),
 Weapon Proficiency (Simple, Martial, Spiked Chain),
 Armor Proficiency (Light, Medium, Heavy),
-Shield Proficiency (All, including Tower Shields),
-Maneuvers Known (Crusader's Strike, Charging Minotaur, Foehammer, Mountain Hammer, White Raven Tactics, Revitalizing Strike, Divine Surge, Bonesplitting Strike, Elder Mountain Hammer).
+Shield Proficiency (All, including Tower Shields).
+
+Stances and Maneuvers:
+Iron Guard's Glare (Stance) – Enemies you threaten take a -4 penalty on attack rolls against your allies,
+Roots of the Mountain (Stance) – +10 bonus on checks against bull rush, overrun, trip, and tumble, and gain DR 2/-,
+Bolstering Voice (Stance) – Allies within 60 ft. gain +2 morale bonus on Will saves (+4 against fear),
+Crusader's Strike (Strike),
+Charging Minotaur (Strike),
+Foehammer (Strike),
+Mountain Hammer (Strike),
+White Raven Tactics (Boost),
+Revitalizing Strike (Strike),
+Divine Surge (Strike),
+Bonesplitting Strike (Strike),
+Elder Mountain Hammer (Strike).
 
 Racial Traits:
 Quick to Master (+1 Bonus Feat at 1st level),

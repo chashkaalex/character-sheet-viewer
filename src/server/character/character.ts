@@ -51,6 +51,8 @@ import '../classes_data/ranger';
 import '../classes_data/wizard';
 import '../classes_data/sorcerer';
 import '../classes_data/druid';
+import '../classes_data/warblade';
+import '../classes_data/swordsage';
 
 // Ensure data files are loaded (side effects)
 import '../races_data/dwarf';
@@ -66,6 +68,7 @@ import { RacesData } from '../races_data/races_general_data';
 import { ClassesData } from '../classes_data/classes_general_data';
 import { UpdateHpCallback, OnCastSpellCallback } from './manipulation_types';
 import { ApplyEncumbranceEffects, EncumbranceState } from './properties/encumbrance';
+import { ManeuverEntry, ParseManeuvers } from './maneuvers';
 import './actions/actions_effects';
 
 export class Character implements ICharacter, IPropertyRegistry {
@@ -90,6 +93,7 @@ export class Character implements ICharacter, IPropertyRegistry {
     public skills: Skill[] = [];
     public statuses: Status[] = [];
     public actions: string[] = [...STANDARD_COMBAT_ACTIONS];
+    public maneuvers: ManeuverEntry[] = [];
     public actionCategoryResources: Record<string, { remaining: number; max: number; label?: string }> = {};
     public feats: EffectData[][] = [];
     public flaws: EffectData[][] = [];
@@ -375,6 +379,9 @@ export class Character implements ICharacter, IPropertyRegistry {
 
             // Parsing Statuses
             ParseStatuses(this);
+
+            // Parsing Readied Maneuvers (after statuses so expended state is resolved)
+            this.maneuvers = ParseManeuvers(this);
 
             // Parsing Feats
             ParseFeats(this);
