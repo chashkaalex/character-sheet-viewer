@@ -14,7 +14,8 @@ import {
     OnCastSpellCallback,
     OnStartCombatCallback,
     OnRoundElapsedCallback,
-    OnEndCombatCallback
+    OnEndCombatCallback,
+    OnRecoverManeuversCallback
 } from './manipulation_types';
 import { EncumbranceState } from './properties/encumbrance';
 import type { ManeuverEntry, ManeuverLimits } from './maneuvers';
@@ -78,6 +79,7 @@ export interface ICharacter {
         OnStartCombat: OnStartCombatCallback[];
         OnRoundElapsed: OnRoundElapsedCallback[];
         OnEndCombat: OnEndCombatCallback[];
+        OnRecoverManeuvers: OnRecoverManeuversCallback[];
     };
 
     ParseCharacter(): void;

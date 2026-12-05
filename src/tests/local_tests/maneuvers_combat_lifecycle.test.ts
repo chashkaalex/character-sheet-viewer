@@ -148,6 +148,14 @@ describe('Maneuvers Combat Lifecycle: Inline [R]/[A]/[X] Tags & Combat Callbacks
     expect(r4.maneuvers!.filter(m => m.isReadied && !m.isAvailable && !m.isExpended)).toHaveLength(2);
     expect(r4.maneuvers!.filter(m => m.isExpended)).toHaveLength(0);
 
+    // Manual Recover Maneuvers on Crusader must also draw a fresh initialGranted hand (3 of 5), never making all 5 available
+    const firstAvailR4 = r4.maneuvers!.find(m => m.isAvailable)!;
+    OnUseManeuver(sheetPath, firstAvailR4.name);
+    const manualRec = OnRecoverManeuvers(sheetPath) as CharacterRep;
+    expect(manualRec.maneuvers!.filter(m => m.isAvailable)).toHaveLength(3);
+    expect(manualRec.maneuvers!.filter(m => m.isReadied && !m.isAvailable && !m.isExpended)).toHaveLength(2);
+    expect(manualRec.maneuvers!.filter(m => m.isExpended)).toHaveLength(0);
+
     // End battle -> clears [A] and [X], keeps all 5 [R] Readied intact!
     const endRes = OnEndCombat(sheetPath);
     expect(endRes instanceof CharacterError).toBe(false);

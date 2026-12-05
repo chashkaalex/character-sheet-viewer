@@ -172,6 +172,10 @@ export const Crusader: ClassData = createClassData({
       drawFreshHand(char, helpers, 'Crusader Encounter Draw');
     });
 
+    character.manipulationCallbacks.OnRecoverManeuvers.push((char, helpers) => {
+      drawFreshHand(char, helpers, 'Crusader Recovery');
+    });
+
     character.manipulationCallbacks.OnRoundElapsed.push((char, roundsElapsed, helpers) => {
       const maneuvers = (char.maneuvers || []).map(m => ({ ...m }));
       const readied = maneuvers.filter(m => m.isReadied);

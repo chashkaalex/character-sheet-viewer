@@ -71,7 +71,8 @@ import {
     OnCastSpellCallback,
     OnStartCombatCallback,
     OnRoundElapsedCallback,
-    OnEndCombatCallback
+    OnEndCombatCallback,
+    OnRecoverManeuversCallback
 } from './manipulation_types';
 import { ApplyEncumbranceEffects, EncumbranceState } from './properties/encumbrance';
 import { ManeuverEntry, ManeuverLimits, ParseManeuvers } from './maneuvers';
@@ -134,7 +135,8 @@ export class Character implements ICharacter, IPropertyRegistry {
         OnCastSpell: [] as OnCastSpellCallback[],
         OnStartCombat: [] as OnStartCombatCallback[],
         OnRoundElapsed: [] as OnRoundElapsedCallback[],
-        OnEndCombat: [] as OnEndCombatCallback[]
+        OnEndCombat: [] as OnEndCombatCallback[],
+        OnRecoverManeuvers: [] as OnRecoverManeuversCallback[]
     };
 
     // Added during parsing

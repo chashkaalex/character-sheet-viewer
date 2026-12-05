@@ -931,21 +931,31 @@ export function OnRecoverManeuvers(docId: string): CharacterRep | CharacterError
     .filter(name => expendedPattern.test(name))
     .forEach(statusName => _removeStatusFromCharacter(docId, statusName, true));
 
-  const updates: Record<string, ManeuverStateUpdate> = {};
-  (character.maneuvers || []).forEach(m => {
-    if (m.isExpended) {
-      updates[m.name] = {
-        isReadied: m.isReadied,
-        isAvailable: m.isReadied,
-        isExpended: false
-      };
+  const messages: string[] = [];
+  if (character.manipulationCallbacks.OnRecoverManeuvers.length > 0) {
+    const helpers = createCombatLifecycleHelpers(docId, character, messages);
+    character.manipulationCallbacks.OnRecoverManeuvers.forEach(cb => cb(character, helpers));
+  } else {
+    const updates: Record<string, ManeuverStateUpdate> = {};
+    (character.maneuvers || []).forEach(m => {
+      if (m.isExpended) {
+        updates[m.name] = {
+          isReadied: m.isReadied,
+          isAvailable: m.isReadied,
+          isExpended: false
+        };
+      }
+    });
+    if (Object.keys(updates).length > 0) {
+      adapter.UpdateManeuverStates(docId, updates);
     }
-  });
-  if (Object.keys(updates).length > 0) {
-    adapter.UpdateManeuverStates(docId, updates);
   }
 
-  return GetCharacterRepByDocId(docId);
+  const rep = GetCharacterRepByDocId(docId);
+  if (!(rep instanceof CharacterError) && messages.length > 0) {
+    rep.mutationMessage = messages.join(' ');
+  }
+  return rep;
 }
 
 /**

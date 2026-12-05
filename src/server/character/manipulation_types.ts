@@ -45,3 +45,8 @@ export type OnEndCombatCallback = (
   character: ICharacter,
   helpers: CombatLifecycleHelpers
 ) => void;
+
+export type OnRecoverManeuversCallback = (
+  character: ICharacter,
+  helpers: CombatLifecycleHelpers
+) => void;
