@@ -63,12 +63,9 @@ export function triggerOffTurnImmediateHandler() {
   triggerOffTurnImmediate(characterRep.docId);
 }
 
-export function startCombatMode() {
+export function beginCombatWithInitiative(initiative: number | null) {
   if (!characterRep?.docId) return;
-  const input = window.prompt('Enter Initiative score (leave blank for none):', '');
-  if (input === null) return;
-  const parsed = input.trim() === '' ? null : parseInt(input.trim(), 10);
-  enterCombat(characterRep.docId, parsed !== null && !isNaN(parsed) ? parsed : null);
+  enterCombat(characterRep.docId, initiative);
   updateAttacksOfOpportunityDisplay();
 
   if (characterRep.hasCombatLifecycleHooks && typeof google !== 'undefined' && google.script?.run) {
@@ -80,6 +77,14 @@ export function startCombatMode() {
       })
       .OnStartCombat(characterRep.docId);
   }
+}
+
+export function startCombatMode() {
+  if (!characterRep?.docId) return;
+  const input = window.prompt('Enter Initiative score (leave blank for none):', '');
+  if (input === null) return;
+  const parsed = input.trim() === '' ? null : parseInt(input.trim(), 10);
+  beginCombatWithInitiative(parsed !== null && !isNaN(parsed) ? parsed : null);
 }
 
 export function endCombatMode() {

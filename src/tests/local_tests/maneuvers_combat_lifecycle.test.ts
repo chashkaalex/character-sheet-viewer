@@ -208,4 +208,19 @@ describe('Maneuvers Combat Lifecycle: Inline [R]/[A]/[X] Tags & Combat Callbacks
     expect(endRes.maneuvers!.filter(m => m.isAvailable)).toHaveLength(0);
     expect(endRes.maneuvers!.filter(m => m.isExpended)).toHaveLength(0);
   });
+
+  test('4. Client Rolz initiative roll routes through beginCombatWithInitiative so OnStartCombat fires', () => {
+    const tooltipSrc = fs.readFileSync(
+      path.join(__dirname, '../../client/ts/character/tooltip_rolz.ts'),
+      'utf8'
+    );
+    const combatSrc = fs.readFileSync(
+      path.join(__dirname, '../../client/ts/dashboard/combat.ts'),
+      'utf8'
+    );
+    expect(tooltipSrc).toContain('beginCombatWithInitiative(');
+    expect(tooltipSrc).not.toContain('enterCombat(');
+    expect(combatSrc).toContain('export function beginCombatWithInitiative');
+    expect(combatSrc).toContain('.OnStartCombat(characterRep.docId)');
+  });
 });

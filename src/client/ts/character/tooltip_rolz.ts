@@ -1,6 +1,6 @@
 import { characterRep } from '../state';
-import { enterCombat, checkActionCostWithPrompt, consumeActionCost, getRoundState, ActionCostType, canUseAooWithPrompt, consumeAoo } from '../round_actions';
-import { updateAttacksOfOpportunityDisplay } from '../dashboard/combat';
+import { checkActionCostWithPrompt, consumeActionCost, getRoundState, ActionCostType, canUseAooWithPrompt, consumeAoo } from '../round_actions';
+import { beginCombatWithInitiative, updateAttacksOfOpportunityDisplay } from '../dashboard/combat';
 
 export function UpdateValueAndTooltip(element, property) {
   const value = property.bonus !== undefined ? property.bonus : (property.currentScore !== undefined ? property.currentScore : '-');
@@ -138,8 +138,7 @@ export function showTooltip(element) {
                 if (characterRep?.docId) {
                   if (element.id === 'initBonus') {
                     const initVal = parseInt(items[0].result, 10);
-                    enterCombat(characterRep.docId, isNaN(initVal) ? null : initVal);
-                    updateAttacksOfOpportunityDisplay();
+                    beginCombatWithInitiative(isNaN(initVal) ? null : initVal);
                   } else if (element.id === 'attacksOfOpportunity') {
                     consumeAoo(characterRep.docId, 'Attack of Opportunity');
                     updateAttacksOfOpportunityDisplay();
