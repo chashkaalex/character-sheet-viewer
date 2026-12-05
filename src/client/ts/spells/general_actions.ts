@@ -129,11 +129,12 @@ export function renderGeneralActionsUI() {
 
       tabsHtml += `<span class="action-tab${isActive ? ' active' : ''}" data-action-tab="maneuvers" onclick="selectActionCategoryTab('maneuvers')">Maneuvers (${availableCount}/${tabDenom})</span>`;
 
+      const recoverTitle = hasExpended ? 'Recover all expended maneuvers' : 'No expended maneuvers to recover';
       panelsHtml += `
         <div class="action-tab-panel${isActive ? ' active' : ''}" data-action-category="maneuvers">
           <div class="maneuver-header-bar">
             <span class="maneuver-summary">${readiedLabel} &middot; Available: ${availableCount}</span>
-            <button type="button" class="replenish-button maneuver-recover-btn" onclick="recoverManeuvers()"${hasExpended ? '' : ' disabled'}>Recover Maneuvers</button>
+            <button type="button" class="replenish-button maneuver-recover-btn" title="${recoverTitle}" onclick="recoverManeuvers()"${hasExpended ? '' : ' disabled'}>Recover Maneuvers</button>
           </div>
           <div class="maneuver-grid">
       `;
@@ -156,7 +157,7 @@ export function renderGeneralActionsUI() {
               : 'maneuver-unreadied';
         const escapedHtmlName = m.name.replace(/"/g, '&quot;');
         const escapedJsName = m.name.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
-        const clickAttr = isAvailableNow ? ` onclick="showManeuverPopup(this, '${escapedJsName}', '${m.type}')"` : '';
+        const clickAttr = isAvailableNow ? ` onclick="event.stopPropagation(); showManeuverPopup(this, '${escapedJsName}', '${m.type}')"` : '';
         const readyBtnLabel = m.isReadied ? 'Unready' : 'Ready';
         const readyBtnClass = m.isReadied ? 'maneuver-ready-btn is-readied' : 'maneuver-ready-btn';
         panelsHtml += `

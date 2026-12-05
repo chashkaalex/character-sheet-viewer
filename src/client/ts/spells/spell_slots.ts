@@ -2,7 +2,7 @@ import { characterRep } from '../state';
 import { onCharacterRepresentation, addTooltip } from '../character_script';
 import { SpellSlotData } from '../../../server/character/common_types';
 import { showSpellPopup, hideSpellPopup } from './spell_popup';
-import { renderGeneralActionsUI, showNumberActionPopup, showMovePopup, hideMovePopup } from './general_actions';
+import { renderGeneralActionsUI, showNumberActionPopup, showMovePopup, hideMovePopup, hideManeuverPopup } from './general_actions';
 
 export type SpellLayoutMode = 'tabs' | 'list';
 const VALID_SPELL_LAYOUTS = new Set<SpellLayoutMode>(['tabs', 'list']);
@@ -445,9 +445,10 @@ export function initializeSpellSlotHandlers() {
   // Close popup when clicking outside
   document.addEventListener('click', function (event) {
     if (!(event.target instanceof HTMLElement)) return;
-    if (!event.target.closest('.spell-popup') && !event.target.closest('#movePopup') && !event.target.classList.contains('spell-slot')) {
+    if (!event.target.closest('.spell-popup') && !event.target.closest('#movePopup') && !event.target.closest('.maneuver-card') && !event.target.classList.contains('spell-slot')) {
       hideSpellPopup();
       hideMovePopup();
+      hideManeuverPopup();
     }
   });
 }

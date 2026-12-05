@@ -49,7 +49,6 @@ if (typeof document !== 'undefined') {
 }
 
 export function onCharacterRepresentation(response) {
-  console.log('char response handler called!!!');
   checkAppVersion(response?.appVersion);
 
   if (response.error) {
@@ -262,8 +261,6 @@ export function onCharacterRepresentation(response) {
     partyBtn.style.display = 'none';
   }
 
-  console.log(characterRep.partyName);
-  console.log(characterRep.partyMembers);
   if (characterRep.dbLink) {
     console.log(`Firebase Realtime Database link: ${characterRep.dbLink}`);
     startPartyStatusListener(characterRep);

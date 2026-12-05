@@ -43,7 +43,7 @@ export function populateSpecialAttackDropdown() {
   const specialAttackSelect = document.getElementById('specialAttackSelect');
   const specialAttacks = characterRep.specialAttacks || {};
 
-  console.log('Populating special attack dropdown with attacks:', specialAttacks);
+  //console.log('Populating special attack dropdown with attacks:', specialAttacks);
 
   specialAttackSelect.innerHTML = '';
 
