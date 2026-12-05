@@ -75,6 +75,8 @@ const globalRegistry: Record<string, any> = {
     castSpell: Spells.castSpell,
     replenishClassSpellSlots: Spells.replenishClassSpellSlots,
     useAction: Spells.useAction,
+    showManeuverPopup: Spells.showManeuverPopup,
+    hideManeuverPopup: Spells.hideManeuverPopup,
     useManeuver: Spells.useManeuver,
     toggleReadyManeuver: Spells.toggleReadyManeuver,
     recoverManeuvers: Spells.recoverManeuvers,

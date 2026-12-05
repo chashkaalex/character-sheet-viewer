@@ -42,6 +42,8 @@ interface Window {
   rollAllFullAttacks: () => void;
   PrepareSpellsUI: () => void;
   selectActionCategoryTab: (category: string) => void;
+  showManeuverPopup: (targetElement: HTMLElement, maneuverName: string, maneuverType?: string) => void;
+  hideManeuverPopup: () => void;
   useManeuver: (maneuverName: string, maneuverType?: string) => void;
   toggleReadyManeuver: (maneuverName: string) => void;
   recoverManeuvers: () => void;

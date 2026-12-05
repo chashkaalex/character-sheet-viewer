@@ -156,7 +156,7 @@ export function renderGeneralActionsUI() {
               : 'maneuver-unreadied';
         const escapedHtmlName = m.name.replace(/"/g, '&quot;');
         const escapedJsName = m.name.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
-        const clickAttr = isAvailableNow ? ` onclick="useManeuver('${escapedJsName}', '${m.type}')"` : '';
+        const clickAttr = isAvailableNow ? ` onclick="showManeuverPopup(this, '${escapedJsName}', '${m.type}')"` : '';
         const readyBtnLabel = m.isReadied ? 'Unready' : 'Ready';
         const readyBtnClass = m.isReadied ? 'maneuver-ready-btn is-readied' : 'maneuver-ready-btn';
         panelsHtml += `
@@ -288,11 +288,69 @@ export function useAction() {
   hideSpellPopup();
 }
 
+let isManeuverActionPending = false;
+
+/**
+ * Shows a confirmation popup before expending an available Tome of Battle maneuver (matching spells/actions).
+ */
+export function showManeuverPopup(targetElement: HTMLElement, maneuverName: string, maneuverType = 'Maneuver') {
+  if (!characterRep || !maneuverName || isManeuverActionPending) return;
+
+  hideSpellPopup();
+  hideMovePopup();
+  hideNumberActionPopup();
+  hideManeuverPopup();
+
+  const lowerType = (maneuverType || '').toLowerCase();
+  const actionLabel = lowerType === 'boost'
+    ? 'Swift'
+    : lowerType === 'counter'
+      ? 'Immediate'
+      : 'Standard';
+  const escapedJsName = maneuverName.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+  const escapedJsType = (maneuverType || 'Maneuver').replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+
+  const overlay = document.createElement('div');
+  overlay.id = 'maneuverPopupOverlay';
+  overlay.className = 'spell-popup-overlay show';
+  document.body.appendChild(overlay);
+
+  const popup = document.createElement('div');
+  popup.id = 'maneuverPopup';
+  popup.className = 'spell-popup show';
+
+  popup.innerHTML = `
+    <h3>${maneuverName}</h3>
+    <div class="spell-info">
+      <strong>Type:</strong> ${maneuverType || 'Maneuver'}
+      <br><strong>Action:</strong> ${actionLabel}
+    </div>
+    <div class="spell-actions">
+      <button type="button" class="spell-button cancel" onclick="hideManeuverPopup()">Cancel</button>
+      <button type="button" class="spell-button cast" onclick="useManeuver('${escapedJsName}', '${escapedJsType}')">Use</button>
+    </div>
+  `;
+
+  document.body.appendChild(popup);
+  positionPopup(popup, targetElement);
+  overlay.addEventListener('click', hideManeuverPopup);
+}
+
+/**
+ * Hides the maneuver confirmation popup.
+ */
+export function hideManeuverPopup() {
+  const overlay = document.getElementById('maneuverPopupOverlay');
+  const popup = document.getElementById('maneuverPopup');
+  if (overlay) overlay.remove();
+  if (popup) popup.remove();
+}
+
 /**
  * Expends a readied Tome of Battle maneuver from the Maneuvers tab.
  */
 export function useManeuver(maneuverName: string, maneuverType?: string) {
-  if (!characterRep || !maneuverName) return;
+  if (!characterRep || !maneuverName || isManeuverActionPending) return;
 
   const lowerType = (maneuverType || '').toLowerCase();
   const actionCost: ActionCostType = lowerType === 'boost'
@@ -305,12 +363,16 @@ export function useManeuver(maneuverName: string, maneuverType?: string) {
     return;
   }
 
+  hideManeuverPopup();
+  isManeuverActionPending = true;
   google.script.run
     .withSuccessHandler((rep: any) => {
+      isManeuverActionPending = false;
       consumeActionCost(characterRep.docId, maneuverName, actionCost);
       onCharacterRepresentation(rep);
     })
     .withFailureHandler(function (error) {
+      isManeuverActionPending = false;
       console.error('Error using maneuver:', error);
       alert('Error using maneuver: ' + error.message);
     })
@@ -321,13 +383,16 @@ export function useManeuver(maneuverName: string, maneuverType?: string) {
  * Toggles a maneuver's Readied ([R]) state before combat.
  */
 export function toggleReadyManeuver(maneuverName: string) {
-  if (!characterRep || !maneuverName) return;
+  if (!characterRep || !maneuverName || isManeuverActionPending) return;
 
+  isManeuverActionPending = true;
   google.script.run
     .withSuccessHandler((rep: any) => {
+      isManeuverActionPending = false;
       onCharacterRepresentation(rep);
     })
     .withFailureHandler(function (error) {
+      isManeuverActionPending = false;
       console.error('Error toggling readied maneuver:', error);
       alert('Error toggling readied maneuver: ' + error.message);
     })
@@ -338,13 +403,16 @@ export function toggleReadyManeuver(maneuverName: string) {
  * Recovers all expended Tome of Battle maneuvers for the encounter.
  */
 export function recoverManeuvers() {
-  if (!characterRep) return;
+  if (!characterRep || isManeuverActionPending) return;
 
+  isManeuverActionPending = true;
   google.script.run
     .withSuccessHandler((rep: any) => {
+      isManeuverActionPending = false;
       onCharacterRepresentation(rep);
     })
     .withFailureHandler(function (error) {
+      isManeuverActionPending = false;
       console.error('Error recovering maneuvers:', error);
       alert('Error recovering maneuvers: ' + error.message);
     })

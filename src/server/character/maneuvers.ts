@@ -105,18 +105,56 @@ export function ExtractManeuverFromLine(
   };
 }
 
+export function FormatManeuverStatePrefix(state: ManeuverStateUpdate): string {
+  let prefix = '';
+  if (state.isReadied) prefix += '[R]';
+  if (state.isAvailable) prefix += '[A]';
+  if (state.isExpended) prefix += '[X]';
+  return prefix ? `${prefix} ` : '';
+}
+
+export interface ManeuverPrefixEdit {
+  changed: boolean;
+  deleteStart: number;
+  deleteEndInclusive: number;
+  insertIndex: number;
+  insertText: string;
+}
+
+/**
+ * Computes a surgical prefix-only edit for a maneuver line so Google Docs
+ * updates only the leading [R]/[A]/[X] tag block without rewriting or risking
+ * duplication of the maneuver name text.
+ */
+export function ComputeManeuverPrefixEdit(rawLine: string, state: ManeuverStateUpdate): ManeuverPrefixEdit {
+  const indentMatch = rawLine.match(/^(\s*)/);
+  const indentLen = indentMatch ? indentMatch[1].length : 0;
+  const afterIndent = rawLine.slice(indentLen);
+  const tagMatch = afterIndent.match(/^((?:\[[RAX]\])+\s*)/i);
+  const oldPrefix = tagMatch ? tagMatch[1] : '';
+  const newPrefix = FormatManeuverStatePrefix(state);
+
+  if (oldPrefix === newPrefix) {
+    return { changed: false, deleteStart: -1, deleteEndInclusive: -1, insertIndex: indentLen, insertText: '' };
+  }
+
+  return {
+    changed: true,
+    deleteStart: oldPrefix.length > 0 ? indentLen : -1,
+    deleteEndInclusive: oldPrefix.length > 0 ? indentLen + oldPrefix.length - 1 : -1,
+    insertIndex: indentLen,
+    insertText: newPrefix
+  };
+}
+
 export function FormatManeuverLineWithState(rawLine: string, state: ManeuverStateUpdate): string {
   const indentMatch = rawLine.match(/^(\s*)/);
   const indent = indentMatch ? indentMatch[1] : '';
   let body = rawLine.trim();
   body = body.replace(LEADING_STATE_TAGS_REGEX, '').trim();
 
-  let prefix = '';
-  if (state.isReadied) prefix += '[R]';
-  if (state.isAvailable) prefix += '[A]';
-  if (state.isExpended) prefix += '[X]';
-
-  return prefix ? `${indent}${prefix} ${body}` : `${indent}${body}`;
+  const prefix = FormatManeuverStatePrefix(state);
+  return `${indent}${prefix}${body}`;
 }
 
 export function ParseManeuvers(character: ICharacter): ManeuverEntry[] {

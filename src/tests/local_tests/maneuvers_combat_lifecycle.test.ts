@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CharacterError } from '../../server/character/character';
 import { CharacterRep } from '../../server/character/character_rep';
+import { ComputeManeuverPrefixEdit } from '../../server/character/maneuvers';
 import {
   GetCharacterByDocId,
   OnToggleReadyManeuver,
@@ -222,5 +223,39 @@ describe('Maneuvers Combat Lifecycle: Inline [R]/[A]/[X] Tags & Combat Callbacks
     expect(tooltipSrc).not.toContain('enterCombat(');
     expect(combatSrc).toContain('export function beginCombatWithInitiative');
     expect(combatSrc).toContain('.OnStartCombat(characterRep.docId)');
+  });
+
+  test('5. ComputeManeuverPrefixEdit surgically updates only the leading tag prefix without touching the maneuver name', () => {
+    const applyPrefixEdit = (raw: string, state: { isReadied: boolean; isAvailable: boolean; isExpended: boolean }) => {
+      const edit = ComputeManeuverPrefixEdit(raw, state);
+      if (!edit.changed) return raw;
+      let text = raw;
+      if (edit.deleteStart >= 0 && edit.deleteEndInclusive >= edit.deleteStart) {
+        text = text.slice(0, edit.deleteStart) + text.slice(edit.deleteEndInclusive + 1);
+      }
+      if (edit.insertText) {
+        text = text.slice(0, edit.insertIndex) + edit.insertText + text.slice(edit.insertIndex);
+      }
+      return text;
+    };
+
+    // Unmarked -> [R]
+    expect(applyPrefixEdit('Foehammer (Strike),', { isReadied: true, isAvailable: false, isExpended: false }))
+      .toBe('[R] Foehammer (Strike),');
+    // [R] -> [R][A]
+    expect(applyPrefixEdit('[R] Foehammer (Strike),', { isReadied: true, isAvailable: true, isExpended: false }))
+      .toBe('[R][A] Foehammer (Strike),');
+    // [R][A] -> [R][X]
+    expect(applyPrefixEdit('[R][A] Foehammer (Strike),', { isReadied: true, isAvailable: false, isExpended: true }))
+      .toBe('[R][X] Foehammer (Strike),');
+    // [R][X] -> [R]
+    expect(applyPrefixEdit('[R][X] Foehammer (Strike),', { isReadied: true, isAvailable: false, isExpended: false }))
+      .toBe('[R] Foehammer (Strike),');
+    // [R] -> unmarked
+    expect(applyPrefixEdit('[R] Foehammer (Strike),', { isReadied: false, isAvailable: false, isExpended: false }))
+      .toBe('Foehammer (Strike),');
+    // No-op when unchanged
+    expect(ComputeManeuverPrefixEdit('[R][A] Foehammer (Strike),', { isReadied: true, isAvailable: true, isExpended: false }).changed)
+      .toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { DocumentAdapter } from './document_adapter';
 import { AdapterResult } from './common_types';
-import { ExtractManeuverFromLine, FormatManeuverLineWithState, ManeuverStateUpdate } from './maneuvers';
+import { ExtractManeuverFromLine, ComputeManeuverPrefixEdit, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
 import { normalizeQuotes } from './parser_utils';
 
@@ -204,7 +204,16 @@ export class GDocsAdapter extends DocumentAdapter {
 
                     const targetState = normalizedUpdates.get(parsed.name.toLowerCase());
                     if (targetState) {
-                        textElem.setText(FormatManeuverLineWithState(rawText, targetState));
+                        const edit = ComputeManeuverPrefixEdit(rawText, targetState);
+                        if (edit.changed) {
+                            const textObj = textElem.editAsText();
+                            if (edit.deleteStart >= 0 && edit.deleteEndInclusive >= edit.deleteStart) {
+                                textObj.deleteText(edit.deleteStart, edit.deleteEndInclusive);
+                            }
+                            if (edit.insertText) {
+                                textObj.insertText(edit.insertIndex, edit.insertText);
+                            }
+                        }
                     }
                 }
                 return { success: true };
