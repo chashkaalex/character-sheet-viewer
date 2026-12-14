@@ -1,0 +1,38 @@
+/* =========================================================================
+   Phase U1: Parchment & Bronze Design Tokens
+   ========================================================================= */
+
+:root {
+    /* Surface & Background Tokens */
+    --background-primary: #f4e4bc;
+    --background-secondary: #fffaf0;
+    --background-hover: #efe0b4;
+    --header-bg: #2c3e50;
+    --header-text: #f4e4bc;
+
+    /* Typography & Border Tokens */
+    --primary-color: #2c3e50;
+    --text-color: #2c3e50;
+    --text-muted: #6b5b45;
+    --accent-color: #c17f24;
+    --accent-hover: #a66a1b;
+    --border-color: #8b6b3e;
+    --border-subtle: rgba(139, 107, 62, 0.35);
+
+    /* Semantic Status Tokens */
+    --success-color: #1f7a3d;
+    --success-hover: #175e2f;
+    --danger-color: #b52b27;
+    --danger-hover: #8f201d;
+    --warning-color: #d97706;
+
+    /* Sizing & Elevation Tokens */
+    --control-height: 34px;
+    --control-height-sm: 28px;
+    --icon-btn-size: 32px;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.1);
+    --shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.25);
+}

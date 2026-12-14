@@ -1,0 +1,447 @@
+/* Spell styles */
+.spells-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    padding: 20px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Spellcasting class styles */
+.spellcasting-class.collapsed .spell-slots-container {
+    display: none;
+}
+
+.spellcasting-class.collapsed .spellcasting-class-header {
+    border-bottom: none !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+/* Action Category Tabs (modeled on top-bar .section-titles) */
+.action-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    background-color: var(--header-bg);
+    padding: 8px 10px;
+    border-radius: 6px;
+    border-bottom: 2px solid var(--border-color);
+    margin-bottom: 14px;
+}
+
+.action-tab {
+    padding: 6px 14px;
+    color: var(--background-primary);
+    cursor: pointer;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    font-weight: bold;
+    font-size: 0.95em;
+    user-select: none;
+}
+
+.action-tab:hover {
+    color: var(--accent-color);
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.action-tab.active {
+    color: var(--accent-color);
+    border-color: var(--accent-color);
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.action-tab-panel {
+    display: none;
+}
+
+.action-tab-panel.active {
+    display: block;
+}
+
+.spell-slot.filled:not(.used)[data-category="general"] {
+    background-color: #4a607a;
+    border-color: #34495e;
+}
+
+.spell-slot.filled:not(.used)[data-category="class"] {
+    background-color: #6c4a8e;
+    border-color: #4f336b;
+}
+
+.spell-slot.filled:not(.used)[data-category="feat"] {
+    background-color: #c17f24;
+    border-color: #8f5c16;
+}
+
+.spell-slot.filled:not(.used)[data-category="stance"] {
+    background-color: #2e7d5b;
+    border-color: #1f5a40;
+}
+
+.action-slot-mod {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background-color: rgba(44, 62, 80, 0.14);
+    font-weight: bold;
+    border-bottom: 1px dotted currentColor;
+}
+
+.spell-slot.filled:not(.used)[data-category="songs"] {
+    background-color: #d4a017;
+    border-color: #9e740b;
+    color: #1f1a12;
+}
+
+.spell-slot.filled:not(.used)[data-category="item"] {
+    background-color: #24788f;
+    border-color: #185566;
+}
+
+/* Tome of Battle Maneuvers cards */
+.maneuver-header-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+.maneuver-summary {
+    font-size: 0.9em;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.maneuver-recover-btn {
+    margin: 0;
+    padding: 5px 12px;
+    font-size: 0.85em;
+}
+
+.maneuver-recover-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: grayscale(40%);
+}
+
+.maneuver-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.maneuver-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 2px solid var(--border-color);
+    background-color: var(--background-primary);
+    color: var(--text-color);
+    text-align: left;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    box-sizing: border-box;
+}
+
+.maneuver-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.maneuver-name {
+    font-weight: 700;
+    font-size: 0.95em;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+.maneuver-type-badge {
+    flex-shrink: 0;
+    font-size: 0.74em;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(44, 62, 80, 0.14);
+    white-space: nowrap;
+}
+
+.maneuver-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.maneuver-state-badge {
+    font-size: 0.78em;
+    font-weight: 600;
+    opacity: 0.9;
+    white-space: nowrap;
+}
+
+.maneuver-ready-btn {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    font-size: 0.76em;
+    font-weight: 600;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    background-color: var(--background-secondary);
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.maneuver-ready-btn:hover {
+    background-color: var(--accent-color);
+    border-color: var(--accent-color);
+    color: #fff;
+}
+
+.maneuver-card.maneuver-available {
+    background-color: #2e7d5b;
+    border-color: #1f5a40;
+    color: #fff;
+    cursor: pointer;
+}
+
+.maneuver-card.maneuver-available:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.maneuver-card.maneuver-available .maneuver-type-badge {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.maneuver-card.maneuver-available .maneuver-ready-btn {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #fff;
+}
+
+.maneuver-card.maneuver-available .maneuver-ready-btn:hover {
+    background-color: rgba(255, 255, 255, 0.32);
+}
+
+.maneuver-card.maneuver-withheld {
+    background-color: rgba(193, 127, 36, 0.12);
+    border-color: #c17f24;
+}
+
+.maneuver-card.maneuver-expended {
+    background-color: var(--background-secondary);
+    border-color: var(--border-color);
+    color: var(--text-muted);
+    opacity: 0.65;
+}
+
+.maneuver-card.maneuver-expended .maneuver-name {
+    text-decoration: line-through;
+}
+
+.maneuver-card.maneuver-unreadied {
+    background-color: var(--background-primary);
+    border-style: dashed;
+    opacity: 0.85;
+}
+
+.spellcasting-class {
+    background-color: var(--background-secondary);
+    border: 2px solid var(--border-color);
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.spellcasting-class h3 {
+    margin-top: 0;
+    color: var(--primary-color);
+    font-size: 1.3em;
+    border-bottom: 2px solid var(--border-color);
+    padding-bottom: 8px;
+}
+
+.spell-slots-container {
+    margin-top: 15px;
+}
+
+.spell-level-slots {
+    margin-bottom: 15px;
+}
+
+.spell-level-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.spell-level-header h4 {
+    margin: 0 !important;
+}
+
+.spell-level-slots.collapsed .spell-level-body {
+    display: none;
+}
+
+.spell-level-slots h4 {
+    margin: 0 0 8px 0;
+    color: var(--primary-color);
+    font-size: 1.1em;
+    font-weight: bold;
+}
+
+.spell-slot-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.spell-slot {
+    min-width: 44px;
+    width: auto;
+    max-width: 150px;
+    min-height: 42px;
+    height: auto;
+    border: 2px solid var(--border-color);
+    border-radius: 6px;
+    background-color: var(--background-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92em;
+    font-weight: bold;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 4px 8px;
+    text-align: center;
+    word-wrap: break-word;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.spell-slot.empty {
+    background-color: var(--background-primary);
+    border-style: dashed;
+    opacity: 0.7;
+    min-width: 40px;
+    width: 40px;
+}
+
+.spell-slot.filled {
+    background-color: var(--accent-color);
+    color: white;
+    border-style: solid;
+    opacity: 1;
+    min-width: 60px;
+}
+
+.spell-slot.used {
+    text-decoration: line-through;
+    opacity: 0.6;
+    background-color: var(--background-secondary);
+    color: var(--text-muted);
+    border-color: var(--border-color);
+}
+
+.spell-slot.filled.invalid {
+    background-color: var(--danger-color) !important;
+    color: white !important;
+    border-color: var(--danger-hover) !important;
+}
+
+/* Spontaneous spell styles */
+.spell-level-slots.spontaneous {
+    background-color: var(--background-primary);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--accent-color);
+    border-radius: var(--radius-md);
+    padding: 10px;
+}
+
+.known-spells-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.known-spell-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--background-secondary);
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.known-spell-item:hover {
+    background-color: var(--background-hover);
+    border-color: var(--accent-color);
+}
+
+.known-spell-item .spell-name {
+    font-weight: bold;
+    color: var(--primary-color);
+}
+
+.spell-cast-btn {
+    background-color: var(--success-color);
+    color: white;
+    border: none;
+    min-height: var(--control-height-sm);
+    padding: 4px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.9em;
+    font-weight: bold;
+    transition: background-color 0.2s ease;
+}
+
+.spell-cast-btn:hover {
+    background-color: var(--success-hover);
+}
+
+.spell-cast-btn.disabled {
+    background-color: #ccc;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Replenish button styles */
+.replenish-button {
+    background-color: var(--header-bg);
+    color: var(--header-text);
+    border: 1px solid var(--border-color);
+    min-height: var(--control-height);
+    padding: 6px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.95em;
+    font-weight: bold;
+    transition: all 0.2s ease;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow-card);
+}
+
+.replenish-button:hover {
+    background-color: var(--accent-color);
+    color: #fff;
+}

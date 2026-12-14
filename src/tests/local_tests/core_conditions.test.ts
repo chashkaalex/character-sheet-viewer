@@ -241,9 +241,11 @@ describe('Phase 4, Step 4.2: Complete D&D 3.5 Core Conditions Matrix, Tactical S
     expect(typeof onConditionPresetSelected).toBe('function');
     expect(typeof onTacticalPresetSelected).toBe('function');
 
-    // stylesheet.css unifies dashboard dropdowns with .weapon-row select and matches .status-preset-select height to .stat-group-header .passed-button
-    const cssPath = path.join(__dirname, '../../client/style/stylesheet.css');
-    const css = fs.readFileSync(cssPath, 'utf-8');
+    // stylesheet.css (via modular @imports) unifies dashboard dropdowns with .weapon-row select and matches .status-preset-select height to .stat-group-header .passed-button
+    const styleDir = path.join(__dirname, '../../client/style');
+    const manifest = fs.readFileSync(path.join(styleDir, 'stylesheet.css'), 'utf-8');
+    const importedFiles = [...manifest.matchAll(/@import\s+['"](.+?)['"];/g)].map((m) => m[1]);
+    const css = [manifest, ...importedFiles.map((f) => fs.readFileSync(path.join(styleDir, f), 'utf-8'))].join('\n');
     expect(css).toContain('.status-preset-select');
     expect(css).toContain('.statuses-header-actions');
   });

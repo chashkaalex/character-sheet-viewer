@@ -1,0 +1,356 @@
+/* Inventory Styles */
+.inventory-container {
+    padding: 20px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.inventory-lists {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+}
+
+.inventory-list {
+    flex: 1;
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 15px;
+    background-color: var(--background-secondary);
+    box-shadow: var(--shadow-card);
+}
+
+.inventory-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 2px solid var(--border-color);
+    padding-bottom: 8px;
+    margin-bottom: 15px;
+    position: relative;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.inventory-list h3 {
+    margin: 0;
+    color: var(--primary-color);
+    font-size: 1.25em;
+}
+
+.filter-container {
+    position: relative;
+    display: inline-block;
+}
+
+.filter-button {
+    width: var(--icon-btn-size);
+    height: var(--icon-btn-size);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--background-primary);
+    color: var(--primary-color);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: all 0.2s ease;
+}
+
+.filter-button:hover {
+    background-color: var(--accent-color);
+    color: #fff;
+    border-color: var(--accent-color);
+}
+
+.filter-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    background-color: var(--background-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-elevated);
+    z-index: 1000;
+    min-width: 195px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 4px 0;
+    display: none;
+    margin-top: 5px;
+}
+
+.filter-dropdown.show {
+    display: block;
+}
+
+.filter-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    color: var(--text-color);
+    transition: background-color 0.15s ease;
+    font-size: 13px;
+}
+
+.filter-row:hover {
+    background-color: var(--background-hover);
+}
+
+.filter-sub-row {
+    padding-left: 28px;
+}
+
+.filter-collapse-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    width: 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.filter-collapse-btn:hover {
+    color: var(--primary-color);
+}
+
+.filter-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    cursor: pointer;
+    user-select: none;
+    margin: 0;
+    font-weight: normal;
+}
+
+.filter-label input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
+}
+
+.filter-group-label {
+    font-weight: 600;
+}
+
+.filter-divider {
+    border-top: 1px solid var(--border-subtle);
+    margin: 3px 0;
+}
+
+.item-list {
+    min-height: 200px;
+}
+
+.inventory-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    margin: 5px 0;
+    background-color: var(--background-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-height: 40px;
+    box-sizing: border-box;
+}
+
+.inventory-item:hover {
+    background-color: var(--background-hover);
+    border-color: var(--accent-color);
+}
+
+.inventory-item.selected {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: var(--accent-color);
+}
+
+.inventory-item label {
+    font-weight: bold;
+    color: var(--primary-color);
+    flex: 1;
+    word-wrap: break-word;
+    line-height: 1.2;
+}
+
+.inventory-item span {
+    font-size: 1.1em;
+    font-weight: bold;
+    color: var(--accent-color);
+    min-width: 40px;
+    text-align: center;
+}
+
+.inventory-item-action {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    margin-left: 8px;
+    font-size: 16px;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+}
+
+.inventory-item:hover .inventory-item-action {
+    opacity: 0.7;
+}
+
+.inventory-item-action:hover {
+    opacity: 1 !important;
+    transform: scale(1.15);
+}
+
+.inventory-item.selected label {
+    color: white;
+    flex: 1;
+    word-wrap: break-word;
+    line-height: 1.2;
+}
+
+.inventory-item.selected span {
+    color: #e0e0e0;
+}
+
+.collapse-button {
+    width: var(--icon-btn-size);
+    height: var(--icon-btn-size);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--background-primary);
+    color: var(--primary-color);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: all 0.2s ease;
+}
+
+.collapse-button:hover {
+    background-color: var(--accent-color);
+    color: #fff;
+    border-color: var(--accent-color);
+}
+
+.inventory-list.collapsed .item-list {
+    display: none;
+}
+
+.inventory-layout {
+    display: flex;
+    gap: 20px;
+    width: 100%;
+    align-items: flex-start;
+    box-sizing: border-box;
+}
+
+.slots-section {
+    width: 320px;
+    flex-shrink: 0;
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 15px;
+    background-color: var(--background-secondary);
+    box-shadow: var(--shadow-card);
+    box-sizing: border-box;
+}
+
+.slots-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.slot-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 0.95em;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+.slot-item.vacant {
+    border: 1px dashed var(--border-color);
+    background-color: rgba(0, 0, 0, 0.02);
+    opacity: 0.7;
+}
+
+.slot-item.vacant .slot-status {
+    font-style: italic;
+    font-size: 0.85em;
+    margin-left: auto;
+    color: var(--text-muted);
+}
+
+.slot-item.occupied {
+    border: 1px solid var(--border-color);
+    background-color: var(--background-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.slot-item.occupied:hover {
+    background-color: var(--background-hover);
+    border-color: var(--accent-color);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.08);
+}
+
+.slot-item.occupied .slot-item-name {
+    font-weight: bold;
+    color: var(--primary-color);
+    margin-left: auto;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 180px;
+}
+
+.slot-icon {
+    font-size: 1.2em;
+    margin-right: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.slot-name {
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+@media (max-width: 900px) {
+    .inventory-layout {
+        flex-direction: column;
+    }
+
+    .slots-section {
+        width: 100%;
+    }
+}

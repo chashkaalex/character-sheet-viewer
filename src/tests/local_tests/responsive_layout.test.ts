@@ -20,7 +20,10 @@ describe('Phase 1 & 2: Responsive Shell, GAS Viewport & 2-Column Dashboard Layou
   });
 
   test('stylesheet.css defines wide desktop 2-column grid, consistent container width across tabs, and phone edge-to-edge rules', () => {
-    const css = fs.readFileSync(path.join(rootDir, 'src/client/style/stylesheet.css'), 'utf-8');
+    const styleDir = path.join(rootDir, 'src/client/style');
+    const manifest = fs.readFileSync(path.join(styleDir, 'stylesheet.css'), 'utf-8');
+    const importedFiles = [...manifest.matchAll(/@import\s+['"](.+?)['"];/g)].map((m) => m[1]);
+    const css = [manifest, ...importedFiles.map((f) => fs.readFileSync(path.join(styleDir, f), 'utf-8'))].join('\n');
     expect(css).toContain('.character-sheet-container');
     expect(css).toContain('max-width: min(1600px, 96vw)');
     expect(css).toContain('@media (min-width: 1100px)');
