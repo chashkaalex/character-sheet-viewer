@@ -45,4 +45,10 @@ describe('Dashboard Collapsed AC, Saves, Initiative, Speed, Load, and AoO Cards'
     expect(specialHtml).toContain('id="specialAttackSelect"');
     expect(specialHtml).toContain('id="specialAttackBonus"');
   });
+
+  test('dashboard.css lays out both saves-grid and combat-grid as 3-column rows on wide screens', () => {
+    const dashboardCssPath = path.resolve(__dirname, '../../client/style/dashboard.css');
+    const css = fs.readFileSync(dashboardCssPath, 'utf-8');
+    expect(css).toMatch(/\.saves-grid,\s*\.combat-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  });
 });

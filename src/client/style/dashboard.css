@@ -177,16 +177,14 @@
 .saves-grid,
 .combat-grid {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     margin-top: 10px;
 }
 
-.saves-grid {
-    grid-template-columns: repeat(2, 1fr);
-}
-
 @media (max-width: 720px) {
-    .saves-grid {
+    .saves-grid,
+    .combat-grid {
         grid-template-columns: 1fr;
     }
 }
@@ -252,10 +250,6 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     line-height: 1;
-}
-
-.combat-grid {
-    grid-template-columns: repeat(3, 1fr);
 }
 
 .combat-item {
