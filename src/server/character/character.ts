@@ -4,6 +4,7 @@ import {
     ModifiableProperty,
     CreatureSize,
     SpecialAttackBonus,
+    TouchAttackBonus,
     SkillCheckSpecialAttackBonus,
     OpposedSpecialAttack,
     ListOfSpecialProperties,
@@ -115,6 +116,8 @@ export class Character implements ICharacter, IPropertyRegistry {
     public rangedAttackBonus: ModifiableProperty;
     public acp: ModifiableProperty;
     public specialAttacks: Record<string, ModifiableProperty> = {};
+    public meleeTouchAttack!: TouchAttackBonus;
+    public rangedTouchAttack!: TouchAttackBonus;
     public resistances: string = '';
     public dr: ModifiableProperty;
     public sr: ModifiableProperty;
@@ -370,6 +373,26 @@ export class Character implements ICharacter, IPropertyRegistry {
                     this.specialAttacks[attackName] = new ModifiableProperty(0, attackName);
                 }
             }
+
+            // Touch Attacks (PHB pp. 136, 141, 102)
+            this.meleeTouchAttack = new TouchAttackBonus(
+                'Melee Touch',
+                this.bab,
+                this.abilities.Str!,
+                this.size,
+                this.attackBonus,
+                this.meleeAttackBonus,
+                this.abilities.Dex!,
+                () => this.HasFeat('Weapon Finesse')
+            );
+            this.rangedTouchAttack = new TouchAttackBonus(
+                'Ranged Touch',
+                this.bab,
+                this.abilities.Dex!,
+                this.size,
+                this.attackBonus,
+                this.rangedAttackBonus
+            );
 
             // Parsing Race and Classes
             ({ race: this.race, classes: this.classes } = ParseRaceAndClasses(this.lines));

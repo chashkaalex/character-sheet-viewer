@@ -36,10 +36,30 @@ export function setFavoriteSpecialAttack(docId: string, attackName: string | nul
   }
 }
 
+export function updateTouchAttackDisplays() {
+  const meleeTouchEl = document.getElementById('meleeTouchBonus');
+  const rangedTouchEl = document.getElementById('rangedTouchBonus');
+  if (meleeTouchEl) {
+    if (characterRep?.meleeTouchAttack) {
+      UpdateValueAndTooltip('meleeTouchBonus', characterRep.meleeTouchAttack);
+    } else {
+      meleeTouchEl.innerHTML = '-';
+    }
+  }
+  if (rangedTouchEl) {
+    if (characterRep?.rangedTouchAttack) {
+      UpdateValueAndTooltip('rangedTouchBonus', characterRep.rangedTouchAttack);
+    } else {
+      rangedTouchEl.innerHTML = '-';
+    }
+  }
+}
+
 /**
  * Populates the special attack dropdown with available special attacks.
  */
 export function populateSpecialAttackDropdown() {
+  updateTouchAttackDisplays();
   const specialAttackSelect = document.getElementById('specialAttackSelect');
   const specialAttacks = characterRep.specialAttacks || {};
 

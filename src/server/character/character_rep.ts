@@ -55,6 +55,8 @@ export interface CharacterRep {
   spellCasting?: any;
   weapons: any[];
   specialAttacks: Record<string, any>;
+  meleeTouchAttack?: any;
+  rangedTouchAttack?: any;
   battleGear: any[];
   possessions: any[];
   partyName: string | null;
@@ -386,6 +388,14 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
         characterObject.specialAttacks[attackName] = (attackBonus as any).state;
       }
     }
+  }
+
+  // Add melee & ranged touch attacks
+  if (character.meleeTouchAttack) {
+    characterObject.meleeTouchAttack = character.meleeTouchAttack.state;
+  }
+  if (character.rangedTouchAttack) {
+    characterObject.rangedTouchAttack = character.rangedTouchAttack.state;
   }
 
   // Add items

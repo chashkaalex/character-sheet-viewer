@@ -809,7 +809,8 @@ meter.hp-state-dead::-webkit-meter-bar {
     box-sizing: border-box;
 }
 
-.special-attack-stats {
+.special-attack-stats,
+.touch-attack-stats {
     flex: 1 1 140px;
     justify-content: space-evenly;
 }

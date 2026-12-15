@@ -50,6 +50,8 @@ export interface ICharacter {
     rangedAttackBonus: ModifiableProperty;
     acp: ModifiableProperty;
     specialAttacks: Record<string, ModifiableProperty>;
+    meleeTouchAttack: ModifiableProperty;
+    rangedTouchAttack: ModifiableProperty;
     resistances: string;
     dr: ModifiableProperty;
     sr: ModifiableProperty;

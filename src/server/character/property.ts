@@ -217,6 +217,79 @@ export class WeaponAttackBonus {
   }
 }
 
+export class TouchAttackBonus extends ModifiableProperty {
+  public bab: ModifiableProperty;
+  public ability: Ability;
+  public finesseAbility?: Ability;
+  public useFinesseCheck?: () => boolean;
+  public size: CreatureSize;
+  public globalAtkBonus: ModifiableProperty;
+  public rangeAtkBonus: ModifiableProperty;
+
+  constructor(
+    name: string,
+    bab: ModifiableProperty,
+    ability: Ability,
+    size: CreatureSize,
+    globalAtkBonus: ModifiableProperty,
+    rangeAtkBonus: ModifiableProperty,
+    finesseAbility?: Ability,
+    useFinesseCheck?: () => boolean
+  ) {
+    super(0, name, true);
+    this.bab = bab;
+    this.ability = ability;
+    this.size = size;
+    this.globalAtkBonus = globalAtkBonus;
+    this.rangeAtkBonus = rangeAtkBonus;
+    this.finesseAbility = finesseAbility;
+    this.useFinesseCheck = useFinesseCheck;
+  }
+
+  public get effectiveAbility(): Ability {
+    if (
+      this.finesseAbility &&
+      this.useFinesseCheck &&
+      this.useFinesseCheck() &&
+      this.finesseAbility.modifier > this.ability.modifier
+    ) {
+      return this.finesseAbility;
+    }
+    return this.ability;
+  }
+
+  public get bonus(): number {
+    return this.bab.currentScore +
+      this.effectiveAbility.modifier +
+      this.size.modifier +
+      this.globalAtkBonus.currentScore +
+      this.rangeAtkBonus.currentScore +
+      this.currentScore;
+  }
+
+  public override get string(): string {
+    const parts: string[] = [
+      `${this.bab.currentScore} BAB`,
+      this.effectiveAbility.ModifierString
+    ];
+    if (this.size.string) parts.push(this.size.string);
+    if (this.globalAtkBonus.EffectsString) parts.push(this.globalAtkBonus.EffectsString);
+    if (this.rangeAtkBonus.EffectsString) parts.push(this.rangeAtkBonus.EffectsString);
+    if (this.EffectsString) parts.push(this.EffectsString);
+    return `${this.bonus}: ${parts.join(', ')}`;
+  }
+
+  public override get state(): any {
+    const parentState = super.state;
+    const sign = this.bonus >= 0 ? '+' : '';
+    return {
+      ...parentState,
+      bonus: this.bonus,
+      rolzRollMessage: `#d20${sign}${this.bonus}${this.name ? ' #' + this.name : ''}`
+    };
+  }
+}
+
 export class SpecialAttackBonus extends ModifiableProperty {
   public strength: Ability;
   public secondaryAbility?: Ability;
