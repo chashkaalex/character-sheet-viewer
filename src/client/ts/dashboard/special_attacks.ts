@@ -160,12 +160,31 @@ export function onSpecialAttackChange() {
 
   console.log('Special attack changed to:', selectedAttack);
 
+  const bonusLabelEl = document.getElementById('specialAttackBonusLabel');
+  const defenseItemEl = document.getElementById('specialAttackDefenseItem');
+  const defenseBonusEl = document.getElementById('specialAttackDefenseBonus');
+
   if (selectedAttack === '' || !characterRep.specialAttacks || !characterRep.specialAttacks[selectedAttack]) {
     document.getElementById('specialAttackBonus').innerHTML = '-';
+    if (bonusLabelEl) bonusLabelEl.textContent = 'BONUS';
+    if (defenseItemEl) defenseItemEl.style.display = 'none';
+    if (defenseBonusEl) defenseBonusEl.innerHTML = '-';
     return;
   }
 
   const selectedSpecialAttack = characterRep.specialAttacks[selectedAttack];
-  UpdateValueAndTooltip('specialAttackBonus', selectedSpecialAttack);
+  if (selectedSpecialAttack.isOpposed && selectedSpecialAttack.offense && selectedSpecialAttack.defense) {
+    if (bonusLabelEl) bonusLabelEl.textContent = 'ATTACK';
+    UpdateValueAndTooltip('specialAttackBonus', selectedSpecialAttack.offense);
+    if (defenseItemEl) defenseItemEl.style.display = '';
+    if (defenseBonusEl) {
+      UpdateValueAndTooltip('specialAttackDefenseBonus', selectedSpecialAttack.defense);
+    }
+  } else {
+    if (bonusLabelEl) bonusLabelEl.textContent = 'BONUS';
+    UpdateValueAndTooltip('specialAttackBonus', selectedSpecialAttack);
+    if (defenseItemEl) defenseItemEl.style.display = 'none';
+    if (defenseBonusEl) defenseBonusEl.innerHTML = '-';
+  }
 }
 

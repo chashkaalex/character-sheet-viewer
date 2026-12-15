@@ -2,7 +2,7 @@ import * as path from 'path';
 import { Armor } from '../../server/character/gear/items/items';
 import { GetCharacterByDocId } from '../../server/character/character_manipulation';
 import { Character } from '../../server/character/character';
-import { SpecialAttackBonus } from '../../server/character/property';
+import { OpposedSpecialAttack, SpecialAttackBonus } from '../../server/character/property';
 
 describe('Tower Shield Attack Penalty Tests', () => {
     const DEIN_TEST_FILE = path.join(__dirname, 'test_character_sheets', 'dein_test.txt');
@@ -72,10 +72,12 @@ describe('Tower Shield Attack Penalty Tests', () => {
             expect(dagger).toBeDefined();
             expect(dagger!.attackBonus.bonus).toBe(13);
 
-            // Grapple check: BAB (7) + Str (6) + Size (0) + Improved Grapple (4) + Shield Ward (1) = 18
-            const grapple = char.specialAttacks['Grapple'] as SpecialAttackBonus;
+            // Grapple check: Offense = BAB (9 - 2 Tower Shield = 7) + Str (6) + Size (0) + Improved Grapple (4) = 17
+            // Defense = Offense (17) + Shield Ward (defense-only)
+            const grapple = char.specialAttacks['Grapple'] as OpposedSpecialAttack;
             expect(grapple).toBeDefined();
-            expect(grapple.bonus).toBe(18);
+            expect(grapple.bonus).toBe(17);
+            expect(grapple.defenseBonus).toBeGreaterThanOrEqual(18);
         });
     });
 

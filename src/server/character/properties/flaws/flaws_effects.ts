@@ -28,6 +28,10 @@ export const FlawsEffects: Record<string, EffectData[]> = {
     'Lightweight': [
         { status: 'Lightweight', property: 'Special', description: 'No attack bonus for Charge' },
         { status: 'Lightweight', property: 'Special', description: '-4 to resist Bull-rush, Grapple, Overrun, or Trip' },
+        { status: 'Lightweight', property: 'Bull rush (Defense)', modifierType: 'Generic', value: -4 },
+        { status: 'Lightweight', property: 'Grapple (Defense)', modifierType: 'Generic', value: -4 },
+        { status: 'Lightweight', property: 'Overrun (Defense)', modifierType: 'Generic', value: -4 },
+        { status: 'Lightweight', property: 'Trip (Defense)', modifierType: 'Generic', value: -4 },
         { status: 'Lightweight', property: 'Special', description: 'Half base weight' }
     ],
     'Can not harm Fey creatures unprovoked': [
@@ -38,8 +42,9 @@ export const FlawsEffects: Record<string, EffectData[]> = {
         { status: 'Loudmouth', property: 'Move Silently', modifierType: 'Generic', value: -4 }
     ],
     'Stout': [
-        { status: 'Stout', property: 'Bullrush', modifierType: 'Generic', value: 2 },
-        { status: 'Stout', property: 'Overrun', modifierType: 'Generic', value: 2 }
+        { status: 'Stout', property: 'Bull rush (Defense)', modifierType: 'Generic', value: 2 },
+        { status: 'Stout', property: 'Overrun (Defense)', modifierType: 'Generic', value: 2 },
+        { status: 'Stout', property: 'Escape Artist', modifierType: 'Generic', value: -1 }
     ],
     'Focused': [
         { status: 'Focused', property: 'Concentration', modifierType: 'Generic', value: 1 },

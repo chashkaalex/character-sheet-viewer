@@ -11,6 +11,8 @@ export const Dwarf: RaceData = {
         { property: 'Special', description: 'Stonecunning: +2 racial bonus on Search checks to notice unusual stonework.' },
         { property: 'Special', description: 'Weapon Familiarity: Dwarven waraxes and dwarven urgroshes are treated as martial weapons, rather than exotic weapons.' },
         { property: 'Special', description: 'Stability: +4 bonus on ability checks made to resist being bull rushed or tripped when standing on the ground.' },
+        { status: 'Stability', property: 'Bull rush (Defense)', modifierType: 'Generic', value: 4 },
+        { status: 'Stability', property: 'Trip (Defense)', modifierType: 'Generic', value: 4 },
         { property: 'Special', description: '+2 racial bonus on saving throws against poison.' },
         { property: 'Special', description: '+2 racial bonus on saving throws against spells and spell-like effects.' },
         { property: 'Special', description: '+1 racial bonus on attack rolls against orcs and goblinoids.' },

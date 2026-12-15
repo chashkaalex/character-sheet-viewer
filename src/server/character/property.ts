@@ -219,31 +219,47 @@ export class WeaponAttackBonus {
 
 export class SpecialAttackBonus extends ModifiableProperty {
   public strength: Ability;
+  public secondaryAbility?: Ability;
   public size: CreatureSize;
   public bab?: ModifiableProperty;
   public attackBonus?: ModifiableProperty;
 
-  constructor(strength: Ability, size: CreatureSize, name?: string, bab?: ModifiableProperty, attackBonus?: ModifiableProperty) {
+  constructor(
+    strength: Ability,
+    size: CreatureSize,
+    name?: string,
+    bab?: ModifiableProperty,
+    attackBonus?: ModifiableProperty,
+    secondaryAbility?: Ability
+  ) {
     super(0, name, true);
     this.strength = strength;
+    this.secondaryAbility = secondaryAbility;
     this.size = size;
     this.bab = bab;
     this.attackBonus = attackBonus;
   }
 
+  public get effectiveAbility(): Ability {
+    if (this.secondaryAbility && this.secondaryAbility.modifier > this.strength.modifier) {
+      return this.secondaryAbility;
+    }
+    return this.strength;
+  }
+
   public get bonus(): number {
     const score = this.currentScore;
-    const strengthModifier = this.strength.modifier;
+    const abilityModifier = this.effectiveAbility.modifier;
     const sizeBonus = this.size.bonus;
     const babBonus = this.bab ? this.bab.currentScore : 0;
     const atkBonus = this.attackBonus ? this.attackBonus.currentScore : 0;
-    return score + strengthModifier + sizeBonus + babBonus + atkBonus;
+    return score + abilityModifier + sizeBonus + babBonus + atkBonus;
   }
 
   public override get string(): string {
     const babPart = this.bab ? `, ${this.bab.currentScore} BAB` : '';
     const atkEffects = this.attackBonus?.EffectsString ? ` ${this.attackBonus.EffectsString}` : '';
-    return `${this.bonus}: ${this.strength.ModifierString}, ${this.size.bonusString}${babPart}${atkEffects} ${this.EffectsString}`;
+    return `${this.bonus}: ${this.effectiveAbility.ModifierString}, ${this.size.bonusString}${babPart}${atkEffects} ${this.EffectsString}`.trim();
   }
 
   public override get state(): any {
@@ -253,6 +269,115 @@ export class SpecialAttackBonus extends ModifiableProperty {
       ...parentState,
       bonus: this.bonus,
       rolzRollMessage: `#d20${sign}${this.bonus}${this.name ? ' #' + this.name : ''}`
+    };
+  }
+}
+
+export class SkillCheckSpecialAttackBonus extends ModifiableProperty {
+  public skillProvider: () => { bonus: number; name: string; string?: string } | undefined;
+  public fallbackAbility: Ability;
+  public bab?: ModifiableProperty;
+
+  constructor(
+    name: string,
+    skillProvider: () => { bonus: number; name: string; string?: string } | undefined,
+    fallbackAbility: Ability,
+    bab?: ModifiableProperty
+  ) {
+    super(0, name, true);
+    this.skillProvider = skillProvider;
+    this.fallbackAbility = fallbackAbility;
+    this.bab = bab;
+  }
+
+  public get bonus(): number {
+    const skill = this.skillProvider();
+    const base = skill ? skill.bonus : this.fallbackAbility.modifier;
+    const babBonus = this.bab ? this.bab.currentScore : 0;
+    return base + babBonus + this.currentScore;
+  }
+
+  public override get string(): string {
+    const skill = this.skillProvider();
+    const basePart = skill
+      ? `${skill.bonus >= 0 ? '+' : ''}${skill.bonus} ${skill.name}`
+      : `${this.fallbackAbility.ModifierString} (untrained)`;
+    const babPart = this.bab ? `, ${this.bab.currentScore} BAB` : '';
+    const extra = this.EffectsString ? ` ${this.EffectsString}` : '';
+    return `${this.bonus}: ${basePart}${babPart}${extra}`.trim();
+  }
+
+  public override get state(): any {
+    const parentState = super.state;
+    const sign = this.bonus >= 0 ? '+' : '';
+    return {
+      ...parentState,
+      bonus: this.bonus,
+      rolzRollMessage: `#d20${sign}${this.bonus}${this.name ? ' #' + this.name : ''}`
+    };
+  }
+}
+
+export class OpposedSpecialAttack extends ModifiableProperty {
+  public readonly offense: ModifiableProperty;
+  public readonly defense: ModifiableProperty;
+
+  constructor(name: string, offense: ModifiableProperty, defense: ModifiableProperty) {
+    // Register after offense/defense are assigned so pending effects flushed during
+    // registerProperty() can safely forward to both children.
+    super(0, undefined, true);
+    this.name = name;
+    this.offense = offense;
+    this.defense = defense;
+    if (currentRegistry && name) {
+      currentRegistry.registerProperty(name, this);
+    }
+  }
+
+  private cloneEffectForTarget(effect: StaticPropertyEffect, targetName?: string): StaticPropertyEffect {
+    return Object.assign(Object.create(Object.getPrototypeOf(effect)), effect, {
+      property: targetName || effect.property
+    });
+  }
+
+  public override applyEffect(effect: StaticPropertyEffect): void {
+    super.applyEffect(effect);
+    this.offense.applyEffect(this.cloneEffectForTarget(effect, this.offense.name));
+    this.defense.applyEffect(this.cloneEffectForTarget(effect, this.defense.name));
+  }
+
+  public override applyPermanentEffect(value: number): void {
+    super.applyPermanentEffect(value);
+    this.offense.applyPermanentEffect(value);
+    this.defense.applyPermanentEffect(value);
+  }
+
+  public get bonus(): number {
+    const off = this.offense as any;
+    return typeof off.bonus === 'number' ? off.bonus : this.offense.currentScore;
+  }
+
+  public get defenseBonus(): number {
+    const def = this.defense as any;
+    return typeof def.bonus === 'number' ? def.bonus : this.defense.currentScore;
+  }
+
+  public override get string(): string {
+    return this.offense.string;
+  }
+
+  public override get EffectsString(): string {
+    return this.offense.EffectsString;
+  }
+
+  public override get state(): any {
+    const offenseState = this.offense.state;
+    const defenseState = this.defense.state;
+    return {
+      ...offenseState,
+      isOpposed: true,
+      offense: offenseState,
+      defense: defenseState
     };
   }
 }

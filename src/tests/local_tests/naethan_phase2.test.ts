@@ -1,5 +1,5 @@
 import { Character } from '../../server/character/character';
-import { SpecialAttackBonus } from '../../server/character/property';
+import { OpposedSpecialAttack } from '../../server/character/property';
 import { ActionsData } from '../../server/character/actions/actions_effects';
 
 function buildPhase2TestSheet(overrides: {
@@ -118,16 +118,24 @@ describe('Naethan Phase 2: Feats, Stances (as Actions), & Flaws', () => {
     expect(ActionsData['Bolstering Voice Stance']).toBeDefined();
   });
 
-  test('Roots of the Mountain Stance grants +10 to Bull rush, Overrun, Trip, and Tumble, and adds DR 2/- to Special', () => {
+  test('Roots of the Mountain Stance grants +10 to Bull rush, Overrun, Trip (Defense only), and Tumble, and adds DR 2/- to Special', () => {
     const character = new Character(buildPhase2TestSheet({
       statuses: ['Roots of the Mountain Stance: 1 rounds/-1 rounds']
     }));
     character.ParseCharacter();
 
-    // Base Bull rush = 0, Overrun = 0, Trip = +4 Str + 4 Improved Trip = 8 -> +10 = 18
-    expect(character.specialAttacks['Bull rush'].currentScore).toBe(10);
-    expect(character.specialAttacks['Overrun'].currentScore).toBe(10);
-    expect((character.specialAttacks['Trip'] as SpecialAttackBonus).bonus).toBe(18);
+    const bullRush = character.specialAttacks['Bull rush'] as OpposedSpecialAttack;
+    const overrun = character.specialAttacks['Overrun'] as OpposedSpecialAttack;
+    const trip = character.specialAttacks['Trip'] as OpposedSpecialAttack;
+
+    // Roots of the Mountain Stance applies to resisting (Defense) only
+    expect(bullRush.offense.currentScore).toBe(0);
+    expect(bullRush.defense.currentScore).toBe(10);
+    expect(overrun.offense.currentScore).toBe(0);
+    expect(overrun.defense.currentScore).toBe(10);
+    // Trip Offense = +4 Str + 4 Improved Trip = 8; Trip Defense = +4 Str + 10 Roots = 14
+    expect(trip.bonus).toBe(8);
+    expect(trip.defenseBonus).toBe(14);
 
     // Tumble: 6 ranks + 1 Dex + 2 Jump synergy + 10 Roots of the Mountain = 19
     const tumble = character.skills.find(s => s.name === 'Tumble')!;

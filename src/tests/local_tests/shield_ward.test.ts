@@ -1,5 +1,5 @@
 import { ICharacter } from '../../server/character/icharacter';
-import { ModifiableProperty, SpecialAttackBonus, CreatureSize } from '../../server/character/property';
+import { ModifiableProperty, SpecialAttackBonus, OpposedSpecialAttack, CreatureSize } from '../../server/character/property';
 import { ArmorClass } from '../../server/character/properties/armorClass';
 import { Ability } from '../../server/character/properties/abilities/ability';
 import { Sizes } from '../../server/character/constants';
@@ -41,19 +41,19 @@ describe('Shield Ward Feat', () => {
         const size = new CreatureSize(Sizes['Medium']);
         const ac = new ArmorClass([dex], size);
 
-        const bullRush = new ModifiableProperty(0, 'Bull rush');
-        const disarm = new ModifiableProperty(0, 'Disarm');
-        const grapple = new SpecialAttackBonus(str, size, 'Grapple');
-        const overrun = new ModifiableProperty(0, 'Overrun');
-        const trip = new SpecialAttackBonus(str, size, 'Trip');
+        const bullRush = new ModifiableProperty(0, 'Bull rush (Defense)');
+        const disarm = new ModifiableProperty(0, 'Disarm (Defense)');
+        const grapple = new SpecialAttackBonus(str, size, 'Grapple (Defense)');
+        const overrun = new ModifiableProperty(0, 'Overrun (Defense)');
+        const trip = new SpecialAttackBonus(str, size, 'Trip (Defense)');
 
         const properties: Record<string, any> = {
             ac,
-            'Bull rush': bullRush,
-            'Disarm': disarm,
-            'Grapple': grapple,
-            'Overrun': overrun,
-            'Trip': trip
+            'Bull rush (Defense)': bullRush,
+            'Disarm (Defense)': disarm,
+            'Grapple (Defense)': grapple,
+            'Overrun (Defense)': overrun,
+            'Trip (Defense)': trip
         };
 
         const mockCharacter = {
@@ -118,19 +118,19 @@ describe('Shield Ward Feat', () => {
         const size = new CreatureSize(Sizes['Medium']);
         const ac = new ArmorClass([dex], size);
 
-        const bullRush = new ModifiableProperty(0, 'Bull rush');
-        const disarm = new ModifiableProperty(0, 'Disarm');
-        const grapple = new SpecialAttackBonus(str, size, 'Grapple');
-        const overrun = new ModifiableProperty(0, 'Overrun');
-        const trip = new SpecialAttackBonus(str, size, 'Trip');
+        const bullRush = new ModifiableProperty(0, 'Bull rush (Defense)');
+        const disarm = new ModifiableProperty(0, 'Disarm (Defense)');
+        const grapple = new SpecialAttackBonus(str, size, 'Grapple (Defense)');
+        const overrun = new ModifiableProperty(0, 'Overrun (Defense)');
+        const trip = new SpecialAttackBonus(str, size, 'Trip (Defense)');
 
         const properties: Record<string, any> = {
             ac,
-            'Bull rush': bullRush,
-            'Disarm': disarm,
-            'Grapple': grapple,
-            'Overrun': overrun,
-            'Trip': trip
+            'Bull rush (Defense)': bullRush,
+            'Disarm (Defense)': disarm,
+            'Grapple (Defense)': grapple,
+            'Overrun (Defense)': overrun,
+            'Trip (Defense)': trip
         };
 
         const mockCharacter = {
@@ -215,11 +215,28 @@ describe('Shield Ward Feat', () => {
         expect(char.ac.touchArmorClass).toBe(17);
         expect(char.ac.touchString).toContain('+6 (Tower Shield made from Blue Dragon Hide +2)');
 
-        // Check special attacks receive the +6 shield bonus
-        expect(char.specialAttacks['Bull rush'].currentScore).toBe(6);
-        expect(char.specialAttacks['Disarm'].currentScore).toBe(6);
-        expect((char.specialAttacks['Grapple'] as SpecialAttackBonus).bonus).toBe(1 - 2 + 3 + 0 + 6); // BAB(1 - 2 Tower Shield) + Str(3) + Size(0) + Shield(6) = 8
-        expect(char.specialAttacks['Overrun'].currentScore).toBe(6);
-        expect((char.specialAttacks['Trip'] as SpecialAttackBonus).bonus).toBe(3 + 0 + 6); // Str(3) + Size(0) + Shield(6) = 9
+        // Check special attacks receive the +6 shield bonus on DEFENSE only (PHB II p. 82)
+        const bullRush = char.specialAttacks['Bull rush'] as OpposedSpecialAttack;
+        const disarm = char.specialAttacks['Disarm'] as OpposedSpecialAttack;
+        const grapple = char.specialAttacks['Grapple'] as OpposedSpecialAttack;
+        const overrun = char.specialAttacks['Overrun'] as OpposedSpecialAttack;
+        const trip = char.specialAttacks['Trip'] as OpposedSpecialAttack;
+
+        expect(bullRush.offense.currentScore).toBe(0);
+        expect(bullRush.defense.currentScore).toBe(6);
+
+        expect(disarm.offense.currentScore).toBe(0);
+        expect(disarm.defense.currentScore).toBe(6);
+
+        // Grapple: Offense = BAB(1) - Tower Shield(2) + Str(3) + Size(0) = 2; Defense = 2 + Shield(6) = 8
+        expect(grapple.bonus).toBe(2);
+        expect(grapple.defenseBonus).toBe(8);
+
+        expect(overrun.offense.currentScore).toBe(0);
+        expect(overrun.defense.currentScore).toBe(6);
+
+        // Trip: Offense = Str(3) + Size(0) = 3; Defense = 3 + Shield(6) = 9
+        expect(trip.bonus).toBe(3);
+        expect(trip.defenseBonus).toBe(9);
     });
 });

@@ -519,9 +519,9 @@ export const ActionsData: Record<string, ActionData> = {
     actionType: 'swift',
     calculateDuration: (_character) => -1,
     effects: [
-      { status: 'Roots of the Mountain Stance', property: 'Bull rush', modifierType: 'Generic', value: 10 },
-      { status: 'Roots of the Mountain Stance', property: 'Overrun', modifierType: 'Generic', value: 10 },
-      { status: 'Roots of the Mountain Stance', property: 'Trip', modifierType: 'Generic', value: 10 },
+      { status: 'Roots of the Mountain Stance', property: 'Bull rush (Defense)', modifierType: 'Generic', value: 10 },
+      { status: 'Roots of the Mountain Stance', property: 'Overrun (Defense)', modifierType: 'Generic', value: 10 },
+      { status: 'Roots of the Mountain Stance', property: 'Trip (Defense)', modifierType: 'Generic', value: 10 },
       { status: 'Roots of the Mountain Stance', property: 'Tumble', modifierType: 'Generic', value: 10 },
       { status: 'Roots of the Mountain Stance', property: 'dr', modifierType: 'Generic', value: 2 },
       {

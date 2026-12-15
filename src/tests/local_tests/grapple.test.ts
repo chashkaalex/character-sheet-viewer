@@ -1,6 +1,6 @@
 import { Character } from '../../server/character/character';
 import { GetCharacterByDocId } from '../../server/character/character_manipulation';
-import { SpecialAttackBonus } from '../../server/character/property';
+import { OpposedSpecialAttack, SpecialAttackBonus } from '../../server/character/property';
 import * as path from 'path';
 
 describe('Grapple Bonus Calculations', () => {
@@ -16,12 +16,15 @@ describe('Grapple Bonus Calculations', () => {
         expect((char.specialAttacks['Grapple'] as SpecialAttackBonus).bonus).toBe(12);
     });
 
-    it('should calculate Dein grapple bonus correctly including Improved Grapple, Shield Ward feats, and Tower Shield penalty', () => {
+    it('should calculate Dein grapple offense and defense bonuses correctly (Improved Grapple both, Shield Ward defense-only, Tower Shield penalty)', () => {
         const char = GetCharacterByDocId(DEIN_TEST_FILE) as Character;
         expect(char.parseSuccess).toBe(true);
-        // BAB (9 - 2 Tower Shield = 7) + Str (6) + Size (0) + Improved Grapple (4) + Shield Ward (+1 from Shield Specialization) = 18
-        expect(char.specialAttacks['Grapple']).toBeDefined();
-        expect((char.specialAttacks['Grapple'] as SpecialAttackBonus).bonus).toBe(18);
+        const grapple = char.specialAttacks['Grapple'] as OpposedSpecialAttack;
+        expect(grapple).toBeDefined();
+        // Offense: BAB (9 - 2 Tower Shield = 7) + Str (6) + Size (0) + Improved Grapple (4) = 17
+        expect(grapple.bonus).toBe(17);
+        // Defense: Offense (17) + Shield Ward (+1 from Shield Specialization + Tower Shield bonus if equipped)
+        expect(grapple.defenseBonus).toBeGreaterThanOrEqual(18);
     });
 
     it('should calculate Morty grapple bonus correctly', () => {

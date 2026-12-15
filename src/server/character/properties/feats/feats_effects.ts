@@ -281,7 +281,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Great Fortitude', property: 'Fort', modifierType: 'Generic', value: 2 }
   ],
   'Improved Bull Rush': [
-    { status: 'Improved Bull Rush', property: 'Bull rush', modifierType: 'Generic', value: 4 }
+    { status: 'Improved Bull Rush', property: 'Bull rush (Offense)', modifierType: 'Generic', value: 4 }
   ],
   'Improved Counterspell': [
     { status: 'Improved Counterspell', description: 'When counterspelling, you may use a spell of the same school that is one or more spell levels higher than the target spell [15].' }
@@ -312,7 +312,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     } as MutatingEffectData
   ],
   'Improved Disarm': [
-    { status: 'Improved Disarm', property: 'Disarm', modifierType: 'Generic', value: 4 },
+    { status: 'Improved Disarm', property: 'Disarm (Offense)', modifierType: 'Generic', value: 4 },
     { status: 'Improved Disarm', description: 'You do not provoke an attack of opportunity when you disarm an opponent [19].' }
   ],
   'Improved Feint': [
@@ -326,8 +326,12 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Improved Initiative', property: 'InitiativeBonus', modifierType: 'Generic', value: 4 }
   ],
   'Improved Overrun': [
-    { status: 'Improved Overrun', property: 'Overrun', modifierType: 'Generic', value: 4 },
+    { status: 'Improved Overrun', property: 'Overrun (Offense)', modifierType: 'Generic', value: 4 },
     { status: 'Improved Overrun', description: 'The target may not choose to avoid you.' }
+  ],
+  'Improved Sunder': [
+    { status: 'Improved Sunder', property: 'Sunder (Offense)', modifierType: 'Generic', value: 4 },
+    { status: 'Improved Sunder', description: 'You do not provoke an attack of opportunity when you strike an opponent\'s weapon or shield.' }
   ],
   'Improved Turning': [
     { status: 'Improved Turning', description: 'Turn or rebuke creatures as if you were one level higher than you are in the class that grants you the ability.' }
@@ -336,7 +340,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Improved Unarmed Strike', description: 'Your unarmed strikes are considered armed, allowing you to deal lethal or nonlethal damage at your option, and do not provoke attacks of opportunity [9, 17, 18].' }
   ],
   'Improved Trip': [
-    { status: 'Improved Trip', property: 'Trip', modifierType: 'Generic', value: 4 },
+    { status: 'Improved Trip', property: 'Trip (Offense)', modifierType: 'Generic', value: 4 },
     { status: 'Improved Trip', description: 'You do not provoke an attack of opportunity when you attempt to trip an opponent [19].' }
   ],
   'Whirlwind Attack': [
@@ -574,31 +578,31 @@ export const FeatEffects: Record<string, EffectData[]> = {
     },
     {
       status: 'Shield Ward',
-      property: 'Bull rush',
+      property: 'Bull rush (Defense)',
       modifierType: 'Shield',
       valueResolver: (character: ICharacter) => GetShieldBonus(character)
     },
     {
       status: 'Shield Ward',
-      property: 'Disarm',
+      property: 'Disarm (Defense)',
       modifierType: 'Shield',
       valueResolver: (character: ICharacter) => GetShieldBonus(character)
     },
     {
       status: 'Shield Ward',
-      property: 'Grapple',
+      property: 'Grapple (Defense)',
       modifierType: 'Shield',
       valueResolver: (character: ICharacter) => GetShieldBonus(character)
     },
     {
       status: 'Shield Ward',
-      property: 'Overrun',
+      property: 'Overrun (Defense)',
       modifierType: 'Shield',
       valueResolver: (character: ICharacter) => GetShieldBonus(character)
     },
     {
       status: 'Shield Ward',
-      property: 'Trip',
+      property: 'Trip (Defense)',
       modifierType: 'Shield',
       valueResolver: (character: ICharacter) => GetShieldBonus(character)
     }

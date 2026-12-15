@@ -30,8 +30,8 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
   ],
 
   'Kusarigama': [
-    { status: 'Kusarigama', property: 'Trip', modifierType: 'Generic', value: 2 },
-    { status: 'Kusarigama', property: 'Disarm', modifierType: 'Generic', value: 2 }
+    { status: 'Kusarigama', property: 'Trip (Offense)', modifierType: 'Generic', value: 2 },
+    { status: 'Kusarigama', property: 'Disarm (Offense)', modifierType: 'Generic', value: 2 }
   ],
 
   'Goggles of the Golden Sun': [

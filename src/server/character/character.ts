@@ -4,6 +4,8 @@ import {
     ModifiableProperty,
     CreatureSize,
     SpecialAttackBonus,
+    SkillCheckSpecialAttackBonus,
+    OpposedSpecialAttack,
     ListOfSpecialProperties,
     IPropertyRegistry,
     BaseProperty,
@@ -333,12 +335,37 @@ export class Character implements ICharacter, IPropertyRegistry {
             // Attacks of opportunity
             this.attacksOfOpportunity = new ModifiableProperty(1, 'attacksOfOpportunity');
 
-            // Parsing Special Attacks
+            // Parsing Special Attacks (with D&D 3.5e Offensive vs. Defensive split)
             for (const attackName of SpecialAttackNames) {
-                if (attackName === 'Trip' || attackName === 'Bull rush' || attackName === 'Overrun') {
-                    this.specialAttacks[attackName] = new SpecialAttackBonus(this.abilities.Str!, this.size, attackName);
+                if (attackName === 'Trip' || attackName === 'Overrun') {
+                    const offense = new SpecialAttackBonus(this.abilities.Str!, this.size, `${attackName} (Offense)`);
+                    const defense = new SpecialAttackBonus(this.abilities.Str!, this.size, `${attackName} (Defense)`, undefined, undefined, this.abilities.Dex!);
+                    this.specialAttacks[attackName] = new OpposedSpecialAttack(attackName, offense, defense);
+                } else if (attackName === 'Bull rush') {
+                    const offense = new SpecialAttackBonus(this.abilities.Str!, this.size, 'Bull rush (Offense)');
+                    const defense = new SpecialAttackBonus(this.abilities.Str!, this.size, 'Bull rush (Defense)');
+                    this.specialAttacks[attackName] = new OpposedSpecialAttack(attackName, offense, defense);
                 } else if (attackName === 'Grapple') {
-                    this.specialAttacks[attackName] = new SpecialAttackBonus(this.abilities.Str!, this.size, attackName, this.bab, this.attackBonus);
+                    const offense = new SpecialAttackBonus(this.abilities.Str!, this.size, 'Grapple (Offense)', this.bab, this.attackBonus);
+                    const defense = new SpecialAttackBonus(this.abilities.Str!, this.size, 'Grapple (Defense)', this.bab, this.attackBonus);
+                    this.specialAttacks[attackName] = new OpposedSpecialAttack(attackName, offense, defense);
+                } else if (attackName === 'Disarm' || attackName === 'Sunder') {
+                    const offense = new ModifiableProperty(0, `${attackName} (Offense)`, true);
+                    const defense = new ModifiableProperty(0, `${attackName} (Defense)`, true);
+                    this.specialAttacks[attackName] = new OpposedSpecialAttack(attackName, offense, defense);
+                } else if (attackName === 'Feint') {
+                    const offense = new SkillCheckSpecialAttackBonus(
+                        'Feint (Offense)',
+                        () => this.skills.find(s => s.name === 'Bluff'),
+                        this.abilities.Cha!
+                    );
+                    const defense = new SkillCheckSpecialAttackBonus(
+                        'Feint (Defense)',
+                        () => this.skills.find(s => s.name === 'Sense Motive'),
+                        this.abilities.Wis!,
+                        this.bab
+                    );
+                    this.specialAttacks[attackName] = new OpposedSpecialAttack(attackName, offense, defense);
                 } else {
                     this.specialAttacks[attackName] = new ModifiableProperty(0, attackName);
                 }
