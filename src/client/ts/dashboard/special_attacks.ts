@@ -40,6 +40,8 @@ export function updateTouchAttackDisplays() {
   const meleeTouchEl = document.getElementById('meleeTouchBonus');
   const rangedTouchEl = document.getElementById('rangedTouchBonus');
   if (meleeTouchEl) {
+    meleeTouchEl.dataset.isAttackRoll = 'true';
+    meleeTouchEl.dataset.critMin = '20';
     if (characterRep?.meleeTouchAttack) {
       UpdateValueAndTooltip('meleeTouchBonus', characterRep.meleeTouchAttack);
     } else {
@@ -47,6 +49,8 @@ export function updateTouchAttackDisplays() {
     }
   }
   if (rangedTouchEl) {
+    rangedTouchEl.dataset.isAttackRoll = 'true';
+    rangedTouchEl.dataset.critMin = '20';
     if (characterRep?.rangedTouchAttack) {
       UpdateValueAndTooltip('rangedTouchBonus', characterRep.rangedTouchAttack);
     } else {

@@ -1,6 +1,11 @@
 import { characterRep } from '../state';
 import { checkActionCostWithPrompt, consumeActionCost, getRoundState, ActionCostType, canUseAooWithPrompt, consumeAoo } from '../round_actions';
 import { beginCombatWithInitiative, updateAttacksOfOpportunityDisplay } from '../dashboard/combat';
+import {
+  buildConfirmationRollMessage,
+  evaluateAttackConfirmation,
+  extractNaturalD20
+} from './rolz_confirm';
 
 export function UpdateValueAndTooltip(element, property) {
   const value = property.bonus !== undefined ? property.bonus : (property.currentScore !== undefined ? property.currentScore : '-');
@@ -160,7 +165,45 @@ export function showTooltip(element) {
                   const preVal = item.pre || '';
                   const commentVal = item.comment || '';
                   const label = preVal || (commentVal ? `${commentVal}: ` : '');
-                  alert(`Roll Result: ${label}${resultVal} ${detailsVal}`);
+                  const baseMessage = `Roll Result: ${label}${resultVal} ${detailsVal}`.trim();
+
+                  const isAttackRoll = element.dataset.isAttackRoll === 'true' || element.id === 'attacksOfOpportunity';
+                  const critMin = parseInt(element.dataset.critMin || '20', 10) || 20;
+                  const confirmKind = isAttackRoll
+                    ? evaluateAttackConfirmation(extractNaturalD20(item), critMin)
+                    : null;
+
+                  if (confirmKind) {
+                    const confirmMsg = buildConfirmationRollMessage(rollMessage, confirmKind);
+                    const confirmBadge = confirmKind === 'crit' ? '⚡ Crit Confirm' : '💀 Fumble Confirm';
+                    rollBtn.disabled = true;
+                    rollBtn.textContent = `🎲 ${confirmBadge}...`;
+                    // @ts-ignore
+                    google.script.run
+                      .withSuccessHandler((confirmRespStr: string) => {
+                        rollBtn.disabled = false;
+                        rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
+                        try {
+                          const cRes = JSON.parse(confirmRespStr);
+                          const cItem = cRes.message?.content?.items?.[0];
+                          if (cItem) {
+                            alert(`${baseMessage}\n${confirmBadge}: ${cItem.result} ${cItem.details || ''}`.trim());
+                          } else {
+                            alert(`${baseMessage}\n${confirmBadge}: (no result)`);
+                          }
+                        } catch {
+                          alert(`${baseMessage}\n${confirmBadge}: (parse error)`);
+                        }
+                      })
+                      .withFailureHandler((err: any) => {
+                        rollBtn.disabled = false;
+                        rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
+                        alert(`${baseMessage}\n${confirmBadge} error: ${err.message}`);
+                      })
+                      .PostRollToRolz(characterRep.rolzRoomId, confirmMsg, characterRep.name);
+                  } else {
+                    alert(baseMessage);
+                  }
                 } else {
                   let total = 0;
                   const lines = items.map((it: any, idx: number) => {

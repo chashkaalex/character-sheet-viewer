@@ -1,5 +1,11 @@
 import { characterRep } from '../state';
 import { addTooltip } from '../character_script';
+import {
+  buildConfirmationRollMessage,
+  evaluateAttackConfirmation,
+  extractNaturalD20,
+  parseCritMinFromCritString
+} from '../character/rolz_confirm';
 import { checkActionCostWithPrompt, consumeActionCost, getRoundState } from '../round_actions';
 import { updateAttacksOfOpportunityDisplay } from './combat';
 
@@ -194,6 +200,8 @@ function renderWeaponStats(
   if (atkEl) {
     atkEl.dataset.attackMode = 'standard';
     atkEl.dataset.attackLabel = 'Weapon Attack';
+    atkEl.dataset.isAttackRoll = 'true';
+    atkEl.dataset.critMin = String(parseCritMinFromCritString(critValue));
   }
   addTooltip(atkEl, atkTooltip, atkRolzRollMessage);
   addTooltip(document.getElementById(`${idPrefix}DmgValue`), dmgTooltip, dmgRolzRollMessage);
@@ -325,11 +333,15 @@ function updateWeaponStatsDisplay() {
           ${renderWeaponTogglesHtml()}
         `;
 
+        const mainCritMin = String(parseCritMinFromCritString(mainWeapon.critValue));
+        const offCritMin = String(parseCritMinFromCritString(offWeapon.critValue));
         mainFullAttacks.forEach((atk, i) => {
           const el = document.getElementById(`twfMainAtk${i}`);
           if (el) {
             el.dataset.attackMode = 'full-round';
             el.dataset.attackLabel = `${mainWeapon.name} (MH #${i + 1})`;
+            el.dataset.isAttackRoll = 'true';
+            el.dataset.critMin = mainCritMin;
             if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
               el.classList.add('attack-rolled');
             }
@@ -341,6 +353,8 @@ function updateWeaponStatsDisplay() {
           if (el) {
             el.dataset.attackMode = 'full-round';
             el.dataset.attackLabel = `${offWeapon.name} (OH #${i + 1})`;
+            el.dataset.isAttackRoll = 'true';
+            el.dataset.critMin = offCritMin;
             if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
               el.classList.add('attack-rolled');
             }
@@ -384,11 +398,14 @@ function updateWeaponStatsDisplay() {
         ${renderWeaponTogglesHtml()}
       `;
 
+      const normalCritMin = String(parseCritMinFromCritString(mainWeapon.critValue));
       normalAttacks.forEach((atk, i) => {
         const el = document.getElementById(`weaponFullAtk${i}`);
         if (el) {
           el.dataset.attackMode = 'full-round';
           el.dataset.attackLabel = `${mainWeapon.name} (#${i + 1})`;
+          el.dataset.isAttackRoll = 'true';
+          el.dataset.critMin = normalCritMin;
           if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
             el.classList.add('attack-rolled');
           }
@@ -516,28 +533,63 @@ export function rollAllFullAttacks() {
     const el = targets[idx];
     const rollMsg = el.dataset.rolzRollMessage!;
     const label = el.dataset.attackLabel || `Attack ${idx + 1}`;
+    const critMin = parseInt(el.dataset.critMin || '20', 10) || 20;
+
+    const finishAttackAndContinue = () => {
+      const followUp = getRoundState(characterRep.docId).fullAttackInProgress;
+      consumeActionCost(characterRep.docId, label, 'full-round', {
+        isFullAttack: true,
+        isFullAttackFollowUp: followUp,
+        attackId: el.id
+      });
+      rollNext(idx + 1);
+    };
 
     // @ts-ignore
     google.script.run
       .withSuccessHandler((responseStr: string) => {
+        let confirmKind: 'crit' | 'fumble' | null = null;
         try {
           const res = JSON.parse(responseStr);
           const item = res.message?.content?.items?.[0];
           if (item) {
             results.push(`• ${label}: ${item.result} ${item.details || ''}`.trim());
+            const natD20 = extractNaturalD20(item);
+            confirmKind = evaluateAttackConfirmation(natD20, critMin);
           } else {
             results.push(`• ${label}: (no result)`);
           }
         } catch {
           results.push(`• ${label}: (parse error)`);
         }
-        const followUp = getRoundState(characterRep.docId).fullAttackInProgress;
-        consumeActionCost(characterRep.docId, label, 'full-round', {
-          isFullAttack: true,
-          isFullAttackFollowUp: followUp,
-          attackId: el.id
-        });
-        rollNext(idx + 1);
+
+        if (confirmKind) {
+          const confirmMsg = buildConfirmationRollMessage(rollMsg, confirmKind);
+          const confirmBadge = confirmKind === 'crit' ? '⚡ Crit Confirm' : '💀 Fumble Confirm';
+          // @ts-ignore
+          google.script.run
+            .withSuccessHandler((confirmRespStr: string) => {
+              try {
+                const cRes = JSON.parse(confirmRespStr);
+                const cItem = cRes.message?.content?.items?.[0];
+                if (cItem) {
+                  results.push(`  ↳ ${confirmBadge}: ${cItem.result} ${cItem.details || ''}`.trim());
+                } else {
+                  results.push(`  ↳ ${confirmBadge}: (no result)`);
+                }
+              } catch {
+                results.push(`  ↳ ${confirmBadge}: (parse error)`);
+              }
+              finishAttackAndContinue();
+            })
+            .withFailureHandler((err: any) => {
+              results.push(`  ↳ ${confirmBadge} error: ${err.message}`);
+              finishAttackAndContinue();
+            })
+            .PostRollToRolz(characterRep.rolzRoomId, confirmMsg, characterRep.name);
+        } else {
+          finishAttackAndContinue();
+        }
       })
       .withFailureHandler((err: any) => {
         alert(`Error rolling ${label}: ${err.message}`);
