@@ -6,6 +6,7 @@ import { ManeuverStateUpdate } from './maneuvers';
 import { getPinnedSpecialAttack, getSkillFilterPreference, getSpellLayoutPreference } from './character_preferences';
 import { getStatusesRemovedBy } from './state/conditions';
 import { adapter } from './adapter_selector';
+import { getRollService } from '../services/roll_service';
 
 declare let require: any;
 
@@ -542,9 +543,9 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
   };
   character.manipulationCallbacks.OnCastSpell.forEach(cb => cb(character, slotData, context, helpers));
 
-  // Spell healing integration (Cure spells & Heal on Self when rolzRoomId is set)
+  // Spell healing integration (Cure spells & Heal on Self — uses Rolz room, roomless Rolz API, or local fallback)
   let healingMessage: string | undefined;
-  if (isTargetingSelf && spellObject.healFormula && character.rolzRoomId && character.rolzRoomId.trim() !== '') {
+  if (isTargetingSelf && spellObject.healFormula) {
     let effectiveCl = character.spellCasting.GetEffectiveCasterLevel(slotData.casterClassName, spellObject.school, character);
     // Healing domain granted power (PHB p. 187): +1 caster level for healing spells
     if (spellObject.isHealingSpell && slotData.casterClassName === 'Cleric' && spellCasterClassData.domains?.includes('Healing')) {
@@ -556,7 +557,7 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
     if (/^\d+$/.test(formula.trim())) {
       healedRollTotal = parseInt(formula.trim(), 10);
     } else {
-      const roll = RollWithRolz(character.rolzRoomId, formula, character.name, effectiveSpellName);
+      const roll = RollDice(character.rolzRoomId, formula, character.name, effectiveSpellName);
       if (roll) {
         healedRollTotal = roll.total;
         rollDetail = roll.detail;
@@ -662,7 +663,7 @@ export function OnUseAction(docId: string, actionName: string, rawTargets?: stri
     const hookResult = action.onUse(character, docId, actionName, rawTargets, {
       adapter,
       removeStatus: (statusName: string) => _removeStatusFromCharacter(docId, statusName, true),
-      rollWithRolz: RollWithRolz
+      rollDice: RollDice
     });
     if (hookResult && hookResult.error) {
       return new CharacterError(hookResult.error);
@@ -684,12 +685,9 @@ export function OnUseAction(docId: string, actionName: string, rawTargets?: stri
 
   const duration = action.calculateDuration(character);
   if (action.healFormula) {
-    if (!character.rolzRoomId || character.rolzRoomId.trim() === '') {
-      return new CharacterError('Healing action requires a Rolz Room ID to be configured in your character sheet.');
-    }
-    const roll = RollWithRolz(character.rolzRoomId, action.healFormula, character.name, actionName);
+    const roll = RollDice(character.rolzRoomId, action.healFormula, character.name, actionName);
     if (!roll) {
-      return new CharacterError('Rolz API is unavailable. Healing action could not be completed.');
+      return new CharacterError('Dice roll failed. Healing action could not be completed.');
     }
     const oldHp = character.hp.current;
     _addStatusToCharacter(docId, action.statusName, duration);
@@ -791,11 +789,9 @@ function createCombatLifecycleHelpers(
     },
     rollDie: (sides: number, label: string) => {
       const safeSides = Math.max(1, Math.floor(sides));
-      if (character.rolzRoomId && character.rolzRoomId.trim() !== '') {
-        const roll = RollWithRolz(character.rolzRoomId, `1d${safeSides}`, character.name, label);
-        if (roll && roll.total >= 1 && roll.total <= safeSides) {
-          return { result: roll.total, detail: roll.detail };
-        }
+      const roll = RollDice(character.rolzRoomId, `1d${safeSides}`, character.name, label);
+      if (roll && roll.total >= 1 && roll.total <= safeSides) {
+        return { result: roll.total, detail: roll.detail };
       }
       const result = Math.floor(Math.random() * safeSides) + 1;
       return { result, detail: `rolled 1d${safeSides} = ${result}` };
@@ -1048,30 +1044,46 @@ export function MoveInventoryItem(docId: string, itemName: string, fromSection: 
   return GetCharacterRepByDocId(docId);
 }
 
-export function RollWithRolz(room: string, formula: string, characterName: string, label: string = 'Potion Heal'): { total: number; detail: string } | null {
+export function RollDice(room: string | undefined, formula: string, characterName: string, label: string = 'Roll'): { total: number; detail: string } | null {
   const rollText = `${label} [${formula}]`;
-  const responseText = adapter.PostRollToRolz(room, rollText, characterName);
-  if (!responseText) return null;
+  const hasRoom = Boolean(room && room.trim() !== '');
 
-  try {
-    const data = JSON.parse(responseText);
-    if (data && data.message && data.message.content) {
-      const item = data.message.content.items?.[0];
-      if (item && item.type === 'dicemsg') {
-        const result = parseInt(item.result);
-        const details = item.details || '';
-        if (isNaN(result)) {
-          console.error('Rolz returned invalid result:', item.result);
-          return null;
+  // If a room is configured, try adapter.PostRollToRolz first (preserves GDocsAdapter & test mocks)
+  if (hasRoom) {
+    const responseText = adapter.PostRollToRolz(room!, rollText, characterName);
+    if (responseText) {
+      try {
+        const data = JSON.parse(responseText);
+        if (data && data.message && data.message.content) {
+          const item = data.message.content.items?.[0];
+          if (item && item.type === 'dicemsg') {
+            const result = parseInt(item.result, 10);
+            const details = item.details || '';
+            if (!isNaN(result)) {
+              return {
+                total: result,
+                detail: `rolled ${formula} ${details} = ${result}`
+              };
+            }
+          }
         }
-        return {
-          total: result,
-          detail: `rolled ${formula} ${details} = ${result}`
-        };
+      } catch (e) {
+        console.warn('Adapter Rolz response parse failed, falling back to RollService:', e);
       }
     }
-  } catch (e) {
-    console.error('Failed to parse Rolz response:', e, 'Response was:', responseText);
+  }
+
+  // Delegate to virtualized RollService (roomless Rolz API or LocalRollService fallback)
+  const serviceResult = getRollService().roll({ room, text: rollText, from: characterName });
+  const item = serviceResult?.message?.content?.items?.[0];
+  if (item && !isNaN(Number(item.result))) {
+    const result = Number(item.result);
+    const details = item.details || '';
+    const suffix = serviceResult?.usedFallback ? ' [local]' : '';
+    return {
+      total: result,
+      detail: `rolled ${formula} ${details} = ${result}${suffix}`
+    };
   }
 
   return null;
@@ -1085,11 +1097,6 @@ export function UsePotion(docId: string, potionName: string): CharacterRep | Cha
   const character = GetCharacterByDocId(docId);
   if (character instanceof CharacterError) {
     return character;
-  }
-
-  // Ensure Rolz Room ID is configured
-  if (!character.rolzRoomId || character.rolzRoomId.trim() === '') {
-    return new CharacterError('Potion consumption requires a Rolz Room ID to be configured in your character sheet.');
   }
 
   const potion = character.battleGear.find(item => item.name === potionName && item.isPotion);
@@ -1123,10 +1130,9 @@ export function UsePotion(docId: string, potionName: string): CharacterRep | Cha
       }
     }
 
-    // Roll via Rolz. If fails, disable the consuming action completely!
-    roll = RollWithRolz(character.rolzRoomId, formula, character.name);
+    roll = RollDice(character.rolzRoomId, formula, character.name, 'Potion Heal');
     if (!roll) {
-      return new CharacterError('Rolz API is unavailable. Potion consumption has been disabled.');
+      return new CharacterError('Dice roll failed. Potion consumption could not be completed.');
     }
   }
 

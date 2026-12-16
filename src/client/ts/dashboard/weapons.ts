@@ -4,6 +4,7 @@ import {
   buildBatchedRolzMessage,
   evaluateAttackConfirmation,
   extractNaturalD20,
+  extractRollLabel,
   parseCritMinFromCritString
 } from '../character/rolz_confirm';
 import { checkActionCostWithPrompt, consumeActionCost, getRoundState } from '../round_actions';
@@ -505,10 +506,7 @@ export function onOffHandChange() {
 
 export function rollAllFullAttacks() {
   if (!characterRep?.docId) return;
-  if (!characterRep.rolzRoomId) {
-    alert('Rolz Room ID is not configured in your character sheet.');
-    return;
-  }
+  const roomId = (characterRep.rolzRoomId || '').trim();
 
   const allSpans = Array.from(document.querySelectorAll('.multi-atk-span')) as HTMLElement[];
   const unrolled = allSpans.filter(el => el.dataset.rolzRollMessage && !el.classList.contains('attack-rolled'));
@@ -537,12 +535,16 @@ export function rollAllFullAttacks() {
     }
   };
 
-  const attackEntries = targets.map((el, idx) => ({
-    el,
-    label: el.dataset.attackLabel || `Attack ${idx + 1}`,
-    rollMessage: el.dataset.rolzRollMessage!,
-    critMin: parseInt(el.dataset.critMin || '20', 10) || 20
-  }));
+  const attackEntries = targets.map((el, idx) => {
+    const rollMessage = el.dataset.rolzRollMessage!;
+    const fallbackLabel = el.dataset.attackLabel || `Attack ${idx + 1}`;
+    return {
+      el,
+      label: extractRollLabel(rollMessage, fallbackLabel),
+      rollMessage,
+      critMin: parseInt(el.dataset.critMin || '20', 10) || 20
+    };
+  });
 
   const batchedAttackMsg = buildBatchedRolzMessage(
     attackEntries.map(e => ({ label: e.label, rollMessage: e.rollMessage }))
@@ -563,8 +565,10 @@ export function rollAllFullAttacks() {
         rollMessage: string;
       }> = [];
 
+      let usedFallback = false;
       try {
         const res = JSON.parse(responseStr);
+        usedFallback = Boolean(res.usedFallback);
         const items = res.message?.content?.items || [];
 
         attackEntries.forEach((entry, i) => {
@@ -604,7 +608,8 @@ export function rollAllFullAttacks() {
 
       if (confirmQueue.length === 0) {
         setRollAllLoading(null);
-        alert(`🎲 Full Attack Results\n────────────────────────\n${attackLines.join('\n')}`);
+        const fallbackNote = usedFallback ? '\n⚠️ Rolz unavailable — rolled locally' : '';
+        alert(`🎲 Full Attack Results\n────────────────────────\n${attackLines.join('\n')}${fallbackNote}`);
         return;
       }
 
@@ -619,8 +624,10 @@ export function rollAllFullAttacks() {
         .withSuccessHandler((confirmRespStr: string) => {
           setRollAllLoading(null);
           const confirmByAttackIdx = new Map<number, string>();
+          let confirmFallback = false;
           try {
             const cRes = JSON.parse(confirmRespStr);
+            confirmFallback = Boolean(cRes.usedFallback);
             const cItems = cRes.message?.content?.items || [];
             confirmQueue.forEach((cEntry, cIdx) => {
               const cItem = cItems[cIdx];
@@ -645,18 +652,19 @@ export function rollAllFullAttacks() {
             const confirmLine = confirmByAttackIdx.get(i);
             if (confirmLine) finalLines.push(confirmLine);
           });
-          alert(`🎲 Full Attack Results\n────────────────────────\n${finalLines.join('\n')}`);
+          const fallbackNote = (usedFallback || confirmFallback) ? '\n⚠️ Rolz unavailable — rolled locally' : '';
+          alert(`🎲 Full Attack Results\n────────────────────────\n${finalLines.join('\n')}${fallbackNote}`);
         })
         .withFailureHandler((err: any) => {
           setRollAllLoading(null);
           alert(`🎲 Full Attack Results\n────────────────────────\n${attackLines.join('\n')}\n⚠️ Confirmation roll error: ${err.message}`);
         })
-        .PostRollToRolz(characterRep.rolzRoomId, batchedConfirmMsg, characterRep.name);
+        .PostRollToRolz(roomId, batchedConfirmMsg, characterRep.name);
     })
     .withFailureHandler((err: any) => {
       setRollAllLoading(null);
       alert(`Error rolling Full Attack: ${err.message}`);
     })
-    .PostRollToRolz(characterRep.rolzRoomId, batchedAttackMsg, characterRep.name);
+    .PostRollToRolz(roomId, batchedAttackMsg, characterRep.name);
 }
 

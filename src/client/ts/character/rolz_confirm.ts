@@ -104,9 +104,22 @@ export function extractDiceExpression(rollMessage: string): string {
 }
 
 /**
+ * Extracts the human-readable label from a Rolz roll command,
+ * e.g. "#d20+11 #Unarmed Flurry Attack" -> "Unarmed Flurry Attack".
+ */
+export function extractRollLabel(rollMessage: string, fallback: string = ''): string {
+  const trimmed = (rollMessage || '').trim();
+  if (!trimmed) return fallback;
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return fallback;
+  const rawLabel = parts.slice(1).join(' ').replace(/^#/, '').trim();
+  return rawLabel || fallback;
+}
+
+/**
  * Builds a single multi-roll Rolz API message so multiple attacks (or multiple confirmation rolls)
  * are evaluated in ONE HTTP POST instead of triggering Rolz.org rate limits.
- * Example: "Unarmed (#1): [d20+11] | Unarmed (#2): [d20+11] | Unarmed (#3): [d20+6]"
+ * Example: "Unarmed Attack: [d20+11] | Unarmed Flurry Attack: [d20+11] | Unarmed Attack (2nd): [d20+6]"
  */
 export function buildBatchedRolzMessage(entries: Array<{ label: string; rollMessage: string }>): string {
   return entries

@@ -32,7 +32,7 @@ export function getRegisteredActionCategories(): ActionCategoryDefinition[] {
 export interface ActionUseHelpers {
   adapter: any;
   removeStatus: (statusName: string) => void;
-  rollWithRolz?: (room: string, formula: string, characterName: string, label?: string) => { total: number; detail: string } | null;
+  rollDice?: (room: string | undefined, formula: string, characterName: string, label?: string) => { total: number; detail: string } | null;
 }
 
 export interface ActionUseResult {
@@ -407,10 +407,6 @@ export const ActionsData: Record<string, ActionData> = {
         return { error: 'Selected spell slot is not an eligible 3rd-level or higher slot' };
       }
 
-      if (!character.rolzRoomId || character.rolzRoomId.trim() === '') {
-        return { error: 'Fireball action requires a Rolz Room ID to be configured in your character sheet.' };
-      }
-
       let highestCl = 0;
       character.spellCasting?.classSpellCastingData?.forEach(c => {
         if (c.level.currentScore > highestCl) highestCl = c.level.currentScore;
@@ -420,10 +416,10 @@ export const ActionsData: Record<string, ActionData> = {
       const damageFormula = `${dice}d6`;
 
       let roll: { total: number; detail: string } | null = null;
-      if (helpers.rollWithRolz) {
-        roll = helpers.rollWithRolz(character.rolzRoomId, damageFormula, character.name, actionName);
+      if (helpers.rollDice) {
+        roll = helpers.rollDice(character.rolzRoomId, damageFormula, character.name, actionName);
         if (!roll) {
-          return { error: 'Rolz API is unavailable. Fireball action could not be completed.' };
+          return { error: 'Dice roll failed. Fireball action could not be completed.' };
         }
       }
 

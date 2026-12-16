@@ -101,14 +101,21 @@ export function showTooltip(element) {
     divider.className = 'tooltip-divider';
     tooltip.appendChild(divider);
 
-    if (characterRep && characterRep.rolzRoomId) {
+    if (characterRep) {
+      const roomId = (characterRep.rolzRoomId || '').trim();
+      const rollBtnLabelHtml = roomId
+        ? `🎲 <span class="roll-expr">Roll to Rolz (${roomId})</span>`
+        : '🎲 <span class="roll-expr">Roll (Rolz)</span>';
+
       const btnGroup = document.createElement('div');
       btnGroup.className = 'tooltip-btn-group';
 
       const rollBtn = document.createElement('button');
       rollBtn.className = 'tooltip-roll-btn';
-      rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
-      rollBtn.title = `Click to roll ${rollMessage} directly in room ${characterRep.rolzRoomId}`;
+      rollBtn.innerHTML = rollBtnLabelHtml;
+      rollBtn.title = roomId
+        ? `Click to roll ${rollMessage} directly in room ${roomId}`
+        : `Click to roll ${rollMessage} via Rolz`;
 
       rollBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -134,10 +141,11 @@ export function showTooltip(element) {
         google.script.run
           .withSuccessHandler((responseStr: string) => {
             rollBtn.disabled = false;
-            rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
+            rollBtn.innerHTML = rollBtnLabelHtml;
 
             try {
               const res = JSON.parse(responseStr);
+              const fallbackNote = res.usedFallback ? '\n⚠️ Rolz unavailable — rolled locally' : '';
               const items = res.message?.content?.items;
               if (items && items.length > 0) {
                 if (characterRep?.docId) {
@@ -182,27 +190,28 @@ export function showTooltip(element) {
                     google.script.run
                       .withSuccessHandler((confirmRespStr: string) => {
                         rollBtn.disabled = false;
-                        rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
+                        rollBtn.innerHTML = rollBtnLabelHtml;
                         try {
                           const cRes = JSON.parse(confirmRespStr);
+                          const cFallback = (res.usedFallback || cRes.usedFallback) ? '\n⚠️ Rolz unavailable — rolled locally' : '';
                           const cItem = cRes.message?.content?.items?.[0];
                           if (cItem) {
-                            alert(`${baseMessage}\n${confirmBadge}: ${cItem.result} ${cItem.details || ''}`.trim());
+                            alert(`${baseMessage}\n${confirmBadge}: ${cItem.result} ${cItem.details || ''}${cFallback}`.trim());
                           } else {
-                            alert(`${baseMessage}\n${confirmBadge}: (no result)`);
+                            alert(`${baseMessage}\n${confirmBadge}: (no result)${cFallback}`);
                           }
                         } catch {
-                          alert(`${baseMessage}\n${confirmBadge}: (parse error)`);
+                          alert(`${baseMessage}\n${confirmBadge}: (parse error)${fallbackNote}`);
                         }
                       })
                       .withFailureHandler((err: any) => {
                         rollBtn.disabled = false;
-                        rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
-                        alert(`${baseMessage}\n${confirmBadge} error: ${err.message}`);
+                        rollBtn.innerHTML = rollBtnLabelHtml;
+                        alert(`${baseMessage}\n${confirmBadge} error: ${err.message}${fallbackNote}`);
                       })
-                      .PostRollToRolz(characterRep.rolzRoomId, confirmMsg, characterRep.name);
+                      .PostRollToRolz(roomId, confirmMsg, characterRep.name);
                   } else {
-                    alert(baseMessage);
+                    alert(`${baseMessage}${fallbackNote}`);
                   }
                 } else {
                   let total = 0;
@@ -235,7 +244,7 @@ export function showTooltip(element) {
                   });
 
                   const title = (items[0]?.pre || '').split(':')[0]?.trim() || 'Damage Roll';
-                  alert(`🎲 ${title}\n────────────────────────\n${lines.join('\n')}\n────────────────────────\nTotal: ${total}`);
+                  alert(`🎲 ${title}\n────────────────────────\n${lines.join('\n')}\n────────────────────────\nTotal: ${total}${fallbackNote}`);
                 }
               } else {
                 alert(`API response did not contain a roll: ${responseStr}`);
@@ -247,10 +256,10 @@ export function showTooltip(element) {
           })
           .withFailureHandler((err: any) => {
             rollBtn.disabled = false;
-            rollBtn.innerHTML = `🎲 <span class="roll-expr">Roll to Rolz (${characterRep.rolzRoomId})</span>`;
+            rollBtn.innerHTML = rollBtnLabelHtml;
             alert(`Error communicating with server: ${err.message}`);
           })
-          .PostRollToRolz(characterRep.rolzRoomId, rollMessage, characterRep.name);
+          .PostRollToRolz(roomId, rollMessage, characterRep.name);
       });
 
       const copyBtn = document.createElement('button');
