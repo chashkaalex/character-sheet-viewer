@@ -1,7 +1,7 @@
 import { characterRep } from '../state';
 import { addTooltip } from '../character_script';
 import {
-  buildConfirmationRollMessage,
+  buildBatchedRolzMessage,
   evaluateAttackConfirmation,
   extractNaturalD20,
   parseCritMinFromCritString
@@ -524,79 +524,139 @@ export function rollAllFullAttacks() {
     return;
   }
 
-  const results: string[] = [];
-  const rollNext = (idx: number) => {
-    if (idx >= targets.length) {
-      alert(`🎲 Full Attack Results\n────────────────────────\n${results.join('\n')}`);
-      return;
+  const rollAllBtn = document.querySelector('.roll-all-attacks-btn') as HTMLButtonElement | null;
+  const origBtnText = rollAllBtn ? rollAllBtn.textContent : null;
+  const setRollAllLoading = (text: string | null) => {
+    if (!rollAllBtn) return;
+    if (text !== null) {
+      rollAllBtn.disabled = true;
+      rollAllBtn.textContent = text;
+    } else {
+      rollAllBtn.disabled = false;
+      rollAllBtn.textContent = origBtnText || '🎲 Roll All';
     }
-    const el = targets[idx];
-    const rollMsg = el.dataset.rolzRollMessage!;
-    const label = el.dataset.attackLabel || `Attack ${idx + 1}`;
-    const critMin = parseInt(el.dataset.critMin || '20', 10) || 20;
-
-    const finishAttackAndContinue = () => {
-      const followUp = getRoundState(characterRep.docId).fullAttackInProgress;
-      consumeActionCost(characterRep.docId, label, 'full-round', {
-        isFullAttack: true,
-        isFullAttackFollowUp: followUp,
-        attackId: el.id
-      });
-      rollNext(idx + 1);
-    };
-
-    // @ts-ignore
-    google.script.run
-      .withSuccessHandler((responseStr: string) => {
-        let confirmKind: 'crit' | 'fumble' | null = null;
-        try {
-          const res = JSON.parse(responseStr);
-          const item = res.message?.content?.items?.[0];
-          if (item) {
-            results.push(`• ${label}: ${item.result} ${item.details || ''}`.trim());
-            const natD20 = extractNaturalD20(item);
-            confirmKind = evaluateAttackConfirmation(natD20, critMin);
-          } else {
-            results.push(`• ${label}: (no result)`);
-          }
-        } catch {
-          results.push(`• ${label}: (parse error)`);
-        }
-
-        if (confirmKind) {
-          const confirmMsg = buildConfirmationRollMessage(rollMsg, confirmKind);
-          const confirmBadge = confirmKind === 'crit' ? '⚡ Crit Confirm' : '💀 Fumble Confirm';
-          // @ts-ignore
-          google.script.run
-            .withSuccessHandler((confirmRespStr: string) => {
-              try {
-                const cRes = JSON.parse(confirmRespStr);
-                const cItem = cRes.message?.content?.items?.[0];
-                if (cItem) {
-                  results.push(`  ↳ ${confirmBadge}: ${cItem.result} ${cItem.details || ''}`.trim());
-                } else {
-                  results.push(`  ↳ ${confirmBadge}: (no result)`);
-                }
-              } catch {
-                results.push(`  ↳ ${confirmBadge}: (parse error)`);
-              }
-              finishAttackAndContinue();
-            })
-            .withFailureHandler((err: any) => {
-              results.push(`  ↳ ${confirmBadge} error: ${err.message}`);
-              finishAttackAndContinue();
-            })
-            .PostRollToRolz(characterRep.rolzRoomId, confirmMsg, characterRep.name);
-        } else {
-          finishAttackAndContinue();
-        }
-      })
-      .withFailureHandler((err: any) => {
-        alert(`Error rolling ${label}: ${err.message}`);
-      })
-      .PostRollToRolz(characterRep.rolzRoomId, rollMsg, characterRep.name);
   };
 
-  rollNext(0);
+  const attackEntries = targets.map((el, idx) => ({
+    el,
+    label: el.dataset.attackLabel || `Attack ${idx + 1}`,
+    rollMessage: el.dataset.rolzRollMessage!,
+    critMin: parseInt(el.dataset.critMin || '20', 10) || 20
+  }));
+
+  const batchedAttackMsg = buildBatchedRolzMessage(
+    attackEntries.map(e => ({ label: e.label, rollMessage: e.rollMessage }))
+  );
+
+  setRollAllLoading('🎲 Rolling...');
+
+  // Send ALL iterative attacks in 1 single Rolz POST to avoid Rolz.org rate limiting
+  // @ts-ignore
+  google.script.run
+    .withSuccessHandler((responseStr: string) => {
+      const attackLines: string[] = [];
+      const confirmQueue: Array<{
+        attackIndex: number;
+        label: string;
+        kind: 'crit' | 'fumble';
+        badge: string;
+        rollMessage: string;
+      }> = [];
+
+      try {
+        const res = JSON.parse(responseStr);
+        const items = res.message?.content?.items || [];
+
+        attackEntries.forEach((entry, i) => {
+          const item = items[i];
+          if (item) {
+            attackLines.push(`• ${entry.label}: ${item.result} ${item.details || ''}`.trim());
+            const natD20 = extractNaturalD20(item);
+            const confirmKind = evaluateAttackConfirmation(natD20, entry.critMin);
+            if (confirmKind) {
+              const prefix = confirmKind === 'crit' ? 'Crit Confirm' : 'Fumble Confirm';
+              const badge = confirmKind === 'crit' ? '⚡ Crit Confirm' : '💀 Fumble Confirm';
+              confirmQueue.push({
+                attackIndex: i,
+                label: `${prefix} - ${entry.label}`,
+                kind: confirmKind,
+                badge,
+                rollMessage: entry.rollMessage
+              });
+            }
+          } else {
+            attackLines.push(`• ${entry.label}: (no result)`);
+          }
+        });
+      } catch {
+        attackLines.push('• Full Attack: (parse error)');
+      }
+
+      // Mark all attacks in this batch as consumed in round action economy
+      attackEntries.forEach((entry) => {
+        const followUp = getRoundState(characterRep.docId).fullAttackInProgress;
+        consumeActionCost(characterRep.docId, entry.label, 'full-round', {
+          isFullAttack: true,
+          isFullAttackFollowUp: followUp,
+          attackId: entry.el.id
+        });
+      });
+
+      if (confirmQueue.length === 0) {
+        setRollAllLoading(null);
+        alert(`🎲 Full Attack Results\n────────────────────────\n${attackLines.join('\n')}`);
+        return;
+      }
+
+      // Batch ALL needed Crit/Fumble confirmations into 1 single follow-up Rolz POST
+      setRollAllLoading('🎲 Confirming...');
+      const batchedConfirmMsg = buildBatchedRolzMessage(
+        confirmQueue.map(c => ({ label: c.label, rollMessage: c.rollMessage }))
+      );
+
+      // @ts-ignore
+      google.script.run
+        .withSuccessHandler((confirmRespStr: string) => {
+          setRollAllLoading(null);
+          const confirmByAttackIdx = new Map<number, string>();
+          try {
+            const cRes = JSON.parse(confirmRespStr);
+            const cItems = cRes.message?.content?.items || [];
+            confirmQueue.forEach((cEntry, cIdx) => {
+              const cItem = cItems[cIdx];
+              if (cItem) {
+                confirmByAttackIdx.set(
+                  cEntry.attackIndex,
+                  `  ↳ ${cEntry.badge}: ${cItem.result} ${cItem.details || ''}`.trim()
+                );
+              } else {
+                confirmByAttackIdx.set(cEntry.attackIndex, `  ↳ ${cEntry.badge}: (no result)`);
+              }
+            });
+          } catch {
+            confirmQueue.forEach((cEntry) => {
+              confirmByAttackIdx.set(cEntry.attackIndex, `  ↳ ${cEntry.badge}: (parse error)`);
+            });
+          }
+
+          const finalLines: string[] = [];
+          attackLines.forEach((line, i) => {
+            finalLines.push(line);
+            const confirmLine = confirmByAttackIdx.get(i);
+            if (confirmLine) finalLines.push(confirmLine);
+          });
+          alert(`🎲 Full Attack Results\n────────────────────────\n${finalLines.join('\n')}`);
+        })
+        .withFailureHandler((err: any) => {
+          setRollAllLoading(null);
+          alert(`🎲 Full Attack Results\n────────────────────────\n${attackLines.join('\n')}\n⚠️ Confirmation roll error: ${err.message}`);
+        })
+        .PostRollToRolz(characterRep.rolzRoomId, batchedConfirmMsg, characterRep.name);
+    })
+    .withFailureHandler((err: any) => {
+      setRollAllLoading(null);
+      alert(`Error rolling Full Attack: ${err.message}`);
+    })
+    .PostRollToRolz(characterRep.rolzRoomId, batchedAttackMsg, characterRep.name);
 }
 

@@ -91,3 +91,25 @@ export function buildConfirmationRollMessage(originalRollMessage: string, kind: 
   }
   return `${diceToken} #${prefix}`;
 }
+
+/**
+ * Extracts the raw dice expression (without leading '#') from a Rolz roll command,
+ * e.g. "#d20+11 #Unarmed Attack" -> "d20+11".
+ */
+export function extractDiceExpression(rollMessage: string): string {
+  const trimmed = (rollMessage || '').trim();
+  if (!trimmed) return 'd20';
+  const firstToken = trimmed.split(/\s+/)[0];
+  return firstToken.startsWith('#') ? firstToken.substring(1) : firstToken;
+}
+
+/**
+ * Builds a single multi-roll Rolz API message so multiple attacks (or multiple confirmation rolls)
+ * are evaluated in ONE HTTP POST instead of triggering Rolz.org rate limits.
+ * Example: "Unarmed (#1): [d20+11] | Unarmed (#2): [d20+11] | Unarmed (#3): [d20+6]"
+ */
+export function buildBatchedRolzMessage(entries: Array<{ label: string; rollMessage: string }>): string {
+  return entries
+    .map(entry => `${entry.label}: [${extractDiceExpression(entry.rollMessage)}]`)
+    .join(' | ');
+}

@@ -3,6 +3,17 @@ import { Weapon } from './weapons';
 import { ClassesData } from '../../../classes_data/classes_general_data';
 import { BuildRolzDamageMessage } from './weapon_extra_damage';
 
+function formatOrdinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1: return `${n}st`;
+    case 2: return `${n}nd`;
+    case 3: return `${n}rd`;
+    default: return `${n}th`;
+  }
+}
+
 export interface FullAttackEntry {
   atkValue: string;
   dmgValue: string;
@@ -163,8 +174,8 @@ export function calculateNormalFullAttack(weapon: Weapon, character: ICharacter)
     attacks.push({
       atkValue: formatAtkBonus(bonus),
       dmgValue: fullDmgValue,
-      tooltip: `${bonus}: Iterative attack (${i + 1}st) with ${penalty} penalty`,
-      rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${weapon.name} Attack (${i + 1}st)`,
+      tooltip: `${bonus}: Iterative attack (${formatOrdinal(i + 1)}) with ${penalty} penalty`,
+      rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${weapon.name} Attack (${formatOrdinal(i + 1)})`,
       rolzDmgRollMessage: dmgRoll
     });
   }
@@ -236,8 +247,8 @@ export function calculateTwfFullAttack(
       mainAttacks.push({
         atkValue: formatAtkBonus(bonus),
         dmgValue: mainFullDmgVal,
-        tooltip: `${bonus}: MH Iterative (${i + 1}st) with ${penalty} penalty`,
-        rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${mainWeapon.name} Attack (MH ${i + 1}st)`,
+        tooltip: `${bonus}: MH Iterative (${formatOrdinal(i + 1)}) with ${penalty} penalty`,
+        rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${mainWeapon.name} Attack (MH ${formatOrdinal(i + 1)})`,
         rolzDmgRollMessage: mainDmgRoll
       });
     }

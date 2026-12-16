@@ -1,6 +1,8 @@
 import {
+  buildBatchedRolzMessage,
   buildConfirmationRollMessage,
   evaluateAttackConfirmation,
+  extractDiceExpression,
   extractNaturalD20,
   parseCritMinFromCritString
 } from '../../client/ts/character/rolz_confirm';
@@ -55,5 +57,18 @@ describe('Rolz Attack Confirmation Rerolls (Crit Threat Range & Nat 1)', () => {
       .toBe('#d20+7 #Crit Confirm - Melee Touch');
     expect(buildConfirmationRollMessage('#d20-1', 'fumble'))
       .toBe('#d20-1 #Fumble Confirm');
+  });
+
+  test('buildBatchedRolzMessage combines multiple attacks or confirmations into a single Rolz POST', () => {
+    expect(extractDiceExpression('#d20+11 #Unarmed Attack')).toBe('d20+11');
+    expect(extractDiceExpression('#d20-2')).toBe('d20-2');
+
+    const batched = buildBatchedRolzMessage([
+      { label: 'Unarmed (#1)', rollMessage: '#d20+11 #Unarmed Attack' },
+      { label: 'Unarmed (#2)', rollMessage: '#d20+11 #Unarmed Flurry Attack' },
+      { label: 'Unarmed (#3)', rollMessage: '#d20+6 #Unarmed Attack (2nd)' }
+    ]);
+    expect(batched).toBe('Unarmed (#1): [d20+11] | Unarmed (#2): [d20+11] | Unarmed (#3): [d20+6]');
+    expect(batched.startsWith('#')).toBe(false);
   });
 });
