@@ -44,7 +44,7 @@ describe('Combat Expertise Local Integration Tests', () => {
         // Check initial stats (Dein has Tower Shield equipped: -2 to attackBonus, while true BAB remains 9)
         expect(char.bab.currentScore).toBe(9);
         expect(char.attackBonus.currentScore).toBe(-2); // -2 Tower Shield
-        expect(char.ac.currentArmorClass).toBe(23);
+        expect(char.ac.currentArmorClass).toBe(29);
         const waraxe = char.weapons.find(w => w.name.includes('Waraxe'));
         expect(waraxe).toBeDefined();
         expect(waraxe!.attackBonus.bonus).toBe(14); // 16 - 2 Tower Shield = 14
@@ -71,8 +71,8 @@ describe('Combat Expertise Local Integration Tests', () => {
         expect(updatedChar.bab.currentScore).toBe(9);
         expect(updatedChar.attackBonus.currentScore).toBe(-5);
 
-        // AC should increase by +3 (23 + 3 = 26)
-        expect(updatedChar.ac.currentArmorClass).toBe(26);
+        // AC should increase by +3 (29 + 3 = 32)
+        expect(updatedChar.ac.currentArmorClass).toBe(32);
 
         // Attack bonus of weapon should decrease by 3 (14 - 3 = 11)
         const updatedWaraxe = updatedChar.weapons.find(w => w.name.includes('Waraxe'));

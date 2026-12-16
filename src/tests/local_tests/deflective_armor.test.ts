@@ -169,14 +169,14 @@ describe('Deflective Armor Feat', () => {
         // Shield Ward: applyShieldToTouch = true
         // Deflective Armor: applyArmorToTouch = true
 
-        // Regular AC: 10 + 1 + 10 + 1 + 1 = 23
-        expect(char.ac.currentArmorClass).toBe(23);
+        // Regular AC: 10 + 1 (Dex) + 10 (Full Plate +2) + 1 (HAO) + 6 (Tower Shield +2) + 1 (Shield Spec) = 29
+        expect(char.ac.currentArmorClass).toBe(29);
 
-        // Touch AC: 10 + 1 (Dex) + 1 (Shield Ward) + 11 (Deflective Armor: 10 Armor + 1 HAO) = 23
-        expect(char.ac.touchArmorClass).toBe(23);
+        // Touch AC: 10 + 1 (Dex) + 7 (Shield Ward: 6 Tower Shield + 1 Shield Spec) + 11 (Deflective Armor: 10 Armor + 1 HAO) = 29
+        expect(char.ac.touchArmorClass).toBe(29);
 
-        // Flat-footed AC: 23 - 1 (Dex) = 22
-        expect(char.ac.flatFootedArmorClass).toBe(22);
+        // Flat-footed AC: 29 - 1 (Dex) = 28
+        expect(char.ac.flatFootedArmorClass).toBe(28);
 
         // Touch string should show all applied bonuses
         expect(char.ac.touchString).toContain('+10 (Black Dragoncraft Full Plate +2)');

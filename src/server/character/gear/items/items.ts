@@ -194,8 +194,11 @@ export class Armor extends Item {
   constructor(name: string, amount = 1, description = '') {
     super(name, amount, description);
 
-    const enhMatch = this.name.match(/(?:^\+(\d+)\b|\+(\d+)\s*$)/);
-    this.enhancement = enhMatch ? parseInt(enhMatch[1] || enhMatch[2], 10) : 0;
+    const cleanNameForEnh = this.name.replace(/\{[^}]*\}/g, '').trim();
+    const enhMatch = cleanNameForEnh.match(
+      /(?:^|\s)\+(\d+)(?!\s*(?:lightning|fire|cold|acid|sonic|electricity|resist|hp|ac|max|dex|str|con|int|wis|cha))/i
+    );
+    this.enhancement = enhMatch ? parseInt(enhMatch[1], 10) : 0;
 
     const baseName = FindArmorBaseName(this.name);
     if (baseName) {
@@ -207,7 +210,7 @@ export class Armor extends Item {
         this.attackPenalty = data.attackPenalty;
       }
 
-      if (!this.effects.some(e => 'property' in e && e.property === 'ac') && !this.name.includes('{')) {
+      if (!this.effects.some(e => 'property' in e && e.property === 'ac') && !this.name.trim().startsWith('{')) {
         this.effects.push({
           status: this.name,
           property: 'ac',

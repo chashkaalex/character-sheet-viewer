@@ -23,8 +23,8 @@ describe('Grapple Bonus Calculations', () => {
         expect(grapple).toBeDefined();
         // Offense: BAB (9 - 2 Tower Shield = 7) + Str (6) + Size (0) + Improved Grapple (4) = 17
         expect(grapple.bonus).toBe(17);
-        // Defense: Offense (17) + Shield Ward (+1 from Shield Specialization + Tower Shield bonus if equipped)
-        expect(grapple.defenseBonus).toBeGreaterThanOrEqual(18);
+        // Defense: Offense (17) + Shield Ward (+6 Tower Shield +2, +1 Shield Specialization = +7) = 24
+        expect(grapple.defenseBonus).toBe(24);
     });
 
     it('should calculate Morty grapple bonus correctly', () => {

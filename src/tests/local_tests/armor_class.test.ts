@@ -69,19 +69,12 @@ describe('Armor Class Expansion Tests (Touch and Flat-Footed)', () => {
         // But the test reported Dein's AC is 23.
         // Let's check if Dein has any other items active:
         // Ah! `Amulet of Natural Armor +1`? The warning said neck slot is already taken, so not active.
-        // What about `Cloak of resistance +3`? Yes, but that gives saves, not AC.
-        // Wait! Let's check Dein's `currentArmorClass` from the test.
-        // The test run said: `expect(char.ac.currentArmorClass).toBe(23)` passed!
-        // So Dein's current AC is indeed 23.
-        // If current AC is 23, and Dex is +1, then Touch AC is 11 without Shield Ward and Deflective Armor.
-        // With Shield Ward (Dein has Shield Ward and Shield Specialization +1), Touch AC gains +1 (Shield).
-        // With Deflective Armor (Dein has Deflective Armor and Full Plate +2 (+10) + Heavy Armor Optimization (+1)), Touch AC gains +11 (Armor).
-        // Touch AC is 23 (10 base + 1 Dex + 1 Shield Ward + 11 Deflective Armor).
-        // Flat-footed AC is 22 (23 - 1 Dex).
-        // Let's assert these:
-        expect(char.ac.currentArmorClass).toBe(23);
-        expect(char.ac.touchArmorClass).toBe(23);
-        expect(char.ac.flatFootedArmorClass).toBe(22);
+        // Dein AC: 10 base + 1 Dex + 10 Full Plate +2 + 1 Heavy Armor Opt + 6 Tower Shield +2 + 1 Shield Spec = 29
+        // Touch AC: 29 (Shield Ward applies +7 Shield, Deflective Armor applies +11 Armor)
+        // Flat-footed AC: 28 (29 - 1 Dex)
+        expect(char.ac.currentArmorClass).toBe(29);
+        expect(char.ac.touchArmorClass).toBe(29);
+        expect(char.ac.flatFootedArmorClass).toBe(28);
     });
 
     test('should calculate correct Touch and Flat-Footed AC for Morty', () => {

@@ -143,7 +143,7 @@ describe('Actions Integration Tests', () => {
 
         expect(char.actions).toContain('Absolute Steel Stance');
         expect(char.speed.currentScore).toBe(20); // Dein's base speed is 20
-        expect(char.ac.currentArmorClass).toBe(23); // Dein's base AC is 23
+        expect(char.ac.currentArmorClass).toBe(29); // Dein's base AC is 29 (10 + 1 Dex + 10 Full Plate +2 + 1 HAO + 6 Tower Shield +2 + 1 Shield Spec)
 
         // 2. Activate the stance
         const stanceResult = OnUseAction(TEMP_DEIN_PATH, 'Absolute Steel Stance');
@@ -152,16 +152,16 @@ describe('Actions Integration Tests', () => {
 
         // Verify speed increased by +10 ft (20 + 10 = 30)
         expect(stanceResult.speed.currentScore).toBe(30);
-        // Verify AC is still 23 (no movement yet)
-        expect(stanceResult.ac.bonus).toBe(23);
+        // Verify AC is still 29 (no movement yet)
+        expect(stanceResult.ac.bonus).toBe(29);
 
         // 3. Move 5 feet (less than 10)
         const move5Result = OnMoveAction(TEMP_DEIN_PATH, 5);
         expect(move5Result instanceof CharacterError).toBe(false);
         if (move5Result instanceof CharacterError) return;
 
-        // Verify AC is still 23
-        expect(move5Result.ac.bonus).toBe(23);
+        // Verify AC is still 29
+        expect(move5Result.ac.bonus).toBe(29);
 
         // 4. Move 10 feet
         const move10Result = OnMoveAction(TEMP_DEIN_PATH, 10);
@@ -169,7 +169,7 @@ describe('Actions Integration Tests', () => {
         if (move10Result instanceof CharacterError) return;
 
         // Verify AC increased by +2 (dodge bonus active because moved >= 10 feet)
-        expect(move10Result.ac.bonus).toBe(25);
+        expect(move10Result.ac.bonus).toBe(31);
     });
 
     it('should roll 4d8+7 via Rolz, heal HP, and add status when Cure Critical Wounds (Helm of Glorious Recovery) is triggered', () => {

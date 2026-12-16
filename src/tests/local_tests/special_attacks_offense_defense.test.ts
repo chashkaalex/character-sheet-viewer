@@ -79,41 +79,42 @@ describe('Special Attacks: D&D 3.5e Offensive vs. Defensive Mechanics', () => {
     const disarm = char.specialAttacks['Disarm'] as OpposedSpecialAttack;
 
     // Trip: Offense = +6 Str + 4 Improved Trip = 10
-    // Defense = +6 max(Str, Dex) + 4 Dwarf Stability + Shield Ward (no Improved Trip!)
+    // Defense = +6 max(Str, Dex) + 4 Dwarf Stability + 7 Shield Ward = 17 (no Improved Trip!)
     expect(trip.bonus).toBe(10);
     expect(trip.offense.EffectsString).toContain('+4 (Improved Trip)');
     expect(trip.offense.EffectsString).not.toContain('Shield Ward');
     expect(trip.offense.EffectsString).not.toContain('Dwarf');
     expect(trip.defense.EffectsString).toContain('+4 (Dwarf)');
-    expect(trip.defense.EffectsString).toContain('Shield Ward');
+    expect(trip.defense.EffectsString).toContain('+7 (Shield Ward)');
     expect(trip.defense.EffectsString).not.toContain('Improved Trip');
-    expect(trip.defenseBonus).toBeGreaterThan(trip.bonus);
+    expect(trip.defenseBonus).toBe(17);
 
     // Grapple: Offense = BAB(9) - Tower Shield(2) + Str(6) + Improved Grapple(4) = 17
-    // Defense = 17 + Shield Ward
+    // Defense = 17 + 7 Shield Ward = 24
     expect(grapple.bonus).toBe(17);
     expect(grapple.offense.EffectsString).toContain('+4 (Improved Grapple)');
     expect(grapple.offense.EffectsString).not.toContain('Shield Ward');
     expect(grapple.defense.EffectsString).toContain('+4 (Improved Grapple)');
-    expect(grapple.defense.EffectsString).toContain('Shield Ward');
-    expect(grapple.defenseBonus).toBeGreaterThan(17);
+    expect(grapple.defense.EffectsString).toContain('+7 (Shield Ward)');
+    expect(grapple.defenseBonus).toBe(24);
 
-    // Bull rush: Offense = +6 Str = 6; Defense = +6 Str + 4 Dwarf Stability + 2 Stout + Shield Ward
+    // Bull rush: Offense = +6 Str = 6; Defense = +6 Str + 4 Dwarf Stability + 2 Stout + 7 Shield Ward = 19
     expect(bullRush.bonus).toBe(6);
     expect(bullRush.defense.EffectsString).toContain('+4 (Dwarf)');
     expect(bullRush.defense.EffectsString).toContain('+2 (Stout)');
-    expect(bullRush.defense.EffectsString).toContain('Shield Ward');
-    expect(bullRush.defenseBonus).toBeGreaterThanOrEqual(13);
+    expect(bullRush.defense.EffectsString).toContain('+7 (Shield Ward)');
+    expect(bullRush.defenseBonus).toBe(19);
 
-    // Overrun: Offense = +6 Str = 6; Defense = +6 Str + 2 Stout + Shield Ward (Dwarf Stability does NOT apply to Overrun)
+    // Overrun: Offense = +6 Str = 6; Defense = +6 Str + 2 Stout + 7 Shield Ward = 15 (Dwarf Stability does NOT apply to Overrun)
     expect(overrun.bonus).toBe(6);
     expect(overrun.defense.EffectsString).toContain('+2 (Stout)');
-    expect(overrun.defense.EffectsString).toContain('Shield Ward');
+    expect(overrun.defense.EffectsString).toContain('+7 (Shield Ward)');
     expect(overrun.defense.EffectsString).not.toContain('Dwarf');
+    expect(overrun.defenseBonus).toBe(15);
 
-    // Disarm: Offense = 0; Defense = Shield Ward
+    // Disarm: Offense = 0; Defense = +7 Shield Ward = 7
     expect(disarm.bonus).toBe(0);
-    expect(disarm.defenseBonus).toBeGreaterThan(0);
+    expect(disarm.defenseBonus).toBe(7);
   });
 
   test('Trip and Overrun defense use max(Str, Dex) per PHB pp. 157-158', () => {
