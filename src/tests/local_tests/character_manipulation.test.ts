@@ -90,7 +90,7 @@ describe('Character Manipulation & Status Integration Tests', () => {
         const char = result as CharacterRep;
         expect(char.saves.Fort.bonus).toBe(14);
         expect(char.abilities.Str.currentScore).toBe(14);
-        expect(char.skills['Balance'].bonus).toBe(12);
+        expect(char.skills['Balance'].bonus).toBe(14);
     });
 
     it('should apply "Use Thror\'s Holy Symbol" status effects and mutate unarmed strike stats', () => {

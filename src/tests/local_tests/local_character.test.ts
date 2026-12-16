@@ -40,8 +40,8 @@ describe('Local Character Parsing', () => {
         //Flaws, Traits, Quirks
         expect(char.HasFlaw('Keeping Grudge')).toBe(true);
 
-        //Skills
-        expect(char.skills.find(s => s.name === 'Balance')!.bonus).toBe(15);
+        //Skills (Balance includes +2 from Monk Fighting Style: Hand and Foot)
+        expect(char.skills.find(s => s.name === 'Balance')!.bonus).toBe(17);
         expect(char.skills.find(s => s.name === 'Climb')!.bonus).toBe(5);
         expect(char.skills.find(s => s.name === 'Concentration')!.bonus).toBe(4);
         expect(char.skills.find(s => s.name === 'Escape Artist')!.bonus).toBe(6);

@@ -1,6 +1,13 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
+import { EffectFactory } from '../character/state/effects';
+import { FeatEffects } from '../character/properties/feats/feats_effects';
+import {
+  getMonkFightingStyleBonusFeats,
+  getMonkFightingStyleEffects,
+  parseMonkFightingStyle
+} from './monk_fighting_styles';
 
 export const Monk: ClassData = createClassData({
   name: 'Monk',
@@ -46,7 +53,8 @@ export const Monk: ClassData = createClassData({
     'Timeless Body',
     'Tongue of the Sun and Moon',
     'Empty Body',
-    'Perfect Self'
+    'Perfect Self',
+    'Fighting Style'
   ],
 
   levelTable: [
@@ -86,6 +94,45 @@ export const Monk: ClassData = createClassData({
 
     const finalKey = Math.min(baseKey, progression.length - 1);
     return progression[finalKey];
+  },
+
+  AddSpecialProps(character: ICharacter) {
+    const monkLevel = character.GetClassLevel('Monk');
+    if (monkLevel <= 0) return;
+
+    const styleName = parseMonkFightingStyle(character);
+    if (!styleName) return;
+
+    // Apply 1st-level skill bonus and 6th-level bonus ability (when prerequisites are met)
+    const styleEffects = getMonkFightingStyleEffects(styleName, monkLevel, character);
+    styleEffects.forEach(effectData => {
+      EffectFactory(effectData).ApplyEffect(character);
+    });
+
+    // Grant virtual bonus feats after Feats are parsed (avoiding duplicates if already listed in Feats)
+    const bonusFeats = getMonkFightingStyleBonusFeats(styleName, monkLevel);
+    if (bonusFeats.length > 0) {
+      EffectFactory({
+        status: `Monk Fighting Style (${styleName}) Bonus Feats`,
+        property: 'Feats',
+        callback: (char: ICharacter) => {
+          bonusFeats.forEach(featName => {
+            if (!char.HasFeat(featName)) {
+              const featEffects = FeatEffects[featName];
+              if (featEffects && featEffects.length > 0) {
+                char.feats.push(featEffects);
+                featEffects.forEach(eff => EffectFactory(eff).ApplyEffect(char));
+              } else {
+                char.feats.push([{
+                  status: featName,
+                  description: `Monk Fighting Style (${styleName}) bonus feat: ${featName}.`
+                }]);
+              }
+            }
+          });
+        }
+      }).ApplyEffect(character);
+    }
   }
 });
 
