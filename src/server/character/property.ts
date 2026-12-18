@@ -147,10 +147,12 @@ export class CreatureSize extends BaseProperty<SizeInfo> {
   }
 
   public get string(): string {
-    const modifierSign = this.currentSize.modifier >= 0 ? '+' : '';
-    const modifierString = modifierSign + this.currentSize.modifier;
-    const sizeEffects = this.effects.length > 0 ? `(${this.effects.map(e => e.status).join(', ')})` : '';
-    return `${modifierString} ${sizeEffects} size modifier`;
+    if (this.currentSize.modifier === 0) {
+      return '';
+    }
+    const modifierSign = this.currentSize.modifier > 0 ? '+' : '';
+    const sizeEffects = this.effects.length > 0 ? ` (${this.effects.map(e => e.status).join(', ')})` : '';
+    return `${modifierSign}${this.currentSize.modifier}${sizeEffects} size modifier`;
   }
 
   public get bonusString(): string {
@@ -158,9 +160,8 @@ export class CreatureSize extends BaseProperty<SizeInfo> {
       return '';
     }
     const bonusSign = this.currentSize.bonus > 0 ? '+' : '';
-    const bonusString = bonusSign + this.currentSize.bonus;
-    const sizeEffects = this.effects.length > 0 ? `(${this.effects.map(e => e.status).join(', ')})` : '';
-    return `${bonusString} ${sizeEffects} size bonus`;
+    const sizeEffects = this.effects.length > 0 ? ` (${this.effects.map(e => e.status).join(', ')})` : '';
+    return `${bonusSign}${this.currentSize.bonus}${sizeEffects} size bonus`;
   }
 }
 
@@ -202,11 +203,15 @@ export class WeaponAttackBonus {
   }
 
   public get string(): string {
-    const enhancementString = this.enhancement !== 0 ? `, +${this.enhancement} enhancement` : '';
-    const globalAtkString = this.globalAtkBonus.EffectsString ? `, ${this.globalAtkBonus.EffectsString}` : '';
-    const rangeAtkString = this.rangeAtkBonus.EffectsString ? `, ${this.rangeAtkBonus.EffectsString}` : '';
-    const featString = this.featBonus.EffectsString ? `, ${this.featBonus.EffectsString}` : '';
-    return `${this.bonus}: ${this.bab.string}, + ${this.ability.ModifierString}, ${this.size.string}${enhancementString}${globalAtkString}${rangeAtkString}${featString}`;
+    const parts: string[] = [];
+    if (this.bab.currentScore !== 0 || this.bab.EffectsString) parts.push(this.bab.string);
+    if (this.ability.modifier !== 0) parts.push(`+ ${this.ability.ModifierString}`);
+    if (this.size.string) parts.push(this.size.string);
+    if (this.enhancement !== 0) parts.push(`+${this.enhancement} enhancement`);
+    if (this.globalAtkBonus.EffectsString) parts.push(this.globalAtkBonus.EffectsString);
+    if (this.rangeAtkBonus.EffectsString) parts.push(this.rangeAtkBonus.EffectsString);
+    if (this.featBonus.EffectsString) parts.push(this.featBonus.EffectsString);
+    return parts.length > 0 ? `${this.bonus}: ${parts.join(', ')}` : `${this.bonus}`;
   }
 
   public get state(): any {
@@ -268,15 +273,14 @@ export class TouchAttackBonus extends ModifiableProperty {
   }
 
   public override get string(): string {
-    const parts: string[] = [
-      `${this.bab.currentScore} BAB`,
-      this.effectiveAbility.ModifierString
-    ];
+    const parts: string[] = [];
+    if (this.bab.currentScore !== 0) parts.push(`${this.bab.currentScore} BAB`);
+    if (this.effectiveAbility.modifier !== 0) parts.push(this.effectiveAbility.ModifierString);
     if (this.size.string) parts.push(this.size.string);
     if (this.globalAtkBonus.EffectsString) parts.push(this.globalAtkBonus.EffectsString);
     if (this.rangeAtkBonus.EffectsString) parts.push(this.rangeAtkBonus.EffectsString);
     if (this.EffectsString) parts.push(this.EffectsString);
-    return `${this.bonus}: ${parts.join(', ')}`;
+    return parts.length > 0 ? `${this.bonus}: ${parts.join(', ')}` : `${this.bonus}`;
   }
 
   public override get state(): any {
@@ -330,9 +334,13 @@ export class SpecialAttackBonus extends ModifiableProperty {
   }
 
   public override get string(): string {
-    const babPart = this.bab ? `, ${this.bab.currentScore} BAB` : '';
-    const atkEffects = this.attackBonus?.EffectsString ? ` ${this.attackBonus.EffectsString}` : '';
-    return `${this.bonus}: ${this.effectiveAbility.ModifierString}, ${this.size.bonusString}${babPart}${atkEffects} ${this.EffectsString}`.trim();
+    const parts: string[] = [];
+    if (this.effectiveAbility.modifier !== 0) parts.push(this.effectiveAbility.ModifierString);
+    if (this.size.bonusString) parts.push(this.size.bonusString);
+    if (this.bab && this.bab.currentScore !== 0) parts.push(`${this.bab.currentScore} BAB`);
+    if (this.attackBonus?.EffectsString) parts.push(this.attackBonus.EffectsString);
+    if (this.EffectsString) parts.push(this.EffectsString);
+    return parts.length > 0 ? `${this.bonus}: ${parts.join(', ')}` : `${this.bonus}`;
   }
 
   public override get state(): any {

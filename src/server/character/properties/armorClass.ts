@@ -43,6 +43,7 @@ export class ArmorClass extends ModifiableProperty {
     if (ability.name === 'Dex') {
       if (isFlatFooted || this.losesDexToAc) {
         const mod = Math.min(0, ability.modifier);
+        if (mod === 0 && ability.modifier === 0) return '';
         return `+ ${mod} Dex modifier (flat-footed)`;
       }
       if (this.maxDexBonus !== null && ability.modifier > this.maxDexBonus) {
@@ -50,6 +51,7 @@ export class ArmorClass extends ModifiableProperty {
         return `+ ${this.maxDexBonus} Dex modifier${src}`;
       }
     }
+    if (ability.modifier === 0) return '';
     return `+ ${ability.ModifierString}`;
   }
 
@@ -108,7 +110,10 @@ export class ArmorClass extends ModifiableProperty {
       ? activeTouchEffects.map(e => `${e.value >= 0 ? '+' : ''}${e.value} (${e.status})`).join(', ')
       : '';
     const effectsPart = effectsStr ? `, ${effectsStr}` : '';
-    return `${this.touchArmorClass} (base: ${this.score})${effectsPart} ${this.size.string} ${this.abilities.map(a => this.formatAbilityString(a, false)).join(', ')}`;
+    const sizePart = this.size.string ? ` ${this.size.string}` : '';
+    const abilitiesStr = this.abilities.map(a => this.formatAbilityString(a, false)).filter(Boolean).join(', ');
+    const abilitiesPart = abilitiesStr ? ` ${abilitiesStr}` : '';
+    return `${this.touchArmorClass} (base: ${this.score})${effectsPart}${sizePart}${abilitiesPart}`;
   }
 
   public get flatFootedString(): string {
@@ -117,15 +122,19 @@ export class ArmorClass extends ModifiableProperty {
       ? activeFlatFootedEffects.map(e => `${e.value >= 0 ? '+' : ''}${e.value} (${e.status})`).join(', ')
       : '';
     const effectsPart = effectsStr ? `, ${effectsStr}` : '';
+    const sizePart = this.size.string ? ` ${this.size.string}` : '';
+    const abilitiesStr = this.abilities.map(a => this.formatAbilityString(a, true)).filter(Boolean).join(', ');
+    const abilitiesPart = abilitiesStr ? ` ${abilitiesStr}` : '';
 
-    const abilitiesStr = this.abilities.map(a => this.formatAbilityString(a, true)).join(', ');
-
-    return `${this.flatFootedArmorClass} (base: ${this.score})${effectsPart} ${this.size.string} ${abilitiesStr}`;
+    return `${this.flatFootedArmorClass} (base: ${this.score})${effectsPart}${sizePart}${abilitiesPart}`;
   }
 
   public override get string(): string {
-    const baseString = `${this.currentArmorClass} (base: ${this.score})  ${this.EffectsString}`;
-    return `${baseString} ${this.size.string} ${this.abilities.map(a => this.formatAbilityString(a, false)).join(', ')}`;
+    const effectsPart = this.EffectsString ? ` ${this.EffectsString}` : '';
+    const sizePart = this.size.string ? ` ${this.size.string}` : '';
+    const abilitiesStr = this.abilities.map(a => this.formatAbilityString(a, false)).filter(Boolean).join(', ');
+    const abilitiesPart = abilitiesStr ? ` ${abilitiesStr}` : '';
+    return `${this.currentArmorClass} (base: ${this.score})${effectsPart}${sizePart}${abilitiesPart}`;
   }
 
   public override get state(): any {
