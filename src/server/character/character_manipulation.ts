@@ -21,8 +21,6 @@ import {
   GetSpellData
 } from './spells';
 import { ActionsData, getActionDailyPoolState, NumberAction } from './actions/actions_effects';
-import { GetScriptProperty } from '../services/gdoc_utilities';
-import { sanitizeDbLink } from './parser_utils';
 import { CharacterSession } from './character_session';
 
 /**
@@ -69,17 +67,11 @@ export function GetCharacterRepByDocId(docId: string, forceRefresh = false): Cha
   }
 
   const rep = getCharacterRep(currentCharacter);
+  rep.hasPendingSync = adapter.HasPendingSync(docId);
   rep.pinnedSpecialAttack = getPinnedSpecialAttack(docId);
   rep.skillFilter = getSkillFilterPreference(docId);
   rep.spellLayout = getSpellLayoutPreference(docId);
   return rep;
-}
-
-/**
- * Forces a fresh read of the character sheet from Google Docs, bypassing and refreshing the RTDB lines cache.
- */
-export function RefreshCharacterRepByDocId(docId: string): CharacterRep | CharacterError {
-  return GetCharacterRepByDocId(docId, true);
 }
 
 /**
@@ -125,7 +117,7 @@ export function UpdateHp(
   };
   character.manipulationCallbacks.UpdateHp.forEach(cb => cb(character, effectiveAmount, actionType, helpers));
 
-  // Persist lethal current HP on the GDoc Hp line
+  // Persist lethal current HP via the storage adapter
   adapter.UpdateHp(docId, character.hp.current);
 
   // Sync status-driven Temp HP if it changed
@@ -336,12 +328,12 @@ export function OnRoundsElapsed(docId: string, amount: number): CharacterRep | C
       finalStatuses.push({ name: 'Fatigued', elapsed: 1, duration: -1 });
     }
 
-    // remove all the statuses in one pass
-    adapter.RemoveAllStatuses(docId);
-
-    // add the statuses that are still active back
-    finalStatuses.forEach((status: any) => {
-      AddStatusLine(docId, `${status.name}: ${status.elapsed} rounds/${status.duration} rounds`);
+    // remove all the statuses in one pass and add active ones back in a single batch
+    adapter.RunBatch(docId, () => {
+      adapter.RemoveAllStatuses(docId);
+      finalStatuses.forEach((status: any) => {
+        AddStatusLine(docId, `${status.name}: ${status.elapsed} rounds/${status.duration} rounds`);
+      });
     });
   }
 
@@ -413,24 +405,18 @@ function pushStatusToRemoteTargets(
   duration: number
 ): void {
   if (remoteTargets.length === 0 || !character.partyName) return;
-  const rawDbLink = GetScriptProperty('DB_LINK') || (typeof PropertiesService === 'undefined' ? 'https://local-test-db.firebaseio.com' : null);
-  const dbLink = sanitizeDbLink(rawDbLink);
-  if (dbLink) {
-    const senderName = character.partyNickname || character.name;
-    remoteTargets.forEach(targetMember => {
-      const payload = {
-        statusId: `status_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
-        statusName: statusName,
-        senderName: senderName,
-        duration: duration,
-        durationUnit: 'rounds' as const,
-        timestamp: Date.now()
-      };
-      adapter.PushPartyMemberStatus(dbLink, character.partyName!, targetMember, payload);
-    });
-  } else {
-    console.warn('[PartySync] Cannot push status to party members: DB_LINK not configured');
-  }
+  const senderName = character.partyNickname || character.name;
+  remoteTargets.forEach(targetMember => {
+    const payload = {
+      statusId: `status_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+      statusName: statusName,
+      senderName: senderName,
+      duration: duration,
+      durationUnit: 'rounds' as const,
+      timestamp: Date.now()
+    };
+    adapter.PushPartyMemberStatus(character.partyName!, targetMember, payload);
+  });
 }
 
 /**
@@ -748,42 +734,44 @@ export const LONG_REST_ROUNDS = 8 * 600; // 8 hours = 4800 rounds
  * 3. Replenishes all prepared and spontaneous spell slots (including Bardic Music 'songs') across all caster classes.
  */
 export function OnLongRest(docId: string): CharacterRep | CharacterError {
-  const character = GetCharacterByDocId(docId);
-  if (character instanceof CharacterError) {
-    return character;
-  }
+  return adapter.RunBatch(docId, () => {
+    const character = GetCharacterByDocId(docId);
+    if (character instanceof CharacterError) {
+      return character;
+    }
 
-  // 1. Remove all daily-use tracking statuses (any status ending with "(Used)" or "(Used X/Y)" or "(Expended)")
-  const dailyUsedPattern = /\(Used(?:\s+\d+\/\d+)?\)$/;
-  const expendedPattern = /\(Expended\)$/;
-  const statusesToClear = (character.statuses || [])
-    .map(s => s.name)
-    .filter(name => dailyUsedPattern.test(name) || expendedPattern.test(name));
+    // 1. Remove all daily-use tracking statuses (any status ending with "(Used)" or "(Used X/Y)" or "(Expended)")
+    const dailyUsedPattern = /\(Used(?:\s+\d+\/\d+)?\)$/;
+    const expendedPattern = /\(Expended\)$/;
+    const statusesToClear = (character.statuses || [])
+      .map(s => s.name)
+      .filter(name => dailyUsedPattern.test(name) || expendedPattern.test(name));
 
-  for (const statusName of statusesToClear) {
-    _removeStatusFromCharacter(docId, statusName, true);
-  }
+    for (const statusName of statusesToClear) {
+      _removeStatusFromCharacter(docId, statusName, true);
+    }
 
-  // 2. Wrap "Passed 8 hours" (4800 rounds) to expire timed statuses
-  const elapsedRes = OnRoundsElapsed(docId, LONG_REST_ROUNDS);
-  if (elapsedRes instanceof CharacterError) {
-    return elapsedRes;
-  }
+    // 2. Wrap "Passed 8 hours" (4800 rounds) to expire timed statuses
+    const elapsedRes = OnRoundsElapsed(docId, LONG_REST_ROUNDS);
+    if (elapsedRes instanceof CharacterError) {
+      return elapsedRes;
+    }
 
-  // 3. Replenish spell slots for every spellcasting class on the character
-  if (character.spellCasting && character.spellCasting.classSpellCastingData) {
-    for (const [className] of character.spellCasting.classSpellCastingData.entries()) {
-      const classData = ClassesData.get(className);
-      if (classData?.spellCastingData && typeof classData.spellCastingData.ReplenishSpellSlots === 'function') {
-        const res = classData.spellCastingData.ReplenishSpellSlots(docId, adapter);
-        if (!res.success) {
-          return new CharacterError(`Failed to replenish spell slots for ${className}: ${res.error}`);
+    // 3. Replenish spell slots for every spellcasting class on the character
+    if (character.spellCasting && character.spellCasting.classSpellCastingData) {
+      for (const [className] of character.spellCasting.classSpellCastingData.entries()) {
+        const classData = ClassesData.get(className);
+        if (classData?.spellCastingData && typeof classData.spellCastingData.ReplenishSpellSlots === 'function') {
+          const res = classData.spellCastingData.ReplenishSpellSlots(docId, adapter);
+          if (!res.success) {
+            return new CharacterError(`Failed to replenish spell slots for ${className}: ${res.error}`);
+          }
         }
       }
     }
-  }
 
-  return GetCharacterRepByDocId(docId);
+    return GetCharacterRepByDocId(docId);
+  });
 }
 
 function createCombatLifecycleHelpers(
@@ -1058,7 +1046,7 @@ export function RollDice(room: string | undefined, formula: string, characterNam
   const rollText = `${label} [${formula}]`;
   const hasRoom = Boolean(room && room.trim() !== '');
 
-  // If a room is configured, try adapter.PostRollToRolz first (preserves GDocsAdapter & test mocks)
+  // If a room is configured, try adapter.PostRollToRolz first (preserves adapter & test mocks)
   if (hasRoom) {
     const responseText = adapter.PostRollToRolz(room!, rollText, characterName);
     if (responseText) {

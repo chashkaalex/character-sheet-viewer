@@ -24,7 +24,7 @@ const expectations: Record<string, Partial<CharacterRep>> = {
     },
     [MORTY_TEST_ID]: {
         docId: MORTY_TEST_ID,
-        name: 'Mortfinn aep Dessantein (Morty)',
+        name: 'Mockfinn aep Dessantein (Morty)',
         race: 'Elf'
     },
     [NAETHAN_TEST_ID]: {

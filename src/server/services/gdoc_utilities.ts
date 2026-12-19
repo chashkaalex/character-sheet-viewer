@@ -65,6 +65,22 @@ export function ResetDocSession(docId?: string): void {
     DocSession.reset(docId);
 }
 
+/**
+ * Explicitly saves and closes an open DocumentApp instance in DocSession so buffered edits
+ * commit immediately to Google Drive before reading Drive metadata timestamps.
+ */
+export function SaveAndCloseDoc(docId: string): void {
+    const doc = DocSession['docs'].get(docId);
+    if (doc && typeof doc.saveAndClose === 'function') {
+        try {
+            doc.saveAndClose();
+        } catch (e) {
+            console.warn(`[GDocUtilities] saveAndClose failed for ${docId}:`, e);
+        }
+    }
+    DocSession.reset(docId);
+}
+
 export function ConsumeDocMutatedFlag(docId: string): boolean {
     return DocSession.consumeMutated(docId);
 }

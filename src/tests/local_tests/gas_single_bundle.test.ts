@@ -69,6 +69,9 @@ describe('Step 1.1b: Single-File GAS Server Bundle & Prefix Cleanup', () => {
       DriveApp: {},
       Utilities: {},
       UrlFetchApp: {},
+      LockService: {
+        getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} })
+      },
       CacheService: {
         getScriptCache: () => ({ get: () => null, put: () => {} })
       },
@@ -89,6 +92,7 @@ describe('Step 1.1b: Single-File GAS Server Bundle & Prefix Cleanup', () => {
       'GetAppVersion',
       'GetCharacterByDocId',
       'GetCharacterRepByDocId',
+      'FlushPendingSync',
       'UpdateHp',
       'AddStatusToCharacter',
       'RemoveStatusFromCharacter',

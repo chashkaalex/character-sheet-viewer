@@ -119,18 +119,26 @@ async function main() {
     // 4. Build (Agnostic)
     runStep('Building dist/', 'node build/build.js');
 
-    // 5. TEST STAGE
+    // 5. Firebase RTDB Rules Deployment (before Remote Verification hits live RTDB)
+    if (fs.existsSync(path.join(rootDir, 'firebase.json')) && fs.existsSync(path.join(rootDir, '.firebaserc'))) {
+        console.log('\n--- [STAGE] Firebase Realtime Database Rules Deployment ---');
+        runStep('Deploy Firebase RTDB Rules', 'npx -y firebase-tools@latest deploy --only database --non-interactive');
+    } else {
+        console.warn('\n⚠️ Skipping Firebase RTDB rules deployment: firebase.json or .firebaserc not found.');
+    }
+
+    // 6. TEST STAGE
     console.log('\n--- [STAGE] TEST Environment Deployment ---');
     copyConfig('test');
     runStep('Push to TEST', 'cd dist && clasp push');
-    runStep('Remote Verification (TEST)', 'npx ts-node --compiler-options "{\\"module\\":\\"CommonJS\\",\\\"esModuleInterop\\\":true}" src/tests/remote_tests/remote_tests.ts test');
+    runStep('Remote Verification (TEST)', 'npx ts-node --compiler-options "{\\"module\\":\\"CommonJS\\",\\"esModuleInterop\\":true}" src/tests/remote_tests/remote_tests.ts test');
 
-    // 6. PROD STAGE
+    // 7. PROD STAGE
     console.log('\n--- [STAGE] PROD Environment Deployment ---');
     copyConfig('prod');
     runStep('Push to PROD', 'cd dist && clasp push');
 
-    // 7. Git Push
+    // 8. Git Push
     await handleGitPush();
 
     console.log('\n✅ PIPELINE COMPLETED SUCCESSFULLY! All environments and git remote updated.');

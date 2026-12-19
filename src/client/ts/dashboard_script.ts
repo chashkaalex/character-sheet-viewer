@@ -1,5 +1,5 @@
 import { characterRep } from './state';
-import { onCharacterRepresentation, UpdateValueAndTooltip } from './character_script';
+import { cancelPendingBackgroundSyncFlush, onCharacterRepresentation, UpdateValueAndTooltip } from './character_script';
 import { advanceRound } from './round_actions';
 import { convertToRounds } from './dashboard/statuses';
 
@@ -11,16 +11,13 @@ export * from './dashboard/hp';
 
 export function refreshCharacterData() {
   if (!characterRep) return;
-  const runner: any = google.script.run
+  cancelPendingBackgroundSyncFlush();
+  (google.script.run
     .withSuccessHandler(onCharacterRepresentation)
     .withFailureHandler(function (error) {
       console.error('Error refreshing character data:', error);
-    });
-  if (typeof runner.RefreshCharacterRepByDocId === 'function') {
-    runner.RefreshCharacterRepByDocId(characterRep.docId);
-  } else {
-    runner.GetCharacterRepByDocId(characterRep.docId, true);
-  }
+    }) as any)
+    .GetCharacterRepByDocId(characterRep.docId, true);
 
   if (characterRep.initBonus) {
     UpdateValueAndTooltip('initBonus', characterRep.initBonus);

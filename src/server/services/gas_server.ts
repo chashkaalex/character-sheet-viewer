@@ -3,11 +3,11 @@ import { CharacterError } from '../character/character';
 import { recordUserLog } from './gsheet_logger';
 import { CharacterRep } from '../character/character_rep';
 import { APP_VERSION } from '../character/version';
+import { adapter } from '../character/adapter_selector';
 import { getRollService } from './roll_service';
 import {
     GetCharacterByDocId,
     GetCharacterRepByDocId,
-    RefreshCharacterRepByDocId,
     UpdateHp,
     AddStatusToCharacter,
     RemoveStatusFromCharacter,
@@ -143,11 +143,20 @@ function PostRollToRolz(room: string, text: string, from: string): string {
     return JSON.stringify(result || { provider: 'local', usedFallback: true, message: { content: { items: [] } } });
 }
 
+function FlushPendingSync(docId: string): { success: boolean; flushedCount: number; error?: string } {
+    const res = adapter.FlushPendingSync(docId);
+    return {
+        success: res.success,
+        flushedCount: res.flushedCount ?? 0,
+        ...(res.error !== undefined ? { error: res.error } : {})
+    };
+}
+
 // Re-export character manipulation functions for GAS global scope
 export {
     GetCharacterByDocId,
     GetCharacterRepByDocId,
-    RefreshCharacterRepByDocId,
+    FlushPendingSync,
     UpdateHp,
     AddStatusToCharacter,
     RemoveStatusFromCharacter,

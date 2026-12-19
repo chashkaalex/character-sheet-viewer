@@ -1,8 +1,10 @@
+import { QueuedDocOpPayload } from '../../db/character_cache_types';
 import { DocumentAdapter } from './document_adapter';
+import { CharacterSession } from './character_session';
 import { AdapterResult } from './common_types';
 import { ExtractManeuverFromLine, ComputeManeuverPrefixEdit, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
-import { normalizeQuotes } from './parser_utils';
+import { normalizeQuotes, sanitizeDbLink } from './parser_utils';
 
 import {
     ParseGDocToRawLines,
@@ -21,38 +23,163 @@ import {
     MutateDoc,
     EnsureDocSessionCurrent,
     GetGDocModifiedTime,
-    ConsumeDocMutatedFlag
+    ConsumeDocMutatedFlag,
+    SaveAndCloseDoc,
+    GetScriptProperty
 } from '../services/gdoc_utilities';
 import {
+    flushPendingOpsToGDoc,
+    FlushResult,
     getRtdbCharacterCache,
+    mutateCharacterInRtdb,
     resolveCharacterLinesWithCache
 } from '../services/rtdb_character_cache';
 
 /**
  * Google Docs implementation of the DocumentAdapter.
- * Handles the raw Google Apps Script interactions.
+ * Uses Firebase RTDB as a fast hot-line cache + pendingOps queue when configured,
+ * replaying targeted edits asynchronously to Google Docs (with transparent fallback to direct GDoc edits).
  */
 export class GDocsAdapter extends DocumentAdapter {
     EnsureSessionCurrent(_docId: string): void {
         EnsureDocSessionCurrent();
     }
+
+    HasPendingSync(docId: string): boolean {
+        return getRtdbCharacterCache().hasLastKnownPendingSync(docId);
+    }
+
+    FlushPendingSync(docId: string): FlushResult {
+        return flushPendingOpsToGDoc(docId, {
+            cache: getRtdbCharacterCache(),
+            replayOpToGDoc: (id, op) => this.replayOpToGDoc(id, op),
+            saveAndCloseGDoc: SaveAndCloseDoc,
+            getGDocModifiedTime: GetGDocModifiedTime
+        });
+    }
+
+    RunBatch<T>(docId: string, fn: () => T): T {
+        return getRtdbCharacterCache().runBatch(docId, fn);
+    }
+
+    /**
+     * Applies `op` against the fast RTDB line cache + pendingOps queue first;
+     * transparently falls back to direct synchronous Google Doc mutation if RTDB is unconfigured or unreachable.
+     */
+    private applyMutation(
+        docId: string,
+        op: QueuedDocOpPayload
+    ): AdapterResult & { removedLineText?: string } {
+        const rtdbRes = mutateCharacterInRtdb(docId, op, {
+            cache: getRtdbCharacterCache(),
+            readLinesFromGDoc: ParseGDocToRawLines,
+            getGDocModifiedTime: GetGDocModifiedTime
+        });
+
+        if (rtdbRes !== null) {
+            if (rtdbRes.success) {
+                CharacterSession.reset(docId);
+            }
+            return {
+                success: rtdbRes.success,
+                ...(rtdbRes.error !== undefined ? { error: rtdbRes.error } : {}),
+                ...(rtdbRes.removedLineText !== undefined ? { removedLineText: rtdbRes.removedLineText } : {})
+            };
+        }
+
+        return this.replayOpToGDoc(docId, op);
+    }
+
+    /**
+     * Executes a single targeted edit directly against Google Docs via DocumentApp.
+     * Used both by background FlushPendingSync replay and as the direct fallback when RTDB is unavailable.
+     */
+    public replayOpToGDoc(
+        docId: string,
+        op: QueuedDocOpPayload
+    ): AdapterResult & { removedLineText?: string } {
+        switch (op.type) {
+            case 'UpdateHp':
+                return UpdateProperty(docId, 'Hp', op.newHp);
+            case 'AddStatus':
+                return UpdateSection(docId, 'Statuses', op.statusLine);
+            case 'RemoveStatus':
+                return RemoveLineFromSection(docId, 'Statuses', op.statusLine);
+            case 'RemoveAllStatuses':
+                return ClearSection(docId, 'Statuses');
+            case 'MarkSpellAsCast':
+                return this.markSpellAsCastInGDoc(
+                    docId,
+                    op.casterClass,
+                    op.spellLevel,
+                    op.slotIndex,
+                    op.spellName,
+                    op.isSpontaneous
+                );
+            case 'DecrementSpontaneousSlots': {
+                const sectionName = 'Prepared Spells';
+                let marker = `Level ${op.spellLevel}:`;
+                if (op.casterClass === 'Bard' && op.spellLevel === 'songs') {
+                    marker = 'songs:';
+                }
+                return DecrementSpontaneousSlotsInGDoc(docId, sectionName, marker);
+            }
+            case 'SetPreparedSpell':
+                return this.setPreparedSpellInGDoc(
+                    docId,
+                    op.casterClass,
+                    op.spellLevel,
+                    op.slotIndex,
+                    op.spellName
+                );
+            case 'ReplenishPreparedSpells':
+                return ReplenishPreparedSpellsInGDoc(docId, op.casterClass);
+            case 'ReplenishSpontaneousSlots':
+                return ReplenishSpontaneousSlotsInGDoc(docId, op.casterClass);
+            case 'MoveItem':
+                return MoveItemInGDoc(docId, op.itemName, op.fromSection, op.toSection);
+            case 'ConsumeItem':
+                return ConsumeItemInGDoc(docId, op.itemName, op.sectionName);
+            case 'UpdateManeuverStates':
+                return this.updateManeuverStatesInGDoc(docId, op.updates);
+        }
+    }
+
     UpdateHp(docId: string, newHp: number): AdapterResult {
-        return UpdateProperty(docId, 'Hp', newHp);
+        return this.applyMutation(docId, { type: 'UpdateHp', newHp });
     }
 
     AddStatus(docId: string, statusLine: string): AdapterResult {
-        return UpdateSection(docId, 'Statuses', statusLine);
+        return this.applyMutation(docId, { type: 'AddStatus', statusLine });
     }
 
     RemoveStatus(docId: string, statusLine: string): AdapterResult {
-        return RemoveLineFromSection(docId, 'Statuses', statusLine);
+        return this.applyMutation(docId, { type: 'RemoveStatus', statusLine });
     }
 
     RemoveAllStatuses(docId: string): AdapterResult {
-        return ClearSection(docId, 'Statuses');
+        return this.applyMutation(docId, { type: 'RemoveAllStatuses' });
     }
 
     MarkSpellAsCast(
+        docId: string,
+        casterClass: string,
+        spellLevel: string | number,
+        slotIndex: number,
+        spellName: string,
+        isSpontaneous: boolean
+    ): AdapterResult {
+        return this.applyMutation(docId, {
+            type: 'MarkSpellAsCast',
+            casterClass,
+            spellLevel,
+            slotIndex,
+            spellName,
+            isSpontaneous
+        });
+    }
+
+    private markSpellAsCastInGDoc(
         docId: string,
         casterClass: string,
         spellLevel: string | number,
@@ -69,7 +196,6 @@ export class GDocsAdapter extends DocumentAdapter {
 
                 const textElement = listItem.editAsText();
 
-                // Basic validation
                 if (!isSpontaneous && !normalizeQuotes(textElement.getText()).includes(normalizeQuotes(spellName))) {
                     console.warn(`Warning: Marking spell as cast, but slot text (${textElement.getText()}) doesn't match expected spell (${spellName})`);
                 }
@@ -82,7 +208,29 @@ export class GDocsAdapter extends DocumentAdapter {
         }
     }
 
-    SetPreparedSpell(docId: string, casterClass: string, spellLevel: string | number, slotIndex: number, spellName: string): AdapterResult {
+    SetPreparedSpell(
+        docId: string,
+        casterClass: string,
+        spellLevel: string | number,
+        slotIndex: number,
+        spellName: string
+    ): AdapterResult {
+        return this.applyMutation(docId, {
+            type: 'SetPreparedSpell',
+            casterClass,
+            spellLevel,
+            slotIndex,
+            spellName
+        });
+    }
+
+    private setPreparedSpellInGDoc(
+        docId: string,
+        casterClass: string,
+        spellLevel: string | number,
+        slotIndex: number,
+        spellName: string
+    ): AdapterResult {
         try {
             return MutateDoc(docId, () => {
                 const listItem = GetSpellListItem(docId, casterClass, spellLevel, slotIndex) as GoogleAppsScript.Document.ListItem;
@@ -99,22 +247,19 @@ export class GDocsAdapter extends DocumentAdapter {
     }
 
     DecrementSpontaneousSlots(docId: string, casterClass: string, spellLevel: string | number): AdapterResult {
-        const sectionName = 'Prepared Spells';
-        let marker = `Level ${spellLevel}:`;
-
-        if (casterClass === 'Bard' && spellLevel === 'songs') {
-            marker = 'songs:';
-        }
-
-        return DecrementSpontaneousSlotsInGDoc(docId, sectionName, marker);
+        return this.applyMutation(docId, {
+            type: 'DecrementSpontaneousSlots',
+            casterClass,
+            spellLevel
+        });
     }
 
     ReplenishPreparedSpells(docId: string, casterClass: string): AdapterResult {
-        return ReplenishPreparedSpellsInGDoc(docId, casterClass);
+        return this.applyMutation(docId, { type: 'ReplenishPreparedSpells', casterClass });
     }
 
     ReplenishSpontaneousSlots(docId: string, casterClass: string): AdapterResult {
-        return ReplenishSpontaneousSlotsInGDoc(docId, casterClass);
+        return this.applyMutation(docId, { type: 'ReplenishSpontaneousSlots', casterClass });
     }
 
     GetCharacterLines(docId: string, forceRefresh = false): string[] {
@@ -124,7 +269,8 @@ export class GDocsAdapter extends DocumentAdapter {
                 cache: getRtdbCharacterCache(),
                 readLinesFromGDoc: ParseGDocToRawLines,
                 getGDocModifiedTime: GetGDocModifiedTime,
-                consumeInSessionMutationFlag: ConsumeDocMutatedFlag
+                consumeInSessionMutationFlag: ConsumeDocMutatedFlag,
+                flushPendingOps: (id) => this.FlushPendingSync(id)
             },
             { forceRefresh }
         );
@@ -135,11 +281,11 @@ export class GDocsAdapter extends DocumentAdapter {
     }
 
     MoveItem(docId: string, itemName: string, fromSection: string, toSection: string): AdapterResult {
-        return MoveItemInGDoc(docId, itemName, fromSection, toSection);
+        return this.applyMutation(docId, { type: 'MoveItem', itemName, fromSection, toSection });
     }
 
     ConsumeItem(docId: string, itemName: string, sectionName: string): AdapterResult & { removedLineText?: string } {
-        return ConsumeItemInGDoc(docId, itemName, sectionName);
+        return this.applyMutation(docId, { type: 'ConsumeItem', itemName, sectionName });
     }
 
     PostRollToRolz(room: string, text: string, from: string): string | null {
@@ -163,7 +309,12 @@ export class GDocsAdapter extends DocumentAdapter {
         }
     }
 
-    PushPartyMemberStatus(dbLink: string, partyName: string, targetMember: string, payload: any): AdapterResult {
+    PushPartyMemberStatus(partyName: string, targetMember: string, payload: any): AdapterResult {
+        const dbLink = sanitizeDbLink(GetScriptProperty('DB_LINK'));
+        if (!dbLink) {
+            console.warn('[PartySync] Cannot push status to party members: DB_LINK not configured');
+            return { success: false, error: 'DB_LINK not configured' };
+        }
         const url = `${dbLink}/parties/${encodeURIComponent(partyName)}/members/${encodeURIComponent(targetMember)}/statuses.json`;
         try {
             const response = UrlFetchApp.fetch(url, {
@@ -184,6 +335,10 @@ export class GDocsAdapter extends DocumentAdapter {
     }
 
     UpdateManeuverStates(docId: string, updates: Record<string, ManeuverStateUpdate>): AdapterResult {
+        return this.applyMutation(docId, { type: 'UpdateManeuverStates', updates });
+    }
+
+    private updateManeuverStatesInGDoc(docId: string, updates: Record<string, ManeuverStateUpdate>): AdapterResult {
         const normalizedUpdates = new Map<string, ManeuverStateUpdate>();
         Object.entries(updates).forEach(([name, state]) => {
             normalizedUpdates.set(name.trim().toLowerCase(), state);

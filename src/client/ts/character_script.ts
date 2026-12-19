@@ -38,13 +38,74 @@ export function checkAppVersion(serverVersion?: string) {
 }
 
 
+export const SYNC_FLUSH_DEBOUNCE_MS = 2500;
+
+let pendingFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingFlushDocId: string | null = null;
+
+function invokeBackgroundFlushRpc(docId: string): void {
+  const gas = typeof window !== 'undefined' ? (window as any).google : (typeof google !== 'undefined' ? google : undefined);
+  const runner = gas?.script?.run;
+  if (!runner) return;
+
+  const chained = typeof runner.withFailureHandler === 'function'
+    ? runner.withFailureHandler((err: any) => {
+        console.warn('[PersistenceSync] Background flush failed:', err);
+      })
+    : runner;
+
+  if (typeof chained.FlushPendingSync === 'function') {
+    chained.FlushPendingSync(docId);
+  }
+}
+
+export function cancelPendingBackgroundSyncFlush(): void {
+  if (pendingFlushTimer !== null) {
+    clearTimeout(pendingFlushTimer);
+    pendingFlushTimer = null;
+  }
+  pendingFlushDocId = null;
+}
+
+export function triggerImmediateBackgroundSyncFlush(): void {
+  if (pendingFlushTimer === null || !pendingFlushDocId) {
+    return;
+  }
+  const docId = pendingFlushDocId;
+  cancelPendingBackgroundSyncFlush();
+  invokeBackgroundFlushRpc(docId);
+}
+
+export function scheduleBackgroundSyncFlush(docId: string, delayMs = SYNC_FLUSH_DEBOUNCE_MS): void {
+  if (!docId) return;
+  if (pendingFlushTimer !== null) {
+    clearTimeout(pendingFlushTimer);
+  }
+  pendingFlushDocId = docId;
+  pendingFlushTimer = setTimeout(() => {
+    pendingFlushTimer = null;
+    pendingFlushDocId = null;
+    invokeBackgroundFlushRpc(docId);
+  }, delayMs);
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      triggerImmediateBackgroundSyncFlush();
+      return;
+    }
     if (document.visibilityState === 'visible' && typeof (window as any).google !== 'undefined' && (window as any).google.script?.run) {
       (window as any).google.script.run
         .withSuccessHandler((serverVer: string) => checkAppVersion(serverVer))
         .GetAppVersion();
     }
+  });
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', () => {
+    triggerImmediateBackgroundSyncFlush();
   });
 }
 
@@ -70,6 +131,10 @@ export function onCharacterRepresentation(response) {
   }
 
   setCharacterRep(response);
+
+  if (response.hasPendingSync && response.docId) {
+    scheduleBackgroundSyncFlush(response.docId);
+  }
 
   if (response.mutationMessage) {
     alert(response.mutationMessage);

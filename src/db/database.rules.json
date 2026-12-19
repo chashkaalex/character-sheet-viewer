@@ -10,6 +10,11 @@
             ".validate": "newData.isString()"
           }
         },
+        "pendingOps": {
+          "$opIndex": {
+            ".validate": "newData.hasChildren(['id', 'type']) && newData.child('id').isString() && newData.child('id').val().length > 0 && newData.child('type').isString() && newData.child('type').val().length > 0"
+          }
+        },
         "lastSyncedGDocModifiedTime": {
           ".validate": "newData.isString()"
         },

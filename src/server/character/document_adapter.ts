@@ -132,15 +132,13 @@ export abstract class DocumentAdapter {
     abstract PostRollToRolz(room: string, text: string, from: string): string | null;
 
     /**
-     * Pushes a status payload to a party member's node in Firebase Realtime Database.
-     * @param dbLink - Database base URL
+     * Pushes a status payload to a party member's remote sync queue.
      * @param partyName - Name of the party
      * @param targetMember - Name/nickname of the target party member
      * @param payload - The status payload object
      * @returns Result object
      */
     abstract PushPartyMemberStatus(
-        dbLink: string,
         partyName: string,
         targetMember: string,
         payload: any
@@ -159,6 +157,27 @@ export abstract class DocumentAdapter {
      */
     EnsureSessionCurrent(_docId: string): void {
         // Default no-op; overridden by concrete adapters as needed
+    }
+
+    /**
+     * Returns true if the character has unsynced mutations queued for asynchronous background persistence.
+     */
+    HasPendingSync(_docId: string): boolean {
+        return false;
+    }
+
+    /**
+     * Flushes any queued asynchronous mutations to the backing document store.
+     */
+    FlushPendingSync(_docId: string): AdapterResult & { flushedCount?: number } {
+        return { success: true, flushedCount: 0 };
+    }
+
+    /**
+     * Wraps multiple mutations on `docId` into a single persistence batch when supported.
+     */
+    RunBatch<T>(_docId: string, fn: () => T): T {
+        return fn();
     }
 
     /**

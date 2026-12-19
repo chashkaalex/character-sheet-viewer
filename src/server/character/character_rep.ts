@@ -19,6 +19,7 @@ import { Armor } from './gear/items/items';
 export interface CharacterRep {
   appVersion?: string;
   docId: string;
+  hasPendingSync?: boolean;
   pinnedSpecialAttack?: string | null;
   skillFilter?: 'all' | 'trained' | 'active' | null;
   spellLayout?: 'tabs' | 'list' | null;
