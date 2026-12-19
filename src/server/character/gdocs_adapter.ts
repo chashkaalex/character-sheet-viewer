@@ -19,8 +19,14 @@ import {
     MoveItemInGDoc,
     ConsumeItemInGDoc,
     MutateDoc,
-    EnsureDocSessionCurrent
+    EnsureDocSessionCurrent,
+    GetGDocModifiedTime,
+    ConsumeDocMutatedFlag
 } from '../services/gdoc_utilities';
+import {
+    getRtdbCharacterCache,
+    resolveCharacterLinesWithCache
+} from '../services/rtdb_character_cache';
 
 /**
  * Google Docs implementation of the DocumentAdapter.
@@ -111,8 +117,17 @@ export class GDocsAdapter extends DocumentAdapter {
         return ReplenishSpontaneousSlotsInGDoc(docId, casterClass);
     }
 
-    GetCharacterLines(docId: string): string[] {
-        return ParseGDocToRawLines(docId);
+    GetCharacterLines(docId: string, forceRefresh = false): string[] {
+        return resolveCharacterLinesWithCache(
+            docId,
+            {
+                cache: getRtdbCharacterCache(),
+                readLinesFromGDoc: ParseGDocToRawLines,
+                getGDocModifiedTime: GetGDocModifiedTime,
+                consumeInSessionMutationFlag: ConsumeDocMutatedFlag
+            },
+            { forceRefresh }
+        );
     }
 
     GetPartyData(partyName: string, currentDocId: string): PartyData {

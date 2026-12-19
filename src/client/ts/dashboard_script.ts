@@ -11,12 +11,16 @@ export * from './dashboard/hp';
 
 export function refreshCharacterData() {
   if (!characterRep) return;
-  google.script.run
+  const runner: any = google.script.run
     .withSuccessHandler(onCharacterRepresentation)
     .withFailureHandler(function (error) {
       console.error('Error refreshing character data:', error);
-    })
-    .GetCharacterRepByDocId(characterRep.docId);
+    });
+  if (typeof runner.RefreshCharacterRepByDocId === 'function') {
+    runner.RefreshCharacterRepByDocId(characterRep.docId);
+  } else {
+    runner.GetCharacterRepByDocId(characterRep.docId, true);
+  }
 
   if (characterRep.initBonus) {
     UpdateValueAndTooltip('initBonus', characterRep.initBonus);

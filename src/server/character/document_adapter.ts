@@ -80,9 +80,10 @@ export abstract class DocumentAdapter {
     /**
      * Gets the raw lines of the character sheet document
      * @param docId - The character's document/storage ID
+     * @param forceRefresh - When true, bypasses any external cache and reads fresh from source
      * @returns The array of text lines
      */
-    abstract GetCharacterLines(docId: string): string[];
+    abstract GetCharacterLines(docId: string, forceRefresh?: boolean): string[];
 
     /**
      * Gets the names and quick statuses of a specific party from the 'Parties' document.

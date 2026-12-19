@@ -6,6 +6,7 @@ import { CharacterSession } from '../character/character_session';
 
 class DocSessionManager {
     private docs = new Map<string, GoogleAppsScript.Document.Document>();
+    private mutatedDocs = new Set<string>();
     private lastOpenByIdRef: unknown = null;
 
     public ensureCurrent(): void {
@@ -13,6 +14,7 @@ class DocSessionManager {
         if (currentRef !== this.lastOpenByIdRef) {
             if (this.lastOpenByIdRef !== null) {
                 this.docs.clear();
+                this.mutatedDocs.clear();
                 CharacterSession.reset();
             }
             this.lastOpenByIdRef = currentRef;
@@ -29,11 +31,25 @@ class DocSessionManager {
         return doc;
     }
 
+    public markMutated(docId: string): void {
+        this.mutatedDocs.add(docId);
+    }
+
+    public consumeMutated(docId: string): boolean {
+        if (this.mutatedDocs.has(docId)) {
+            this.mutatedDocs.delete(docId);
+            return true;
+        }
+        return false;
+    }
+
     public reset(docId?: string): void {
         if (docId !== undefined) {
             this.docs.delete(docId);
+            this.mutatedDocs.delete(docId);
         } else {
             this.docs.clear();
+            this.mutatedDocs.clear();
             this.lastOpenByIdRef = null;
         }
     }
@@ -47,6 +63,27 @@ export function EnsureDocSessionCurrent(): void {
 
 export function ResetDocSession(docId?: string): void {
     DocSession.reset(docId);
+}
+
+export function ConsumeDocMutatedFlag(docId: string): boolean {
+    return DocSession.consumeMutated(docId);
+}
+
+/**
+ * Retrieves the ISO modified timestamp of a Google Doc from Google Drive metadata.
+ * Returns null if DriveApp is unavailable (e.g. local Node tests) or on failure.
+ */
+export function GetGDocModifiedTime(docId: string): string | null {
+    if (typeof DriveApp === 'undefined' || !docId) {
+        return null;
+    }
+    try {
+        const lastUpdated = DriveApp.getFileById(docId).getLastUpdated();
+        return lastUpdated ? lastUpdated.toISOString() : null;
+    } catch (e) {
+        console.warn(`[GDocUtilities] Failed to read Drive modified time for ${docId}:`, e);
+        return null;
+    }
 }
 
 export function ReadDoc<T>(
@@ -65,6 +102,7 @@ export function MutateDoc<T>(
     try {
         return fn(doc);
     } finally {
+        DocSession.markMutated(docId);
         CharacterSession.reset(docId);
     }
 }

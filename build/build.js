@@ -68,6 +68,7 @@ const GAS_ENTRY_FUNCTIONS = [
     'GetAppVersion',
     'GetCharacterByDocId',
     'GetCharacterRepByDocId',
+    'RefreshCharacterRepByDocId',
     'UpdateHp',
     'AddStatusToCharacter',
     'RemoveStatusFromCharacter',

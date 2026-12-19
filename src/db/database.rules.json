@@ -1,5 +1,29 @@
 {
   "rules": {
+    "characters": {
+      "$docId": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChildren(['lines', 'lastSyncedGDocModifiedTime', 'updatedAt', 'schemaVersion'])",
+        "lines": {
+          "$lineIndex": {
+            ".validate": "newData.isString()"
+          }
+        },
+        "lastSyncedGDocModifiedTime": {
+          ".validate": "newData.isString()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "schemaVersion": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "parties": {
       "$partyName": {
         ".read": true,

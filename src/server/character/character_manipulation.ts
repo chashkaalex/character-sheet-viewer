@@ -28,14 +28,17 @@ import { CharacterSession } from './character_session';
 /**
  * Retrieves a character object by document ID.
  */
-export function GetCharacterByDocId(docId: string): Character | CharacterError {
+export function GetCharacterByDocId(docId: string, forceRefresh = false): Character | CharacterError {
   adapter.EnsureSessionCurrent(docId);
+  if (forceRefresh) {
+    CharacterSession.reset(docId);
+  }
   const cached = CharacterSession.get(docId);
   if (cached) {
     return cached;
   }
 
-  const rawlines = adapter.GetCharacterLines(docId);
+  const rawlines = adapter.GetCharacterLines(docId, forceRefresh);
   const lines = adapter.CleanRawLines(rawlines);
 
   const character = new Character(lines, docId);
@@ -59,8 +62,8 @@ export function GetCharacterByDocId(docId: string): Character | CharacterError {
 /**
  * Retrieves a character representation by document ID.
  */
-export function GetCharacterRepByDocId(docId: string): CharacterRep | CharacterError {
-  const currentCharacter = GetCharacterByDocId(docId);
+export function GetCharacterRepByDocId(docId: string, forceRefresh = false): CharacterRep | CharacterError {
+  const currentCharacter = GetCharacterByDocId(docId, forceRefresh);
   if (currentCharacter instanceof CharacterError) {
     return currentCharacter;
   }
@@ -70,6 +73,13 @@ export function GetCharacterRepByDocId(docId: string): CharacterRep | CharacterE
   rep.skillFilter = getSkillFilterPreference(docId);
   rep.spellLayout = getSpellLayoutPreference(docId);
   return rep;
+}
+
+/**
+ * Forces a fresh read of the character sheet from Google Docs, bypassing and refreshing the RTDB lines cache.
+ */
+export function RefreshCharacterRepByDocId(docId: string): CharacterRep | CharacterError {
+  return GetCharacterRepByDocId(docId, true);
 }
 
 /**

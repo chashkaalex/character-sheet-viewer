@@ -8,6 +8,13 @@ config/creds.json
 config/token.json
 config/.clasp.*.json
 
+# Firebase
+.firebaserc
+.firebase/
+firebase-debug.log*
+database-debug.log*
+ui-debug.log*
+
 # Build Output
 client/script/
 dist/

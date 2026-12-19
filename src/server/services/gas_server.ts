@@ -7,6 +7,7 @@ import { getRollService } from './roll_service';
 import {
     GetCharacterByDocId,
     GetCharacterRepByDocId,
+    RefreshCharacterRepByDocId,
     UpdateHp,
     AddStatusToCharacter,
     RemoveStatusFromCharacter,
@@ -146,6 +147,7 @@ function PostRollToRolz(room: string, text: string, from: string): string {
 export {
     GetCharacterByDocId,
     GetCharacterRepByDocId,
+    RefreshCharacterRepByDocId,
     UpdateHp,
     AddStatusToCharacter,
     RemoveStatusFromCharacter,
