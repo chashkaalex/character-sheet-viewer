@@ -7,6 +7,7 @@ import {
     LineMutationResult
 } from '../../server/character/line_mutations';
 import { ManeuverStateUpdate } from '../../server/character/maneuvers';
+import type { ApplyLevelUpPayload } from '../../server/character/level_up';
 import { AdapterResult } from '../../server/character/common_types';
 import { CharacterSession } from '../../server/character/character_session';
 
@@ -76,6 +77,14 @@ export class LocalAdapter extends DocumentAdapter {
             type: 'UpdateXp',
             newXp,
             ...(logLine ? { logLine } : {})
+        });
+        return { success, error };
+    }
+
+    ApplyLevelUp(docId: string, payload: ApplyLevelUpPayload): AdapterResult {
+        const { success, error } = this._applyOp(docId, {
+            type: 'ApplyLevelUp',
+            payload
         });
         return { success, error };
     }

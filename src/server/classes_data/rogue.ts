@@ -6,6 +6,7 @@ import { StaticPropertyEffect } from '../character/state/effects';
 export const Rogue: ClassData = createClassData({
   name: 'Rogue',
   HD: '1d6',
+  skillPointsPerLevel: 8,
   skills: [
     'Appraise',
     'Balance',

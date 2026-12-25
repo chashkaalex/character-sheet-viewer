@@ -4,6 +4,8 @@ import { ClassData, createClassData } from './class_types';
 export const Fighter: ClassData = createClassData({
   name: 'Fighter',
   HD: '1d10',
+  skillPointsPerLevel: 2,
+  bonusFeatLevels: [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
   skills: [
     'Climb',
     'Craft',

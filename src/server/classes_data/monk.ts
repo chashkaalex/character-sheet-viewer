@@ -12,6 +12,8 @@ import {
 export const Monk: ClassData = createClassData({
   name: 'Monk',
   HD: '1d8',
+  skillPointsPerLevel: 4,
+  bonusFeatLevels: [1, 2, 6],
   skills: [
     'Balance',
     'Climb',

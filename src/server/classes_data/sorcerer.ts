@@ -8,6 +8,7 @@ import { DescriptionEffect } from '../character/state/effects';
 export const Sorcerer: ClassData = createClassData({
   name: 'Sorcerer',
   HD: '1d4',
+  skillPointsPerLevel: 2,
   skills: [
     'Bluff',
     'Concentration',

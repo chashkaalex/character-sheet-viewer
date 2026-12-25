@@ -6,6 +6,8 @@ import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../chara
 export const Warblade: ClassData = createClassData({
   name: 'Warblade',
   HD: '1d12',
+  skillPointsPerLevel: 4,
+  bonusFeatLevels: [5, 9, 13, 17],
   skills: [
     'Balance',
     'Climb',

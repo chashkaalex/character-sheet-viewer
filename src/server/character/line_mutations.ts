@@ -1,6 +1,7 @@
 import { QueuedDocOpPayload } from '../../db/character_cache_types';
 import { ClassesData } from '../classes_data/classes_general_data';
 import { AdapterResult } from './common_types';
+import type { ApplyLevelUpPayload } from './level_up';
 import { ExtractManeuverFromLine, FormatManeuverLineWithState, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
 import { GetFirstNumberFromALine, normalizeQuotes } from './parser_utils';
@@ -479,6 +480,159 @@ function mutateUpdateXp(
   return { success: true, lines, changed: true };
 }
 
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function findSectionRange(lines: readonly string[], sectionNames: readonly string[]): { startIdx: number; endIdx: number } | null {
+  const startIdx = lines.findIndex(l => {
+    const t = l.trim();
+    return sectionNames.some(name => t === name || t === `${name}:`);
+  });
+  if (startIdx === -1) return null;
+
+  let endIdx = startIdx + 1;
+  while (endIdx < lines.length && !IsSectionLine(lines[endIdx])) {
+    endIdx++;
+  }
+  return { startIdx, endIdx };
+}
+
+function insertAtEndOfSection(lines: string[], sectionNames: readonly string[], newLines: readonly string[]): boolean {
+  if (newLines.length === 0) return false;
+  const range = findSectionRange(lines, sectionNames);
+  if (!range) return false;
+
+  let insertIdx = range.endIdx;
+  while (insertIdx > range.startIdx + 1 && lines[insertIdx - 1].trim() === '') {
+    insertIdx--;
+  }
+  lines.splice(insertIdx, 0, ...newLines);
+  return true;
+}
+
+function mutateApplyLevelUp(lines: string[], payload: ApplyLevelUpPayload): LineMutationResult {
+  // 1. Update (Race Class X / Class Y) header line
+  const classHeaderIdx = lines.findIndex(l => /^\([^)]+\)\s*$/.test(l.trim()));
+  if (classHeaderIdx === -1) {
+    return { success: false, error: 'Race/Class header line not found', lines };
+  }
+
+  const classLine = lines[classHeaderIdx];
+  const existingClassRegex = new RegExp(
+    `(\\b${escapeRegex(payload.className)}(?:\\s+of\\s+[^/\\d)]+?)?\\s+)(\\d+)`,
+    'i'
+  );
+  if (existingClassRegex.test(classLine)) {
+    lines[classHeaderIdx] = classLine.replace(existingClassRegex, `$1${payload.newClassLevel}`);
+  } else {
+    lines[classHeaderIdx] = classLine.replace(/\)\s*$/, `/${payload.className} ${payload.newClassLevel})`);
+  }
+
+  // 2. Update Hp: current/max by adding hpGain to both current and max
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].includes('Hp:')) {
+      lines[i] = lines[i].replace(
+        /(Hp:\s*)(-?\d+)(\s*\/\s*)(\d+)/i,
+        (_m, prefix, curStr, sep, maxStr) => {
+          const cur = parseInt(curStr, 10) + payload.hpGain;
+          const max = parseInt(maxStr, 10) + payload.hpGain;
+          return `${prefix}${cur}${sep}${max}`;
+        }
+      );
+      break;
+    }
+  }
+
+  // 3. Update Ability Score (if granted this level)
+  if (payload.abilityIncrease) {
+    const ab = payload.abilityIncrease.ability;
+    const abRegex = ab === 'Cha' ? /^\s*(?:Cha|Char)\s*:/i : new RegExp(`^\\s*${escapeRegex(ab)}\\s*:`, 'i');
+    for (let i = 0; i < lines.length; i++) {
+      if (abRegex.test(lines[i])) {
+        lines[i] = lines[i].replace(/(:\s*)(\d+)/, `$1${payload.abilityIncrease.newScore}`);
+        break;
+      }
+    }
+  }
+
+  // 4. Update or append Skill ranks inside Skills:
+  if (payload.skillEdits.length > 0) {
+    const skillsRange = findSectionRange(lines, ['Skills']);
+    if (skillsRange) {
+      const toAppend: string[] = [];
+      for (const edit of payload.skillEdits) {
+        const skillLineRegex = new RegExp(`^\\s*${escapeRegex(edit.name)}\\s*(?:\\([^)]*\\))?\\s*:`, 'i');
+        let matchedIdx = -1;
+        for (let i = skillsRange.startIdx + 1; i < skillsRange.endIdx; i++) {
+          if (skillLineRegex.test(lines[i])) {
+            matchedIdx = i;
+            break;
+          }
+        }
+        if (matchedIdx !== -1) {
+          lines[matchedIdx] = lines[matchedIdx].replace(/(:\s*)(\d+(?:\.\d+)?)/, `$1${edit.newRanks}`);
+        } else {
+          const abPart = edit.ability && edit.ability !== 'None' ? ` (${edit.ability})` : '';
+          toAppend.push(`${edit.name}${abPart}: ${edit.newRanks}`);
+        }
+      }
+      if (toAppend.length > 0) {
+        insertAtEndOfSection(lines, ['Skills'], toAppend);
+      }
+    }
+  }
+
+  // 5. Append new Feats
+  if (payload.feats.length > 0) {
+    insertAtEndOfSection(lines, ['Feats'], payload.feats);
+  }
+
+  // 6. Append optional Special Abilities, Maneuvers, and Spells Known
+  if (payload.specialAbilities.length > 0) {
+    insertAtEndOfSection(lines, ['Special Abilities'], payload.specialAbilities);
+  }
+  if (payload.maneuvers.length > 0) {
+    insertAtEndOfSection(lines, ['Stances and Maneuvers', 'Maneuvers'], payload.maneuvers);
+  }
+  if (payload.spellsKnown.length > 0) {
+    const spellsRange = findSectionRange(lines, ['Spells Known', 'Spells']);
+    if (spellsRange) {
+      for (const sp of payload.spellsKnown) {
+        const curRange = findSectionRange(lines, ['Spells Known', 'Spells'])!;
+        const levelHeaderRegex = new RegExp(`^\\s*level\\s+${sp.level}\\b`, 'i');
+        let levelIdx = -1;
+        for (let i = curRange.startIdx + 1; i < curRange.endIdx; i++) {
+          if (levelHeaderRegex.test(lines[i])) {
+            levelIdx = i;
+            break;
+          }
+        }
+        if (levelIdx !== -1) {
+          let insertIdx = levelIdx + 1;
+          while (
+            insertIdx < curRange.endIdx &&
+            !/^\s*level\s+\d+/i.test(lines[insertIdx]) &&
+            !IsSectionLine(lines[insertIdx])
+          ) {
+            insertIdx++;
+          }
+          lines.splice(insertIdx, 0, sp.name);
+        } else {
+          insertAtEndOfSection(lines, ['Spells Known', 'Spells'], [`level ${sp.level}:`, sp.name]);
+        }
+      }
+    }
+  }
+
+  // 7. Append Level N decision log entry to Advancement: (if present)
+  if (payload.advancementLogLine) {
+    insertAtEndOfSection(lines, ['Advancement'], [payload.advancementLogLine]);
+  }
+
+  return { success: true, lines, changed: true };
+}
+
 /**
  * Pure line-array mutation engine for raw character sheet lines.
  * Clones `sourceLines` before applying `op` so callers never experience accidental in-place mutation.
@@ -529,5 +683,8 @@ export function applyDocOpToLines(
       return mutateUpdateManeuverStates(lines, op.updates);
     case 'UpdateXp':
       return mutateUpdateXp(lines, op.newXp, op.logLine);
+    case 'ApplyLevelUp':
+      return mutateApplyLevelUp(lines, op.payload);
   }
 }
+

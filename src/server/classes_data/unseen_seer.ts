@@ -6,6 +6,7 @@ import { StaticPropertyEffect } from '../character/state/effects';
 export const UnseenSeer: ClassData = createClassData({
   name: 'Unseen Seer',
   HD: '1d4',
+  skillPointsPerLevel: 6,
   skills: [
     'Bluff',
     'Concentration',

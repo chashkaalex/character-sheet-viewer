@@ -12,6 +12,7 @@ import { updateHpMeter } from './dashboard/hp';
 
 export * from './character/tooltip_rolz';
 export * from './character/inventory';
+export * from './character/level_up_ui';
 export { renderAdvancementSection, submitAdvancementXp };
 
 

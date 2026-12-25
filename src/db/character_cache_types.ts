@@ -1,4 +1,5 @@
 import type { ManeuverStateUpdate } from '../server/character/maneuvers';
+import type { ApplyLevelUpPayload } from '../server/character/level_up';
 
 /**
  * TypeScript types for Firebase Realtime Database character lines caching & op queue (Track 1).
@@ -53,6 +54,10 @@ export type QueuedDocOpPayload =
       type: 'UpdateXp';
       newXp: number;
       logLine?: string;
+    }
+  | {
+      type: 'ApplyLevelUp';
+      payload: ApplyLevelUpPayload;
     };
 
 export type QueuedDocOp = QueuedDocOpPayload & {

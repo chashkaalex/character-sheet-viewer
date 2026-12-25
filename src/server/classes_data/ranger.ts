@@ -10,6 +10,7 @@ import { Armor } from '../character/gear/items/items';
 export const Ranger: ClassData = createClassData({
   name: 'Ranger',
   HD: '1d8',
+  skillPointsPerLevel: 6,
   skills: [
     'Climb',
     'Concentration',

@@ -6,6 +6,7 @@ import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../chara
 export const Crusader: ClassData = createClassData({
   name: 'Crusader',
   HD: '1d10',
+  skillPointsPerLevel: 4,
   skills: [
     'Balance',
     'Concentration',

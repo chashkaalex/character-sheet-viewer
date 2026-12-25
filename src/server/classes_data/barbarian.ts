@@ -7,6 +7,7 @@ import { Armor } from '../character/gear/items/items';
 export const Barbarian: ClassData = createClassData({
   name: 'Barbarian',
   HD: '1d12',
+  skillPointsPerLevel: 4,
   skills: [
     'Climb',
     'Craft',

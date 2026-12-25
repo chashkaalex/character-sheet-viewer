@@ -9,6 +9,8 @@ import { KnownSpellEntry } from '../character/common_types';
 export const Wizard: ClassData = createClassData({
   name: 'Wizard',
   HD: '1d4',
+  skillPointsPerLevel: 2,
+  bonusFeatLevels: [1, 5, 10, 15, 20],
   skills: [
     'Concentration',
     'Craft',

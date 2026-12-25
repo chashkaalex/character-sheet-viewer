@@ -12,6 +12,7 @@ import { GetSpellData } from '../character/spells';
 export const Bard: ClassData = createClassData({
   name: 'Bard',
   HD: '1d6',
+  skillPointsPerLevel: 6,
   skills: [
     'Appraise',
     'Balance',

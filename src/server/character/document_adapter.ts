@@ -1,5 +1,6 @@
 import { AdapterResult } from './common_types';
 import type { ManeuverStateUpdate } from './maneuvers';
+import type { ApplyLevelUpPayload } from './level_up';
 
 /**
  * Interface/Base class for document manipulation adapters.
@@ -19,6 +20,11 @@ export abstract class DocumentAdapter {
      * Updates the character's XP total inside the Advancement section and optionally appends a log entry.
      */
     abstract UpdateXp(docId: string, newXp: number, logLine?: string): AdapterResult;
+
+    /**
+     * Applies an atomic D&D 3.5 level-up payload to the character sheet.
+     */
+    abstract ApplyLevelUp(docId: string, payload: ApplyLevelUpPayload): AdapterResult;
 
     /**
      * Adds a new status line to the character's active statuses.

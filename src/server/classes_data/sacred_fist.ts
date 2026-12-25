@@ -5,6 +5,7 @@ import { ICharacter } from '../character/icharacter';
 export const SacredFist: ClassData = createClassData({
   name: 'Sacred Fist',
   HD: '1d8',
+  skillPointsPerLevel: 4,
   skills: [
     'Balance',
     'Concentration',

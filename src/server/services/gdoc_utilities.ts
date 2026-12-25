@@ -1,6 +1,7 @@
 import { GetLineThatContainsOneOfTheseTokens, GetParenthesesContent } from '../character/parser_utils';
 import { SECTION_NAMES, IsSectionLine, ParsePreparedSpellsStructure } from '../character/parsers/doc_parser';
 import { AdapterResult } from '../character/common_types';
+import type { ApplyLevelUpPayload } from '../character/level_up';
 import { ClassesData } from '../classes_data/classes_general_data';
 import { CharacterSession } from '../character/character_session';
 
@@ -1145,6 +1146,216 @@ export function UpdateXpInGDoc(docId: string, newXp: number, logLine?: string): 
         });
     } catch (error) {
         console.error('Error updating XP in GDoc:', error);
+        return { success: false, error: (error as Error).toString() };
+    }
+}
+
+function escapeGDocRegex(s: string): string {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getChildText(child: GoogleAppsScript.Document.Element): string | null {
+    const type = child.getType();
+    if (type === DocumentApp.ElementType.PARAGRAPH) return child.asParagraph().getText();
+    if (type === DocumentApp.ElementType.LIST_ITEM) return child.asListItem().getText();
+    return null;
+}
+
+function setChildText(child: GoogleAppsScript.Document.Element, text: string): void {
+    const type = child.getType();
+    if (type === DocumentApp.ElementType.PARAGRAPH) {
+        child.asParagraph().editAsText().setText(text);
+    } else if (type === DocumentApp.ElementType.LIST_ITEM) {
+        child.asListItem().editAsText().setText(text);
+    }
+}
+
+function findGDocSectionBounds(
+    body: GoogleAppsScript.Document.Body,
+    sectionNames: readonly string[]
+): { startIdx: number; endIdx: number } | null {
+    const numChildren = body.getNumChildren();
+    let startIdx = -1;
+    for (let i = 0; i < numChildren; i++) {
+        const raw = getChildText(body.getChild(i));
+        if (raw === null) continue;
+        const t = raw.trim();
+        if (sectionNames.some(name => t === name || t === `${name}:`)) {
+            startIdx = i;
+            break;
+        }
+    }
+    if (startIdx === -1) return null;
+
+    let endIdx = numChildren;
+    for (let i = startIdx + 1; i < numChildren; i++) {
+        const raw = getChildText(body.getChild(i));
+        if (raw === null) continue;
+        if (IsSectionLine(raw.trim())) {
+            endIdx = i;
+            break;
+        }
+    }
+    return { startIdx, endIdx };
+}
+
+function appendLinesToGDocSection(
+    body: GoogleAppsScript.Document.Body,
+    sectionNames: readonly string[],
+    linesToAppend: readonly string[]
+): void {
+    if (linesToAppend.length === 0) return;
+    const bounds = findGDocSectionBounds(body, sectionNames);
+    if (!bounds) return;
+
+    let insertIdx = bounds.endIdx;
+    while (insertIdx > bounds.startIdx + 1) {
+        const prevText = getChildText(body.getChild(insertIdx - 1));
+        if (prevText !== null && prevText.trim() === '') {
+            insertIdx--;
+        } else {
+            break;
+        }
+    }
+    for (const line of linesToAppend) {
+        body.insertParagraph(insertIdx, line);
+        insertIdx++;
+    }
+}
+
+/**
+ * Applies an atomic D&D 3.5 Level-Up payload to a Google Doc in a single MutateDoc batch.
+ */
+export function ApplyLevelUpInGDoc(docId: string, payload: ApplyLevelUpPayload): AdapterResult {
+    try {
+        return MutateDoc(docId, doc => {
+            const body = doc.getBody();
+            const numChildren = body.getNumChildren();
+
+            // 1. Update (Race Class X / Class Y) header line
+            let updatedClass = false;
+            const existingClassRegex = new RegExp(
+                `(\\b${escapeGDocRegex(payload.className)}(?:\\s+of\\s+[^/\\d)]+?)?\\s+)(\\d+)`,
+                'i'
+            );
+            for (let i = 0; i < numChildren; i++) {
+                const child = body.getChild(i);
+                const text = getChildText(child);
+                if (text !== null && /^\([^)]+\)\s*$/.test(text.trim())) {
+                    const updated = existingClassRegex.test(text)
+                        ? text.replace(existingClassRegex, `$1${payload.newClassLevel}`)
+                        : text.replace(/\)\s*$/, `/${payload.className} ${payload.newClassLevel})`);
+                    setChildText(child, updated);
+                    updatedClass = true;
+                    break;
+                }
+            }
+            if (!updatedClass) {
+                return { success: false, error: 'Race/Class header line not found' };
+            }
+
+            // 2. Update Hp: current/max
+            for (let i = 0; i < body.getNumChildren(); i++) {
+                const child = body.getChild(i);
+                const text = getChildText(child);
+                if (text !== null && text.includes('Hp:')) {
+                    const updated = text.replace(
+                        /(Hp:\s*)(-?\d+)(\s*\/\s*)(\d+)/i,
+                        (_m, prefix, curStr, sep, maxStr) => {
+                            const cur = parseInt(curStr, 10) + payload.hpGain;
+                            const max = parseInt(maxStr, 10) + payload.hpGain;
+                            return `${prefix}${cur}${sep}${max}`;
+                        }
+                    );
+                    setChildText(child, updated);
+                    break;
+                }
+            }
+
+            // 3. Update Ability Score (if granted this level)
+            if (payload.abilityIncrease) {
+                const ab = payload.abilityIncrease.ability;
+                const abRegex = ab === 'Cha' ? /^\s*(?:Cha|Char)\s*:/i : new RegExp(`^\\s*${escapeGDocRegex(ab)}\\s*:`, 'i');
+                for (let i = 0; i < body.getNumChildren(); i++) {
+                    const child = body.getChild(i);
+                    const text = getChildText(child);
+                    if (text !== null && abRegex.test(text)) {
+                        setChildText(child, text.replace(/(:\s*)(\d+)/, `$1${payload.abilityIncrease.newScore}`));
+                        break;
+                    }
+                }
+            }
+
+            // 4. Update or append Skill ranks inside Skills:
+            if (payload.skillEdits.length > 0) {
+                const skillsBounds = findGDocSectionBounds(body, ['Skills']);
+                if (skillsBounds) {
+                    const toAppend: string[] = [];
+                    for (const edit of payload.skillEdits) {
+                        const skillLineRegex = new RegExp(`^\\s*${escapeGDocRegex(edit.name)}\\s*(?:\\([^)]*\\))?\\s*:`, 'i');
+                        let matched = false;
+                        for (let i = skillsBounds.startIdx + 1; i < skillsBounds.endIdx; i++) {
+                            const child = body.getChild(i);
+                            const text = getChildText(child);
+                            if (text !== null && skillLineRegex.test(text)) {
+                                setChildText(child, text.replace(/(:\s*)(\d+(?:\.\d+)?)/, `$1${edit.newRanks}`));
+                                matched = true;
+                                break;
+                            }
+                        }
+                        if (!matched) {
+                            const abPart = edit.ability && edit.ability !== 'None' ? ` (${edit.ability})` : '';
+                            toAppend.push(`${edit.name}${abPart}: ${edit.newRanks}`);
+                        }
+                    }
+                    appendLinesToGDocSection(body, ['Skills'], toAppend);
+                }
+            }
+
+            // 5. Append Feats, Special Abilities, Maneuvers
+            appendLinesToGDocSection(body, ['Feats'], payload.feats);
+            appendLinesToGDocSection(body, ['Special Abilities'], payload.specialAbilities);
+            appendLinesToGDocSection(body, ['Stances and Maneuvers', 'Maneuvers'], payload.maneuvers);
+
+            // 6. Append Spells Known
+            if (payload.spellsKnown.length > 0) {
+                for (const sp of payload.spellsKnown) {
+                    const spellsBounds = findGDocSectionBounds(body, ['Spells Known', 'Spells']);
+                    if (!spellsBounds) break;
+                    const levelHeaderRegex = new RegExp(`^\\s*level\\s+${sp.level}\\b`, 'i');
+                    let levelIdx = -1;
+                    for (let i = spellsBounds.startIdx + 1; i < spellsBounds.endIdx; i++) {
+                        const text = getChildText(body.getChild(i));
+                        if (text !== null && levelHeaderRegex.test(text)) {
+                            levelIdx = i;
+                            break;
+                        }
+                    }
+                    if (levelIdx !== -1) {
+                        let insertIdx = levelIdx + 1;
+                        while (insertIdx < spellsBounds.endIdx) {
+                            const text = getChildText(body.getChild(insertIdx));
+                            if (text !== null && (/^\s*level\s+\d+/i.test(text) || IsSectionLine(text.trim()))) {
+                                break;
+                            }
+                            insertIdx++;
+                        }
+                        body.insertParagraph(insertIdx, sp.name);
+                    } else {
+                        appendLinesToGDocSection(body, ['Spells Known', 'Spells'], [`level ${sp.level}:`, sp.name]);
+                    }
+                }
+            }
+
+            // 7. Append Level N decision log entry to Advancement:
+            if (payload.advancementLogLine) {
+                appendLinesToGDocSection(body, ['Advancement'], [payload.advancementLogLine]);
+            }
+
+            return { success: true };
+        });
+    } catch (error) {
+        console.error('Error applying level-up in GDoc:', error);
         return { success: false, error: (error as Error).toString() };
     }
 }

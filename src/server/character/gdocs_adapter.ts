@@ -2,6 +2,7 @@ import { QueuedDocOpPayload } from '../../db/character_cache_types';
 import { DocumentAdapter } from './document_adapter';
 import { CharacterSession } from './character_session';
 import { AdapterResult } from './common_types';
+import type { ApplyLevelUpPayload } from './level_up';
 import { ExtractManeuverFromLine, ComputeManeuverPrefixEdit, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
 import { normalizeQuotes, sanitizeDbLink } from './parser_utils';
@@ -26,7 +27,8 @@ import {
     ConsumeDocMutatedFlag,
     SaveAndCloseDoc,
     GetScriptProperty,
-    UpdateXpInGDoc
+    UpdateXpInGDoc,
+    ApplyLevelUpInGDoc
 } from '../services/gdoc_utilities';
 import {
     flushPendingOpsToGDoc,
@@ -145,6 +147,8 @@ export class GDocsAdapter extends DocumentAdapter {
                 return this.updateManeuverStatesInGDoc(docId, op.updates);
             case 'UpdateXp':
                 return UpdateXpInGDoc(docId, op.newXp, op.logLine);
+            case 'ApplyLevelUp':
+                return ApplyLevelUpInGDoc(docId, op.payload);
         }
     }
 
@@ -157,6 +161,13 @@ export class GDocsAdapter extends DocumentAdapter {
             type: 'UpdateXp',
             newXp,
             ...(logLine ? { logLine } : {})
+        });
+    }
+
+    ApplyLevelUp(docId: string, payload: ApplyLevelUpPayload): AdapterResult {
+        return this.applyMutation(docId, {
+            type: 'ApplyLevelUp',
+            payload
         });
     }
 

@@ -7,6 +7,7 @@ import { ParseKnownSpellsSpontaneous } from '../character/parsers/known_spells';
 export const Beguiler: ClassData = createClassData({
   name: 'Beguiler',
   HD: '1d6',
+  skillPointsPerLevel: 6,
   skills: [
     'Appraise',
     'Balance',

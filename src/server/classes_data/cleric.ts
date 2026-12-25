@@ -325,6 +325,7 @@ const clericDomainsData: Record<DomainNames, { spells: string[]; action?: string
 export const Cleric: ClassData = createClassData({
   name: 'Cleric',
   HD: '1d8',
+  skillPointsPerLevel: 2,
   skills: [
     'Concentration',
     'Craft',

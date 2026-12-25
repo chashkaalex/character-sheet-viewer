@@ -7,6 +7,7 @@ import { Armor } from '../character/gear/items/items';
 export const Swordsage: ClassData = createClassData({
   name: 'Swordsage',
   HD: '1d8',
+  skillPointsPerLevel: 6,
   skills: [
     'Balance',
     'Climb',

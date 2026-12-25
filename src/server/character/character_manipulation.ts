@@ -22,6 +22,12 @@ import {
 } from './spells';
 import { ActionsData, getActionDailyPoolState, NumberAction } from './actions/actions_effects';
 import { formatXpLogLine } from './properties/advancement';
+import {
+  buildLevelUpOptions,
+  LevelUpChoices,
+  LevelUpOptionsRep,
+  resolveAndValidateLevelUp
+} from './level_up';
 import { CharacterSession } from './character_session';
 
 /**
@@ -118,6 +124,46 @@ export function UpdateXp(
   }
 
   return GetCharacterRepByDocId(docId);
+}
+
+/**
+ * Returns all metadata required by the Level-Up Flow UI (classes, hit dice, skill budgets, feats).
+ */
+export function GetLevelUpOptions(docId: string): LevelUpOptionsRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+  return buildLevelUpOptions(character);
+}
+
+/**
+ * Validates and atomically applies a D&D 3.5 level-up, documenting every decision in `Advancement:`.
+ */
+export function LevelUpCharacter(
+  docId: string,
+  choices: LevelUpChoices
+): CharacterRep | CharacterError {
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  const resolved = resolveAndValidateLevelUp(character, choices);
+  if (resolved.ok === false) {
+    return new CharacterError(resolved.error);
+  }
+
+  const res = adapter.ApplyLevelUp(docId, resolved.op);
+  if (!res.success) {
+    return new CharacterError(`Failed to apply level up: ${res.error || 'Unknown error'}`);
+  }
+
+  const updatedRep = GetCharacterRepByDocId(docId);
+  if (!(updatedRep instanceof CharacterError)) {
+    updatedRep.mutationMessage = `Leveled up to Level ${resolved.plan.newTotalLevel} (${resolved.plan.className} ${resolved.plan.newClassLevel})!`;
+  }
+  return updatedRep;
 }
 
 /**

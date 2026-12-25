@@ -101,6 +101,7 @@ export function renderAdvancementSection(advancement: CharacterAdvancementState 
     ? `
       <div class="advancement-levelup-banner" id="advancementLevelUpBanner">
         <span>⬆ <strong>Level Up Available!</strong> You have reached the threshold for Level ${advancement.attainableLevel} (${formatNumber(advancement.nextLevelXp)} XP).</span>
+        <button type="button" id="advancementLevelUpBtn" class="hpbutton" onclick="openLevelUpDialog(false)">⬆ Level Up</button>
       </div>
     `
     : '';
@@ -140,6 +141,7 @@ export function renderAdvancementSection(advancement: CharacterAdvancementState 
         <div class="advancement-form-actions">
           <button type="button" id="advancementAddXpBtn" class="hpbutton" onclick="submitAdvancementXp('add')">Add XP</button>
           <button type="button" id="advancementSetXpBtn" class="passed-button" onclick="submitAdvancementXp('set')">Set Total</button>
+          ${!advancement.canLevelUp ? '<button type="button" id="advancementMilestoneBtn" class="passed-button" onclick="openLevelUpDialog(true)" title="Level up via DM milestone without waiting for XP threshold">Milestone Level Up</button>' : ''}
         </div>
       </div>
     </div>

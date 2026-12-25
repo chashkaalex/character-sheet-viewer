@@ -9,6 +9,7 @@ import { KnownSpellEntry } from '../character/common_types';
 export const Paladin: ClassData = createClassData({
   name: 'Paladin',
   HD: '1d10',
+  skillPointsPerLevel: 2,
   skills: [
     'Concentration',
     'Craft',

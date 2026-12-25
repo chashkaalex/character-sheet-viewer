@@ -71,6 +71,8 @@ const GAS_ENTRY_FUNCTIONS = [
     'FlushPendingSync',
     'UpdateHp',
     'UpdateXp',
+    'GetLevelUpOptions',
+    'LevelUpCharacter',
     'AddStatusToCharacter',
     'RemoveStatusFromCharacter',
     'RemoveAllStatusesFromCharacter',

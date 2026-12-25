@@ -4,6 +4,7 @@ import { ClassData, createClassData } from './class_types';
 export const Shadowdancer: ClassData = createClassData({
   name: 'Shadowdancer',
   HD: '1d8',
+  skillPointsPerLevel: 6,
   skills: [
     'Balance',
     'Bluff',

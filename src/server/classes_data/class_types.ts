@@ -51,6 +51,8 @@ export interface SpellCastingData {
 export interface ClassData {
     name: string;
     HD: string;
+    skillPointsPerLevel?: number;
+    bonusFeatLevels?: number[];
     skills: string[];
     acAbilityName?: AbilityName;
     levelTable: ClassLevelData[];
