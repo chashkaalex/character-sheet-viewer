@@ -25,7 +25,8 @@ import {
     GetGDocModifiedTime,
     ConsumeDocMutatedFlag,
     SaveAndCloseDoc,
-    GetScriptProperty
+    GetScriptProperty,
+    UpdateXpInGDoc
 } from '../services/gdoc_utilities';
 import {
     flushPendingOpsToGDoc,
@@ -142,11 +143,21 @@ export class GDocsAdapter extends DocumentAdapter {
                 return ConsumeItemInGDoc(docId, op.itemName, op.sectionName);
             case 'UpdateManeuverStates':
                 return this.updateManeuverStatesInGDoc(docId, op.updates);
+            case 'UpdateXp':
+                return UpdateXpInGDoc(docId, op.newXp, op.logLine);
         }
     }
 
     UpdateHp(docId: string, newHp: number): AdapterResult {
         return this.applyMutation(docId, { type: 'UpdateHp', newHp });
+    }
+
+    UpdateXp(docId: string, newXp: number, logLine?: string): AdapterResult {
+        return this.applyMutation(docId, {
+            type: 'UpdateXp',
+            newXp,
+            ...(logLine ? { logLine } : {})
+        });
     }
 
     AddStatus(docId: string, statusLine: string): AdapterResult {

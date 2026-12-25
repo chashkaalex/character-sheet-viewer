@@ -431,6 +431,54 @@ function mutateUpdateManeuverStates(
   return { success: true, lines, changed: updatedAny };
 }
 
+function mutateUpdateXp(
+  lines: string[],
+  newXp: number,
+  logLine?: string
+): LineMutationResult {
+  const sectionIdx = lines.findIndex(l => {
+    const t = l.trim();
+    return t === 'Advancement' || t === 'Advancement:';
+  });
+  if (sectionIdx === -1) {
+    return { success: false, error: 'Advancement section not found', lines };
+  }
+
+  let endIdx = sectionIdx + 1;
+  while (endIdx < lines.length && !IsSectionLine(lines[endIdx])) {
+    endIdx++;
+  }
+
+  const xpLineRegex = /^\s*(?:XP|ExP|Experience(?:\s+Points)?)\s*:/i;
+  let xpIdx = -1;
+  for (let i = sectionIdx + 1; i < endIdx; i++) {
+    if (xpLineRegex.test(lines[i])) {
+      xpIdx = i;
+      break;
+    }
+  }
+
+  const formattedXpLine = `XP: ${Math.max(0, Math.trunc(newXp))}`;
+  if (xpIdx !== -1) {
+    lines[xpIdx] = formattedXpLine;
+  } else {
+    lines.splice(sectionIdx + 1, 0, formattedXpLine);
+    endIdx++;
+  }
+
+  const cleanLog = (logLine || '').trim();
+  if (cleanLog) {
+    // Insert right before the next section header (skipping trailing blank lines inside Advancement)
+    let insertIdx = endIdx;
+    while (insertIdx > sectionIdx + 1 && lines[insertIdx - 1].trim() === '') {
+      insertIdx--;
+    }
+    lines.splice(insertIdx, 0, cleanLog);
+  }
+
+  return { success: true, lines, changed: true };
+}
+
 /**
  * Pure line-array mutation engine for raw character sheet lines.
  * Clones `sourceLines` before applying `op` so callers never experience accidental in-place mutation.
@@ -479,5 +527,7 @@ export function applyDocOpToLines(
       return mutateConsumeItem(lines, op.itemName, op.sectionName);
     case 'UpdateManeuverStates':
       return mutateUpdateManeuverStates(lines, op.updates);
+    case 'UpdateXp':
+      return mutateUpdateXp(lines, op.newXp, op.logLine);
   }
 }

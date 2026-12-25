@@ -16,6 +16,11 @@ export abstract class DocumentAdapter {
     abstract UpdateHp(docId: string, newHp: number): AdapterResult;
 
     /**
+     * Updates the character's XP total inside the Advancement section and optionally appends a log entry.
+     */
+    abstract UpdateXp(docId: string, newXp: number, logLine?: string): AdapterResult;
+
+    /**
      * Adds a new status line to the character's active statuses.
      * @param docId - The character's document/storage ID
      * @param statusLine - The finalized status string to add

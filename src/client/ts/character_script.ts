@@ -7,10 +7,12 @@ import { renderRoundActionsUI } from './round_actions';
 import { addTooltip, UpdateValueAndTooltip } from './character/tooltip_rolz';
 import { populateInventory } from './character/inventory';
 import { renderSkillsSection } from './character/skills_ui';
+import { renderAdvancementSection, submitAdvancementXp } from './character/advancement_ui';
 import { updateHpMeter } from './dashboard/hp';
 
 export * from './character/tooltip_rolz';
 export * from './character/inventory';
+export { renderAdvancementSection, submitAdvancementXp };
 
 
 export function checkAppVersion(serverVersion?: string) {
@@ -311,6 +313,9 @@ export function onCharacterRepresentation(response) {
 
   // Populate skills grid
   renderSkillsSection(characterRep);
+
+  // Populate optional Advancement section tab
+  renderAdvancementSection(characterRep.advancement ?? null);
 
   //populate spells
   PrepareSpellsUI();

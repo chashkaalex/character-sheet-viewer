@@ -94,6 +94,7 @@ describe('Step 1.1b: Single-File GAS Server Bundle & Prefix Cleanup', () => {
       'GetCharacterRepByDocId',
       'FlushPendingSync',
       'UpdateHp',
+      'UpdateXp',
       'AddStatusToCharacter',
       'RemoveStatusFromCharacter',
       'RemoveAllStatusesFromCharacter',

@@ -48,6 +48,11 @@ export type QueuedDocOpPayload =
   | {
       type: 'UpdateManeuverStates';
       updates: Record<string, ManeuverStateUpdate>;
+    }
+  | {
+      type: 'UpdateXp';
+      newXp: number;
+      logLine?: string;
     };
 
 export type QueuedDocOp = QueuedDocOpPayload & {

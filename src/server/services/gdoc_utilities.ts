@@ -1062,3 +1062,91 @@ function decrementOrRemoveLine(line: string): string | null {
     return null;
 }
 
+/**
+ * Updates the `XP: <newXp>` line inside the `Advancement:` section of a Google Doc
+ * and optionally appends a chronological log line at the end of that section.
+ */
+export function UpdateXpInGDoc(docId: string, newXp: number, logLine?: string): AdapterResult {
+    try {
+        return MutateDoc(docId, doc => {
+            const body = doc.getBody();
+            const numChildren = body.getNumChildren();
+            let sectionIdx = -1;
+
+            for (let i = 0; i < numChildren; i++) {
+                const child = body.getChild(i);
+                const type = child.getType();
+                if (type !== DocumentApp.ElementType.PARAGRAPH && type !== DocumentApp.ElementType.LIST_ITEM) {
+                    continue;
+                }
+                const text = (type === DocumentApp.ElementType.PARAGRAPH
+                    ? child.asParagraph().getText()
+                    : child.asListItem().getText()).trim();
+                if (text === 'Advancement' || text === 'Advancement:') {
+                    sectionIdx = i;
+                    break;
+                }
+            }
+
+            if (sectionIdx === -1) {
+                return { success: false, error: 'Advancement section not found' };
+            }
+
+            let endIdx = numChildren;
+            let xpChildIdx = -1;
+            const xpLineRegex = /^\s*(?:XP|ExP|Experience(?:\s+Points)?)\s*:/i;
+
+            for (let i = sectionIdx + 1; i < numChildren; i++) {
+                const child = body.getChild(i);
+                const type = child.getType();
+                if (type !== DocumentApp.ElementType.PARAGRAPH && type !== DocumentApp.ElementType.LIST_ITEM) {
+                    continue;
+                }
+                const text = (type === DocumentApp.ElementType.PARAGRAPH
+                    ? child.asParagraph().getText()
+                    : child.asListItem().getText()).trim();
+                if (IsSectionLine(text)) {
+                    endIdx = i;
+                    break;
+                }
+                if (xpChildIdx === -1 && xpLineRegex.test(text)) {
+                    xpChildIdx = i;
+                }
+            }
+
+            const formattedXpLine = `XP: ${Math.max(0, Math.trunc(newXp))}`;
+            if (xpChildIdx !== -1) {
+                const xpChild = body.getChild(xpChildIdx);
+                const xpElem = xpChild.getType() === DocumentApp.ElementType.PARAGRAPH
+                    ? xpChild.asParagraph()
+                    : xpChild.asListItem();
+                xpElem.editAsText().setText(formattedXpLine);
+            } else {
+                body.insertParagraph(sectionIdx + 1, formattedXpLine);
+                endIdx++;
+            }
+
+            const cleanLog = (logLine || '').trim();
+            if (cleanLog) {
+                let insertIdx = endIdx;
+                while (insertIdx > sectionIdx + 1) {
+                    const prev = body.getChild(insertIdx - 1);
+                    const pType = prev.getType();
+                    if (pType === DocumentApp.ElementType.PARAGRAPH && prev.asParagraph().getText().trim() === '') {
+                        insertIdx--;
+                    } else {
+                        break;
+                    }
+                }
+                body.insertParagraph(insertIdx, cleanLog);
+            }
+
+            return { success: true };
+        });
+    } catch (error) {
+        console.error('Error updating XP in GDoc:', error);
+        return { success: false, error: (error as Error).toString() };
+    }
+}
+
+

@@ -18,6 +18,7 @@ import {
     OnRecoverManeuversCallback
 } from './manipulation_types';
 import { EncumbranceState } from './properties/encumbrance';
+import type { CharacterAdvancementState } from './properties/advancement';
 import type { ManeuverEntry, ManeuverLimits } from './maneuvers';
 
 export interface ICharacter {
@@ -75,6 +76,7 @@ export interface ICharacter {
     ac: ArmorClass;
     saves: SavesMap;
     encumbrance?: EncumbranceState;
+    advancement: CharacterAdvancementState | null;
     manipulationCallbacks: {
         UpdateHp: UpdateHpCallback[];
         OnCastSpell: OnCastSpellCallback[];

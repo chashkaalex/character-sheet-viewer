@@ -71,6 +71,15 @@ export class LocalAdapter extends DocumentAdapter {
         return { success, error };
     }
 
+    UpdateXp(docId: string, newXp: number, logLine?: string): AdapterResult {
+        const { success, error } = this._applyOp(docId, {
+            type: 'UpdateXp',
+            newXp,
+            ...(logLine ? { logLine } : {})
+        });
+        return { success, error };
+    }
+
     AddStatus(docId: string, statusLine: string): AdapterResult {
         const { success, error } = this._applyOp(docId, { type: 'AddStatus', statusLine });
         return { success, error };

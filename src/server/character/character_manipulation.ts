@@ -21,6 +21,7 @@ import {
   GetSpellData
 } from './spells';
 import { ActionsData, getActionDailyPoolState, NumberAction } from './actions/actions_effects';
+import { formatXpLogLine } from './properties/advancement';
 import { CharacterSession } from './character_session';
 
 /**
@@ -72,6 +73,51 @@ export function GetCharacterRepByDocId(docId: string, forceRefresh = false): Cha
   rep.skillFilter = getSkillFilterPreference(docId);
   rep.spellLayout = getSpellLayoutPreference(docId);
   return rep;
+}
+
+/**
+ * Updates the character's XP in the Advancement section and appends a narrative log entry.
+ */
+export function UpdateXp(
+  docId: string,
+  amount: number,
+  mode: 'add' | 'set' = 'add',
+  comment?: string,
+  dateStr?: string
+): CharacterRep | CharacterError {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount)) {
+    return new CharacterError('Invalid XP amount');
+  }
+
+  const character = GetCharacterByDocId(docId);
+  if (character instanceof CharacterError) {
+    return character;
+  }
+
+  if (!character.advancement) {
+    return new CharacterError('Character sheet does not have an Advancement section');
+  }
+
+  const prevXp = character.advancement.xp;
+  const roundedAmount = Math.trunc(numericAmount);
+  const newXp = mode === 'set'
+    ? Math.max(0, roundedAmount)
+    : Math.max(0, prevXp + roundedAmount);
+
+  const delta = newXp - prevXp;
+  const cleanComment = (comment || '').trim();
+  const shouldLog = mode === 'add' ? (delta !== 0 || cleanComment.length > 0) : (delta !== 0 || cleanComment.length > 0);
+  const logLine = shouldLog
+    ? formatXpLogLine(dateStr || new Date().toISOString().slice(0, 10), delta, cleanComment)
+    : undefined;
+
+  const res = adapter.UpdateXp(docId, newXp, logLine);
+  if (!res.success) {
+    return new CharacterError(`Failed to update XP: ${res.error || 'Unknown error'}`);
+  }
+
+  return GetCharacterRepByDocId(docId);
 }
 
 /**

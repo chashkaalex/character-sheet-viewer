@@ -78,6 +78,7 @@ import {
     OnRecoverManeuversCallback
 } from './manipulation_types';
 import { ApplyEncumbranceEffects, EncumbranceState } from './properties/encumbrance';
+import { CharacterAdvancementState, parseAdvancementSection } from './properties/advancement';
 import { ManeuverEntry, ManeuverLimits, ParseManeuvers } from './maneuvers';
 import './actions/actions_effects';
 
@@ -135,6 +136,7 @@ export class Character implements ICharacter, IPropertyRegistry {
     public partyMembers: string[] = [];
     public quickStatuses: string[] = [];
     public partyNickname: string | null = null;
+    public advancement: CharacterAdvancementState | null = null;
     public manipulationCallbacks = {
         UpdateHp: [] as UpdateHpCallback[],
         OnCastSpell: [] as OnCastSpellCallback[],
@@ -478,6 +480,9 @@ export class Character implements ICharacter, IPropertyRegistry {
 
             // Calculate carrying capacity, total carried weight, and apply D&D 3.5 encumbrance penalties
             ApplyEncumbranceEffects(this);
+
+            // Parse optional Advancement section (after HD / classes are resolved)
+            this.advancement = parseAdvancementSection(this.sectionLines['Advancement'], this.HD);
         } finally {
             setPropertyRegistry(null);
         }

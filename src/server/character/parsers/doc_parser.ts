@@ -29,6 +29,7 @@ export const SECTION_NAMES = [
   'Battle Gear',
   'Possessions',
   'Personal Information',
+  'Advancement',
   'Parties Membership',
   'Domains'
 ];

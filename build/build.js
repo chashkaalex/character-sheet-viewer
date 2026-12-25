@@ -70,6 +70,7 @@ const GAS_ENTRY_FUNCTIONS = [
     'GetCharacterRepByDocId',
     'FlushPendingSync',
     'UpdateHp',
+    'UpdateXp',
     'AddStatusToCharacter',
     'RemoveStatusFromCharacter',
     'RemoveAllStatusesFromCharacter',

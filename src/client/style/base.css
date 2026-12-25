@@ -379,3 +379,195 @@ body {
     min-width: 0;
     max-width: 100%;
 }
+
+/* Advancement Section */
+.advancement-container {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+}
+
+.advancement-tab-badge {
+    display: inline-block;
+    margin-left: 4px;
+    color: #f3c65f;
+    font-weight: bold;
+}
+
+.advancement-ecl-pill,
+.advancement-log-count {
+    font-size: 0.85em;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--background-primary);
+    color: var(--primary-color);
+}
+
+.advancement-levelup-banner {
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #c17f24;
+    background-color: rgba(193, 127, 36, 0.14);
+    color: var(--primary-color);
+    font-size: 0.95em;
+}
+
+.advancement-xp-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.advancement-xp-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--background-primary);
+}
+
+.advancement-xp-label {
+    font-size: 0.78em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.78;
+}
+
+.advancement-xp-value {
+    font-size: 1.35em;
+    font-weight: 700;
+    color: var(--accent-color);
+}
+
+.advancement-xp-remaining {
+    font-size: 0.95em;
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+.advancement-progress-track {
+    width: 100%;
+    height: 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background-color: var(--background-primary);
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+
+.advancement-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-color), #d49b3b);
+    transition: width 0.25s ease;
+}
+
+.advancement-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.advancement-input {
+    min-height: var(--control-height);
+    padding: 6px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--background-primary);
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: 0.95em;
+    box-sizing: border-box;
+}
+
+.advancement-amount-input {
+    width: 170px;
+    flex: 0 1 170px;
+}
+
+.advancement-comment-input {
+    flex: 1 1 240px;
+    min-width: 180px;
+}
+
+.advancement-form-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.advancement-log-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.advancement-log-item {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background-color: var(--background-primary);
+}
+
+.advancement-log-levelup {
+    border-color: #c17f24;
+    background-color: rgba(193, 127, 36, 0.1);
+}
+
+.advancement-log-date {
+    font-size: 0.85em;
+    opacity: 0.78;
+    font-family: monospace;
+}
+
+.advancement-log-amount {
+    font-weight: 700;
+    font-size: 0.92em;
+    padding: 1px 7px;
+    border-radius: 4px;
+}
+
+.advancement-amount-pos {
+    background-color: rgba(31, 122, 61, 0.14);
+    color: #1f7a3d;
+}
+
+.advancement-amount-neg {
+    background-color: rgba(181, 43, 39, 0.12);
+    color: #b52b27;
+}
+
+.advancement-level-badge {
+    font-weight: 700;
+    font-size: 0.88em;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background-color: #c17f24;
+    color: #fff;
+}
+
+.advancement-log-comment,
+.advancement-log-summary,
+.advancement-log-note-text {
+    color: var(--primary-color);
+}
+
+.advancement-log-empty {
+    margin: 6px 0;
+    opacity: 0.75;
+    font-style: italic;
+}

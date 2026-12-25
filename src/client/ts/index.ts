@@ -32,6 +32,7 @@ const globalRegistry: Record<string, any> = {
     moveInventoryItem: Character.moveInventoryItem,
     usePotion: Character.usePotion,
     filterItems: Character.filterItems,
+    submitAdvancementXp: Character.submitAdvancementXp,
 
     // Dashboard
     NewStatus: Dashboard.NewStatus,

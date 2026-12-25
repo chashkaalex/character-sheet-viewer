@@ -10,6 +10,7 @@ import type { ManeuverEntry, ManeuverLimits } from './maneuvers';
 import { GetScriptProperty } from '../services/gdoc_utilities';
 import { APP_VERSION } from './version';
 import { EncumbranceState } from './properties/encumbrance';
+import type { CharacterAdvancementState } from './properties/advancement';
 import { GetEffects, StatusesEffects } from './general_effects';
 import { Armor } from './gear/items/items';
 
@@ -43,6 +44,7 @@ export interface CharacterRep {
   ac: any;
   speed: any;
   encumbrance?: EncumbranceState | null;
+  advancement?: CharacterAdvancementState | null;
   saves: Record<string, any>;
   resistances: string;
   preparedSpells: Record<string, any>;
@@ -141,6 +143,7 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
     ac: character.ac?.state ?? null,
     speed: character.speed?.state ?? null,
     encumbrance: character.encumbrance ?? null,
+    advancement: character.advancement ?? null,
     saves: {},
     resistances: character.resistances,
     preparedSpells: {},
