@@ -36,4 +36,15 @@ describe('Mobile layout quirks: header version row & dashboard overflow preventi
     expect(dashboardCss).toMatch(/\.status-preset-select\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;/);
     expect(responsiveCss).toMatch(/overflow-x:\s*clip;/);
   });
+
+  test('wraps character name and (Race Classes) cleanly onto separate rows when space is tight', () => {
+    const charScript = fs.readFileSync(
+      path.resolve(__dirname, '../../client/ts/character_script.ts'),
+      'utf8'
+    );
+    expect(charScript).toContain('class="character-name-primary"');
+    expect(charScript).toContain('class="character-name-meta"');
+    expect(baseCss).toMatch(/\.header h1\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+    expect(responsiveCss).toMatch(/\.header h1\s*\{[^}]*justify-content:\s*center;/);
+  });
 });

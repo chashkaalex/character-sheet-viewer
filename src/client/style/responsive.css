@@ -5,6 +5,10 @@
         text-align: center;
     }
 
+    .header h1 {
+        justify-content: center;
+    }
+
     .section-titles {
         justify-content: center;
     }

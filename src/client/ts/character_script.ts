@@ -160,18 +160,19 @@ export function onCharacterRepresentation(response) {
   renderServerStatuses(characterRep.statuses || []);
 
   //parsing and rendering
-  // Format: Name, race classname1 classlevel1/classname2 classlevel2 etc.
+  // Format: Name (Race Class Level/...) — wraps meta cleanly onto its own row when space is tight
   const docUrl = `https://docs.google.com/document/d/${characterRep.docId}/edit`;
-  let nameDisplay = `<a href="${docUrl}" target="_blank" rel="noopener noreferrer">${characterRep.name}</a>`;
-
+  const metaParts: string[] = [];
   if (characterRep.race) {
-    nameDisplay += ` ( ${characterRep.race}`;
+    metaParts.push(characterRep.race);
+  }
+  if (characterRep.classes && characterRep.classes.length > 0) {
+    metaParts.push(characterRep.classes.map(c => `${c.name} ${c.level}`).join('/'));
   }
 
-  if (characterRep.classes && characterRep.classes.length > 0) {
-    const classStrings = characterRep.classes.map(c => `${c.name} ${c.level}`);
-    nameDisplay += ` ${classStrings.join('/')}`;
-    nameDisplay += ' )';
+  let nameDisplay = `<span class="character-name-primary"><a href="${docUrl}" target="_blank" rel="noopener noreferrer">${characterRep.name}</a></span>`;
+  if (metaParts.length > 0) {
+    nameDisplay += `<span class="character-name-meta">(${metaParts.join(' ')})</span>`;
   }
 
   document.getElementById('characterName').innerHTML = nameDisplay;

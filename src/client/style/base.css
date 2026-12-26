@@ -136,6 +136,22 @@ body {
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.35em;
+    row-gap: 2px;
+}
+
+.character-name-primary,
+.character-name-meta {
+    max-width: 100%;
+}
+
+.character-name-meta {
+    font-size: 0.88em;
+    font-weight: normal;
+    opacity: 0.92;
 }
 
 .header h1 a {
