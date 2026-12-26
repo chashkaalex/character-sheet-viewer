@@ -277,8 +277,20 @@ describe('Local Character Parsing', () => {
         expect(unarmed!.attackBonus.bonus).toBe(15);
         expect(unarmed!.statsString).toBe('Attack: 15 Damage: 1d3 + 1 Crit. X2');
 
-        // Amulet of Pelor applies +2 saves
-        expect(char.saves.Fort!.effects.some(e => e.status === 'Amulet of Pelor with Maple Leaf')).toBe(true);
+        // Amulet of Pelor with Maple Leaf applies +2 saves, +5 Survival, and +5 Knowledge (nature)
+        expect(char.saves.Fort!.effects.some(e => e.status === 'Amulet of Pelor with Maple Leaf' && e.value === 2)).toBe(true);
+        expect(char.saves.Ref!.effects.some(e => e.status === 'Amulet of Pelor with Maple Leaf' && e.value === 2)).toBe(true);
+        expect(char.saves.Will!.effects.some(e => e.status === 'Amulet of Pelor with Maple Leaf' && e.value === 2)).toBe(true);
+
+        const survivalSkill = char.skills.find(s => s.name === 'Survival');
+        expect(survivalSkill).toBeDefined();
+        expect(survivalSkill!.effects.some(e => e.status === 'Amulet of Pelor with Maple Leaf' && e.value === 5)).toBe(true);
+        expect(survivalSkill!.bonus).toBe(10); // +3 Wis + 5 Amulet + 2 Search synergy
+
+        const knNatureSkill = char.skills.find(s => s.name === 'Knowledge (nature)');
+        expect(knNatureSkill).toBeDefined();
+        expect(knNatureSkill!.effects.some(e => e.status === 'Amulet of Pelor with Maple Leaf' && e.value === 5)).toBe(true);
+        expect(knNatureSkill!.bonus).toBe(char.abilities.Int!.modifier + 5);
 
         // Brooch of Shielding goes to Special
         expect(char.Special.list.some(p => p.status === 'Brooch of Shielding')).toBe(true);

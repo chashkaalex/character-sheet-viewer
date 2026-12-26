@@ -26,7 +26,9 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
   'Amulet of Pelor with Maple Leaf': [
     { status: 'Amulet of Pelor with Maple Leaf', property: 'Fort', modifierType: 'Generic', value: 2 },
     { status: 'Amulet of Pelor with Maple Leaf', property: 'Ref', modifierType: 'Generic', value: 2 },
-    { status: 'Amulet of Pelor with Maple Leaf', property: 'Will', modifierType: 'Generic', value: 2 }
+    { status: 'Amulet of Pelor with Maple Leaf', property: 'Will', modifierType: 'Generic', value: 2 },
+    { status: 'Amulet of Pelor with Maple Leaf', property: 'Survival', modifierType: 'Generic', value: 5 },
+    { status: 'Amulet of Pelor with Maple Leaf', property: 'Knowledge (nature)', modifierType: 'Generic', value: 5 }
   ],
 
   'Kusarigama': [
