@@ -145,6 +145,8 @@
         min-height: 100vh;
         min-height: 100dvh;
         overflow: visible;
+        overflow-x: clip;
+        max-width: 100%;
         box-shadow: none;
     }
 
@@ -152,8 +154,17 @@
         position: sticky;
         top: 0;
         z-index: 500;
-        padding: 8px 12px;
+        padding: 6px 12px 8px;
         gap: 6px;
+    }
+
+    .header-version-row {
+        margin-bottom: -4px;
+    }
+
+    .app-version-badge {
+        font-size: 0.65em;
+        padding: 1px 6px;
     }
 
     .header-top-row {
@@ -278,6 +289,12 @@
     .statuses-header-actions {
         width: 100%;
         justify-content: flex-start;
+    }
+
+    .statuses-header-actions .status-preset-select {
+        flex: 1 1 130px;
+        min-width: 0;
+        max-width: 100%;
     }
 
     .statuses-header-actions .status-preset-select,

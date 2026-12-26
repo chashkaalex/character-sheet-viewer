@@ -229,10 +229,22 @@ body {
 }
 
 /* App Version Badge & Outdated Banner */
+.header-version-row {
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+    margin-bottom: -6px;
+}
+
+.header-version-row:has(.app-version-badge:empty) {
+    display: none;
+}
+
 .header-actions-group {
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-shrink: 0;
 }
 
 .app-version-badge {
@@ -297,7 +309,7 @@ body {
 
 .dashboard-layout {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
     width: 100%;
     flex: 1;
