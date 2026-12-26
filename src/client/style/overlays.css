@@ -1,14 +1,18 @@
 /* Spell popup menu */
 .spell-popup {
-    position: absolute;
+    position: fixed;
     background: var(--background-secondary);
     border: 2px solid var(--border-color);
     border-radius: var(--radius-lg);
     padding: 16px;
     box-shadow: var(--shadow-elevated);
+    box-sizing: border-box;
     z-index: 1000;
     min-width: 300px;
-    max-width: 400px;
+    max-width: min(400px, calc(100vw - 20px));
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
     display: none;
 }
 

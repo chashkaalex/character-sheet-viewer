@@ -284,4 +284,11 @@
     .statuses-header-actions .passed-button {
         min-height: 36px;
     }
+
+    .spell-popup {
+        min-width: 0;
+        width: calc(100vw - 20px);
+        max-width: 400px;
+        padding: 14px;
+    }
 }

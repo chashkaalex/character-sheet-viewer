@@ -805,25 +805,45 @@ export function getCurrentSpellcastingClass() {
   return 'Cleric';
 }
 
-export function positionPopup(popup, targetElement) {
-  const rect = targetElement.getBoundingClientRect();
+export function positionPopup(popup: HTMLElement, targetElement?: HTMLElement | null) {
+  const margin = 10;
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
   const popupRect = popup.getBoundingClientRect();
+  const popupWidth = Math.min(popupRect.width, Math.max(0, viewportWidth - margin * 2));
+  const popupHeight = Math.min(popupRect.height, Math.max(0, viewportHeight - margin * 2));
 
-  // Position popup to the right of the target element, or to the left if not enough space
-  let left = rect.right + 10;
-  if (left + popupRect.width > window.innerWidth) {
-    left = rect.left - popupRect.width - 10;
+  let left: number;
+  let top: number;
+
+  if (!targetElement || viewportWidth <= 640) {
+    // On mobile / narrow viewports, center cleanly inside the viewport
+    left = (viewportWidth - popupWidth) / 2;
+    top = (viewportHeight - popupHeight) / 2;
+  } else {
+    const rect = targetElement.getBoundingClientRect();
+
+    // Prefer right of target, then left of target, otherwise center horizontally
+    if (rect.right + margin + popupWidth <= viewportWidth - margin) {
+      left = rect.right + margin;
+    } else if (rect.left - margin - popupWidth >= margin) {
+      left = rect.left - popupWidth - margin;
+    } else {
+      left = (viewportWidth - popupWidth) / 2;
+    }
+
+    // Position vertically centered with the target element
+    top = rect.top + (rect.height - popupHeight) / 2;
   }
 
-  // Position vertically centered with the target element
-  let top = rect.top + (rect.height - popupRect.height) / 2;
-  if (top < 10) top = 10;
-  if (top + popupRect.height > window.innerHeight - 10) {
-    top = window.innerHeight - popupRect.height - 10;
-  }
+  // Always clamp strictly inside the viewport bounds
+  const maxLeft = Math.max(margin, viewportWidth - popupWidth - margin);
+  const maxTop = Math.max(margin, viewportHeight - popupHeight - margin);
+  left = Math.min(Math.max(left, margin), maxLeft);
+  top = Math.min(Math.max(top, margin), maxTop);
 
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
+  popup.style.left = `${Math.round(left)}px`;
+  popup.style.top = `${Math.round(top)}px`;
 }
 
 export function hideSpellPopup() {
