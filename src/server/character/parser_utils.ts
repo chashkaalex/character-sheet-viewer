@@ -79,3 +79,37 @@ export function sanitizeDbLink(rawLink?: string | null): string | null {
 export function normalizeQuotes(str: string): string {
   return str.replace(/[\u2018\u2019]/g, '\'').replace(/[\u201C\u201D]/g, '"');
 }
+
+/**
+ * Non-standard line break characters that can appear in Google Docs or pasted text:
+ * - \u000b (Vertical Tab — Google Docs Shift+Enter in Docs REST API)
+ * - \r     (Carriage Return — DocumentApp's representation of Shift+Enter, or literal CR)
+ * - \u000c (Form Feed)
+ * - \u0085 (NEL — Next Line)
+ * - \u2028 (Unicode Line Separator)
+ * - \u2029 (Unicode Paragraph Separator)
+ */
+export const NON_STANDARD_LINE_BREAKS: readonly string[] = [
+  String.fromCharCode(0x0b),
+  '\r',
+  String.fromCharCode(0x0c),
+  '\u0085',
+  '\u2028',
+  '\u2029'
+];
+
+const LINE_BREAK_SPLIT_REGEX = new RegExp(`[\\n${NON_STANDARD_LINE_BREAKS.join('')}]+`);
+
+/**
+ * Returns true if `text` contains any non-standard line break (soft return, CR, FF, NEL, LS, PS).
+ */
+export function hasNonStandardLineBreak(text: string): boolean {
+  return NON_STANDARD_LINE_BREAKS.some(ch => text.includes(ch));
+}
+
+/**
+ * Splits `text` on standard newlines (\n) as well as all non-standard Unicode line breaks.
+ */
+export function splitLines(text: string): string[] {
+  return text.split(LINE_BREAK_SPLIT_REGEX);
+}

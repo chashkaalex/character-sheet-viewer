@@ -1,4 +1,10 @@
-import { GetLineThatContainsOneOfTheseTokens, GetParenthesesContent } from '../character/parser_utils';
+import {
+    GetLineThatContainsOneOfTheseTokens,
+    GetParenthesesContent,
+    NON_STANDARD_LINE_BREAKS,
+    hasNonStandardLineBreak,
+    splitLines
+} from '../character/parser_utils';
 import { SECTION_NAMES, IsSectionLine, ParsePreparedSpellsStructure } from '../character/parsers/doc_parser';
 import { AdapterResult } from '../character/common_types';
 import type { ApplyLevelUpPayload } from '../character/level_up';
@@ -401,10 +407,14 @@ export function ParseGDocToRawLines(docId: string): string[] {
     return ReadDoc(docId, initialDoc => {
         let doc = initialDoc;
         let body = doc.getBody();
-        if (body.getText().includes('\u000b')) {
+        if (hasNonStandardLineBreak(body.getText())) {
             doc.saveAndClose();
             ResetDocSession(docId);
-            ReplaceSoftWithHardReturns(docId);
+            try {
+                ReplaceSoftWithHardReturns(docId);
+            } catch (e) {
+                console.warn(`[GDocUtilities] ReplaceSoftWithHardReturns failed for ${docId}:`, e);
+            }
             doc = ReadDoc(docId, d => d);
             body = doc.getBody();
         }
@@ -413,34 +423,40 @@ export function ParseGDocToRawLines(docId: string): string[] {
         const rawLines: string[] = [];
         paragraphs.forEach(paragraph => {
             // if it is a list item, get the text and strikethrough
-            let text = paragraph.getText().trim();
+            const rawText = paragraph.getText();
             if (paragraph.getType() === DocumentApp.ElementType.LIST_ITEM) {
                 const listItem = paragraph.asListItem();
-                if (text === '') {
-                    text = '[o]';
-                } else if (listItem.editAsText().isStrikethrough(0)) { // check if the first character is strikethrough
-                    text = '[x]' + text;
+                if (rawText.trim() === '') {
+                    rawLines.push('[o]');
+                    return;
                 }
+                const isStruck = listItem.editAsText().isStrikethrough(0); // check if the first character is strikethrough
+                splitLines(rawText)
+                    .map(part => part.trim())
+                    .filter(Boolean)
+                    .forEach(part => rawLines.push(isStruck ? '[x]' + part : part));
+                return;
             }
-            if (text !== '') {
-                rawLines.push(text);
-            }
+            splitLines(rawText)
+                .map(part => part.trim())
+                .filter(Boolean)
+                .forEach(part => rawLines.push(part));
         });
         return rawLines;
     });
 }
 
 export function ReplaceSoftWithHardReturns(docId: string): void {
-    // Use the advanced Docs service to perform a batch update
-    const requests = [{
+    // Use the advanced Docs service to perform a single batch update replacing all non-standard line breaks
+    const requests = NON_STANDARD_LINE_BREAKS.map(ch => ({
         replaceAllText: {
             replaceText: '\n', // This will be interpreted as a hard return
             containsText: {
-                text: '\u000b',  // The Unicode for a soft return (vertical tab)
+                text: ch,
                 matchCase: true
             }
         }
-    }];
+    }));
 
     // Execute the request
     // @ts-ignore - Docs is a global available via advanced services

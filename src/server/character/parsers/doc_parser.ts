@@ -6,7 +6,7 @@ import {
   PreparedSpellEntry,
   SpellValidatorFn
 } from '../common_types';
-import { GetFirstNumberFromALine } from '../parser_utils';
+import { GetFirstNumberFromALine, splitLines } from '../parser_utils';
 
 export const SECTION_NAMES = [
   'Statuses',
@@ -40,8 +40,7 @@ export const MUST_HAVE_SECTION_NAMES = [
   'Special Abilities',
   'Racial Traits',
   'Bonus Abilities',
-  'Skills',
-  'Personal Information'
+  'Skills'
 ];
 
 /**
@@ -141,14 +140,19 @@ export function ParseDocLines(lines: string[]): ParseDocResult {
 
   let currentSection: string | null = null;
 
-  // Normalize typographic curly symbols to standard ASCII
-  const normalizedLines = lines.map(line => {
-    let cleaned = line.replace(/[\u2018\u2019]/g, '\'');
-    cleaned = cleaned.replace(/[\u201c\u201d]/g, '"');
-    cleaned = cleaned.replace(/[\u2013\u2014]/g, '-');
-    cleaned = cleaned.replace(/[\u00a0\u2007\u202f]/g, ' ');
-    return cleaned;
-  });
+  // Split any embedded line breaks / soft returns and normalize typographic + invisible characters
+  const normalizedLines = lines
+    .flatMap(line => splitLines(line))
+    .map(line => {
+      let cleaned = line.replace(/[\u2018\u2019]/g, '\'');
+      cleaned = cleaned.replace(/[\u201c\u201d]/g, '"');
+      cleaned = cleaned.replace(/[\u2013\u2014]/g, '-');
+      cleaned = cleaned.replace(/[\u00a0\u2007\u202f]/g, ' ');
+      // Strip invisible zero-width, soft-hyphen, BOM, and BiDi directional control characters
+      cleaned = cleaned.replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '');
+      return cleaned;
+    })
+    .filter(line => line.trim() !== '');
 
   // Single-pass iteration
   for (const line of normalizedLines) {
