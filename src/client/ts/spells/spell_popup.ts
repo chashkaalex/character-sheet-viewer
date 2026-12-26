@@ -805,25 +805,39 @@ export function getCurrentSpellcastingClass() {
   return 'Cleric';
 }
 
+let activePopupResizeHandler: (() => void) | null = null;
+
+function clearPopupResizeListener() {
+  if (activePopupResizeHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+    window.removeEventListener('resize', activePopupResizeHandler);
+    window.removeEventListener('orientationchange', activePopupResizeHandler);
+  }
+  activePopupResizeHandler = null;
+}
+
 export function positionPopup(popup: HTMLElement, targetElement?: HTMLElement | null) {
-  const margin = 10;
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-  const popupRect = popup.getBoundingClientRect();
-  const popupWidth = Math.min(popupRect.width, Math.max(0, viewportWidth - margin * 2));
-  const popupHeight = Math.min(popupRect.height, Math.max(0, viewportHeight - margin * 2));
+  const applyPosition = () => {
+    const margin = 10;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
 
-  let left: number;
-  let top: number;
+    // On mobile viewports (portrait or landscape) or when no target is given,
+    // use CSS viewport centering so orientation changes and dynamic content stay centered.
+    if (!targetElement || viewportWidth <= 640 || viewportHeight <= 500) {
+      popup.style.left = '50%';
+      popup.style.top = '50%';
+      popup.style.transform = 'translate(-50%, -50%)';
+      return;
+    }
 
-  if (!targetElement || viewportWidth <= 640) {
-    // On mobile / narrow viewports, center cleanly inside the viewport
-    left = (viewportWidth - popupWidth) / 2;
-    top = (viewportHeight - popupHeight) / 2;
-  } else {
+    popup.style.transform = '';
+    const popupRect = popup.getBoundingClientRect();
+    const popupWidth = Math.min(popupRect.width, Math.max(0, viewportWidth - margin * 2));
+    const popupHeight = Math.min(popupRect.height, Math.max(0, viewportHeight - margin * 2));
     const rect = targetElement.getBoundingClientRect();
 
     // Prefer right of target, then left of target, otherwise center horizontally
+    let left: number;
     if (rect.right + margin + popupWidth <= viewportWidth - margin) {
       left = rect.right + margin;
     } else if (rect.left - margin - popupWidth >= margin) {
@@ -833,20 +847,30 @@ export function positionPopup(popup: HTMLElement, targetElement?: HTMLElement | 
     }
 
     // Position vertically centered with the target element
-    top = rect.top + (rect.height - popupHeight) / 2;
+    let top = rect.top + (rect.height - popupHeight) / 2;
+
+    // Always clamp strictly inside the viewport bounds
+    const maxLeft = Math.max(margin, viewportWidth - popupWidth - margin);
+    const maxTop = Math.max(margin, viewportHeight - popupHeight - margin);
+    left = Math.min(Math.max(left, margin), maxLeft);
+    top = Math.min(Math.max(top, margin), maxTop);
+
+    popup.style.left = `${Math.round(left)}px`;
+    popup.style.top = `${Math.round(top)}px`;
+  };
+
+  applyPosition();
+
+  clearPopupResizeListener();
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    activePopupResizeHandler = applyPosition;
+    window.addEventListener('resize', activePopupResizeHandler);
+    window.addEventListener('orientationchange', activePopupResizeHandler);
   }
-
-  // Always clamp strictly inside the viewport bounds
-  const maxLeft = Math.max(margin, viewportWidth - popupWidth - margin);
-  const maxTop = Math.max(margin, viewportHeight - popupHeight - margin);
-  left = Math.min(Math.max(left, margin), maxLeft);
-  top = Math.min(Math.max(top, margin), maxTop);
-
-  popup.style.left = `${Math.round(left)}px`;
-  popup.style.top = `${Math.round(top)}px`;
 }
 
 export function hideSpellPopup() {
+  clearPopupResizeListener();
   const overlay = document.querySelector('.spell-popup-overlay');
   const popup = document.querySelector('.spell-popup');
 

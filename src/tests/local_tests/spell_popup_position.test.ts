@@ -15,38 +15,58 @@ function createMockElement(rect: Partial<DOMRect>): HTMLElement {
     toJSON: () => ({})
   };
   return {
-    style: { left: '', top: '' },
+    style: { left: '', top: '', transform: '' },
     getBoundingClientRect: () => fullRect
   } as unknown as HTMLElement;
 }
 
 describe('Issue #4: Spell confirmation popup positioning & mobile viewport clamping', () => {
   const originalWindow = (global as any).window;
+  let listeners: Record<string, Array<() => void>> = {};
 
   function setViewport(width: number, height: number) {
     (global as any).window = {
       ...(originalWindow || {}),
       innerWidth: width,
-      innerHeight: height
+      innerHeight: height,
+      addEventListener: (event: string, fn: () => void) => {
+        if (!listeners[event]) listeners[event] = [];
+        listeners[event].push(fn);
+      },
+      removeEventListener: (event: string, fn: () => void) => {
+        if (!listeners[event]) return;
+        listeners[event] = listeners[event].filter(h => h !== fn);
+      }
     };
   }
+
+  beforeEach(() => {
+    listeners = {};
+  });
 
   afterEach(() => {
     (global as any).window = originalWindow;
   });
 
-  test('centers popup cleanly inside narrow Android viewport (360x740) instead of pushing left off-screen', () => {
+  test('uses CSS viewport centering on Android portrait (360x740) and stays centered on landscape rotation (740x360)', () => {
     setViewport(360, 740);
     const popup = createMockElement({ width: 340, height: 320 });
     const target = createMockElement({ left: 80, right: 200, top: 400, bottom: 440, width: 120, height: 40 });
 
     positionPopup(popup, target);
 
-    const left = parseInt(popup.style.left, 10);
-    const top = parseInt(popup.style.top, 10);
-    expect(left).toBe(10);
-    expect(left + 340).toBeLessThanOrEqual(350);
-    expect(top).toBe(210);
+    expect(popup.style.left).toBe('50%');
+    expect(popup.style.top).toBe('50%');
+    expect(popup.style.transform).toBe('translate(-50%, -50%)');
+
+    // Simulate rotating phone from portrait (360x740) to landscape (740x360)
+    (global as any).window.innerWidth = 740;
+    (global as any).window.innerHeight = 360;
+    (listeners['resize'] || []).forEach(fn => fn());
+
+    expect(popup.style.left).toBe('50%');
+    expect(popup.style.top).toBe('50%');
+    expect(popup.style.transform).toBe('translate(-50%, -50%)');
   });
 
   test('falls back to horizontal centering on tablet (700x900) when neither right nor left has space', () => {
@@ -57,6 +77,7 @@ describe('Issue #4: Spell confirmation popup positioning & mobile viewport clamp
     positionPopup(popup, target);
 
     const left = parseInt(popup.style.left, 10);
+    expect(popup.style.transform).toBe('');
     expect(left).toBe(170);
     expect(left).toBeGreaterThanOrEqual(10);
     expect(left + 360).toBeLessThanOrEqual(690);
