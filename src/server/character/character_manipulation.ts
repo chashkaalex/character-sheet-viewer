@@ -3,7 +3,7 @@ import { SpellSlotData } from './common_types';
 import { CharacterRep, getCharacterRep } from './character_rep';
 import { CombatLifecycleHelpers } from './manipulation_types';
 import { ManeuverStateUpdate } from './maneuvers';
-import { getPinnedSpecialAttack, getSkillFilterPreference, getSpellLayoutPreference } from './character_preferences';
+import { getCharacterPreferences } from './character_preferences';
 import { getStatusesRemovedBy } from './state/conditions';
 import { adapter } from './adapter_selector';
 import { getRollService } from '../services/roll_service';
@@ -75,9 +75,11 @@ export function GetCharacterRepByDocId(docId: string, forceRefresh = false): Cha
 
   const rep = getCharacterRep(currentCharacter);
   rep.hasPendingSync = adapter.HasPendingSync(docId);
-  rep.pinnedSpecialAttack = getPinnedSpecialAttack(docId);
-  rep.skillFilter = getSkillFilterPreference(docId);
-  rep.spellLayout = getSpellLayoutPreference(docId);
+  const prefs = getCharacterPreferences(docId);
+  rep.pinnedSpecialAttack = prefs.pinnedSpecialAttack;
+  rep.skillFilter = prefs.skillFilter;
+  rep.spellLayout = prefs.spellLayout;
+  rep.quickActions = prefs.quickActions;
   return rep;
 }
 

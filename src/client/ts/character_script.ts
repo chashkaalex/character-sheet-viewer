@@ -1,6 +1,7 @@
 import { characterRep, setCharacterRep } from './state';
 import { populateWeaponDropdown, populateSpecialAttackDropdown, RemoveStatus, updateAttacksOfOpportunityDisplay } from './dashboard_script';
 import { PrepareSpellsUI } from './spells_script';
+import { renderQuickActionsUI } from './dashboard/quick_actions';
 import { startPartyStatusListener } from './party_sync_listener';
 import { APP_VERSION as CLIENT_APP_VERSION } from '../../server/character/version';
 import { renderRoundActionsUI } from './round_actions';
@@ -321,6 +322,7 @@ export function onCharacterRepresentation(response) {
 
   //populate spells
   PrepareSpellsUI();
+  renderQuickActionsUI();
 
   //populate inventory
   populateInventory();

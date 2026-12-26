@@ -29,6 +29,10 @@ interface Window {
   onTwfToggle: (checkbox: HTMLInputElement) => void;
   onSpecialAttackChange: () => void;
   toggleFavoriteSpecialAttack: () => void;
+  onQuickActionAddSelected: (selectEl: HTMLSelectElement) => void;
+  triggerQuickAction: (index: number, buttonEl: HTMLElement) => void;
+  removeQuickActionAt: (index: number) => void;
+  toggleQuickActionPin: (kind: 'action' | 'spell', primary: string, secondary?: string, level?: string) => void;
   showPartyModal: () => void;
   closePartyModal: () => void;
   toggleActionSlot: (slot: 'standard' | 'move' | 'swift' | '5-foot-step') => void;

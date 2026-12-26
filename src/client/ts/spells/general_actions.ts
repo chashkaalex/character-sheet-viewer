@@ -2,6 +2,7 @@ import { characterRep } from '../state';
 import { onCharacterRepresentation, addTooltip } from '../character_script';
 import { checkActionCostWithPrompt, consumeActionCost, ActionCostType } from '../round_actions';
 import { positionPopup, hideSpellPopup, getCurrentSlotData } from './spell_popup';
+import { isQuickActionPinned } from '../dashboard/quick_actions';
 
 let activeActionCategoryTab: string | null = null;
 
@@ -213,8 +214,12 @@ export function renderGeneralActionsUI() {
       const modHtml = modInfo
         ? ` <span class="action-slot-mod" data-action-mod="${actionName}">${modText}</span>`
         : '';
+      const isPinned = isQuickActionPinned({ kind: 'action', name: actionName });
+      const escapedJsAction = actionName.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+      const pinTitle = isPinned ? 'Remove from Quick Actions' : 'Pin to Dashboard Quick Actions';
+      const pinBtnHtml = `<button type="button" class="quick-pin-btn${isPinned ? ' pinned' : ''}" title="${pinTitle}" aria-label="${pinTitle}" onclick="event.stopPropagation(); toggleQuickActionPin('action', '${escapedJsAction}')">${isPinned ? '★' : '☆'}</button>`;
 
-      panelsHtml += `<div class="spell-slot ${slotClass} ${usedClass}${invalidClass}" data-level="actions" data-slot="${globalSlotIndex++}" data-spell="${actionName}" data-used="${isActionActive}" data-valid="${isSlotValid}" data-class="Actions" data-preparation="Actions" data-category="${section.category}" title="${actionName}">${actionName}${modHtml}</div>`;
+      panelsHtml += `<div class="spell-slot has-quick-pin ${slotClass} ${usedClass}${invalidClass}" data-level="actions" data-slot="${globalSlotIndex++}" data-spell="${actionName}" data-used="${isActionActive}" data-valid="${isSlotValid}" data-class="Actions" data-preparation="Actions" data-category="${section.category}" title="${actionName}">${pinBtnHtml}${actionName}${modHtml}</div>`;
     });
 
     panelsHtml += `

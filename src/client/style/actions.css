@@ -312,6 +312,7 @@
 }
 
 .spell-slot {
+    position: relative;
     min-width: 44px;
     width: auto;
     max-width: 150px;
@@ -333,6 +334,10 @@
     word-wrap: break-word;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.spell-slot.has-quick-pin {
+    padding-right: 22px;
 }
 
 .spell-slot.empty {

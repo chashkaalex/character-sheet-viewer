@@ -26,12 +26,17 @@
 @media (min-width: 1100px) {
     .dashboard-layout {
         grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
-        grid-template-rows: auto 1fr;
+        grid-template-rows: auto auto 1fr;
         grid-template-areas:
             "hp controls"
+            "quick-actions quick-actions"
             "combat statuses";
         align-items: stretch;
         gap: 16px;
+    }
+
+    .dashboard-quick-actions-area {
+        grid-area: quick-actions;
     }
 
     .dashboard-hp-area {
@@ -200,10 +205,15 @@
     }
 
     .hp-container,
+    .quick-actions-card,
     .stat-group,
     .weapon-section,
     .special-attack-section {
         padding: 10px;
+    }
+
+    .quick-action-add-select {
+        flex: 1 1 150px;
     }
 
     .hp-container {

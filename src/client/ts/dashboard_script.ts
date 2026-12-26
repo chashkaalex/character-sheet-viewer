@@ -8,6 +8,7 @@ export * from './dashboard/special_attacks';
 export * from './dashboard/combat';
 export * from './dashboard/statuses';
 export * from './dashboard/hp';
+export * from './dashboard/quick_actions';
 
 export function refreshCharacterData() {
   if (!characterRep) return;

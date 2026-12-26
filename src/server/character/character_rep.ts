@@ -13,6 +13,7 @@ import { EncumbranceState } from './properties/encumbrance';
 import type { CharacterAdvancementState } from './properties/advancement';
 import { GetEffects, StatusesEffects } from './general_effects';
 import { Armor } from './gear/items/items';
+import type { QuickActionEntry } from './character_preferences';
 
 /**
  * Character representation for the client.
@@ -24,6 +25,7 @@ export interface CharacterRep {
   pinnedSpecialAttack?: string | null;
   skillFilter?: 'all' | 'trained' | 'active' | null;
   spellLayout?: 'tabs' | 'list' | null;
+  quickActions?: QuickActionEntry[];
   mutationMessage?: string;
   parseWarnings: string[];
   parseErrors: string[];

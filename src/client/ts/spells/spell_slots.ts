@@ -3,6 +3,17 @@ import { onCharacterRepresentation, addTooltip } from '../character_script';
 import { SpellSlotData } from '../../../server/character/common_types';
 import { showSpellPopup, hideSpellPopup } from './spell_popup';
 import { renderGeneralActionsUI, showNumberActionPopup, showMovePopup, hideMovePopup, hideManeuverPopup } from './general_actions';
+import { isQuickActionPinned } from '../dashboard/quick_actions';
+
+function renderSpellPinButton(casterClass: string, spellName: string, level: string | number): string {
+  if (!spellName) return '';
+  const isPinned = isQuickActionPinned({ kind: 'spell', casterClass, spellName, level: String(level) });
+  const escapedClass = String(casterClass).replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+  const escapedSpell = String(spellName).replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+  const escapedLevel = String(level).replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+  const pinTitle = isPinned ? 'Remove from Quick Actions' : 'Pin to Dashboard Quick Actions';
+  return `<button type="button" class="quick-pin-btn${isPinned ? ' pinned' : ''}" title="${pinTitle}" aria-label="${pinTitle}" onclick="event.stopPropagation(); toggleQuickActionPin('spell', '${escapedClass}', '${escapedSpell}', '${escapedLevel}')">${isPinned ? '★' : '☆'}</button>`;
+}
 
 export type SpellLayoutMode = 'tabs' | 'list';
 const VALID_SPELL_LAYOUTS = new Set<SpellLayoutMode>(['tabs', 'list']);
@@ -207,7 +218,8 @@ export function renderSpellSlots(
             : '';
           const usedClass = noSlotsLeft ? 'used' : '';
           const invalidClass = !isValid ? 'invalid' : '';
-          return `<div class="spell-slot filled ${usedClass} ${invalidClass}" data-level="${level}" data-slot="${idx}" data-spell="${spellName}" data-used="${noSlotsLeft}" data-valid="${isValid}" data-class="${className}" data-preparation="Spontaneous" title="${spellName}">${spellName}${dcHtml}</div>`;
+          const pinBtnHtml = renderSpellPinButton(className, spellName, level);
+          return `<div class="spell-slot has-quick-pin filled ${usedClass} ${invalidClass}" data-level="${level}" data-slot="${idx}" data-spell="${spellName}" data-used="${noSlotsLeft}" data-valid="${isValid}" data-class="${className}" data-preparation="Spontaneous" title="${spellName}">${pinBtnHtml}${spellName}${dcHtml}</div>`;
         }).join('');
 
         renderedLevels.push({
@@ -263,8 +275,9 @@ export function renderSpellSlots(
           const dcHtml = (!isEmpty && !isSpontaneousEmpty && saveDc !== null)
             ? ` <span class="action-slot-mod" data-save-dc-tooltip="${saveDcString.replace(/"/g, '&quot;')}" title="${saveDcString.replace(/"/g, '&quot;')}">DC ${saveDc}</span>`
             : '';
-          const displayText = (isEmpty || isSpontaneousEmpty) ? '' : `${spellName}${dcHtml}`;
-          return `<div class="spell-slot ${slotClass} ${usedClass} ${invalidClass}" data-level="${level}" data-slot="${index}" data-spell="${spellName}" data-used="${isUsed}" data-valid="${isValid}" data-class="${className}" data-preparation="${preparation}" title="${spellName || 'Empty slot'}">${displayText}</div>`;
+          const displayText = (isEmpty || isSpontaneousEmpty) ? '' : `${renderSpellPinButton(className, spellName, level)}${spellName}${dcHtml}`;
+          const pinClass = (!isEmpty && !isSpontaneousEmpty && spellName) ? ' has-quick-pin' : '';
+          return `<div class="spell-slot ${slotClass} ${usedClass} ${invalidClass}${pinClass}" data-level="${level}" data-slot="${index}" data-spell="${spellName}" data-used="${isUsed}" data-valid="${isValid}" data-class="${className}" data-preparation="${preparation}" title="${spellName || 'Empty slot'}">${displayText}</div>`;
         }).join('');
 
         const domainSlotsHtml = hasDomainSlot ? (() => {
@@ -299,10 +312,11 @@ export function renderSpellSlots(
             const domainDcHtml = (!isEmpty && domainSaveDc !== null)
               ? ` <span class="action-slot-mod" data-save-dc-tooltip="${domainSaveDcString.replace(/"/g, '&quot;')}" title="${domainSaveDcString.replace(/"/g, '&quot;')}">DC ${domainSaveDc}</span>`
               : '';
-            const domainDisplayText = isEmpty ? '' : `${domainSpellName}${domainDcHtml}`;
+            const domainDisplayText = isEmpty ? '' : `${renderSpellPinButton(className, domainSpellName, level)}${domainSpellName}${domainDcHtml}`;
+            const domainPinClass = (!isEmpty && domainSpellName) ? ' has-quick-pin' : '';
             domainHtml += `
               <div class="spell-slot-separator"></div>
-              <div class="spell-slot domain-slot ${domainSlotClass} ${domainUsedClass} ${domainInvalidClass}" data-level="${level}" data-slot="${d}" data-spell="${domainSpellName}" data-used="${domainIsUsed}" data-valid="${domainIsValid}" data-class="${className}" data-preparation="${preparation}" title="${domainSpellName || 'Empty domain slot'}">${domainDisplayText}</div>
+              <div class="spell-slot domain-slot ${domainSlotClass} ${domainUsedClass} ${domainInvalidClass}${domainPinClass}" data-level="${level}" data-slot="${d}" data-spell="${domainSpellName}" data-used="${domainIsUsed}" data-valid="${domainIsValid}" data-class="${className}" data-preparation="${preparation}" title="${domainSpellName || 'Empty domain slot'}">${domainDisplayText}</div>
             `;
           }
           return domainHtml;
@@ -406,6 +420,7 @@ export function initializeSpellSlotHandlers() {
   // Add click handlers to all spell slots
   document.addEventListener('click', function (event) {
     if (!(event.target instanceof HTMLElement)) return;
+    if (event.target.closest('.quick-pin-btn')) return;
     const target = event.target.closest('.spell-slot') as HTMLElement | null;
     if (target) {
       event.preventDefault();
@@ -445,7 +460,7 @@ export function initializeSpellSlotHandlers() {
   // Close popup when clicking outside
   document.addEventListener('click', function (event) {
     if (!(event.target instanceof HTMLElement)) return;
-    if (!event.target.closest('.spell-popup') && !event.target.closest('#movePopup') && !event.target.closest('.maneuver-card') && !event.target.classList.contains('spell-slot')) {
+    if (!event.target.closest('.spell-popup') && !event.target.closest('#movePopup') && !event.target.closest('.maneuver-card') && !event.target.closest('.quick-action-trigger') && !event.target.closest('.quick-pin-btn') && !event.target.classList.contains('spell-slot')) {
       hideSpellPopup();
       hideMovePopup();
       hideManeuverPopup();

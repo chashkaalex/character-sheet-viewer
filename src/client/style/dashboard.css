@@ -1037,3 +1037,171 @@ meter.hp-state-dead::-webkit-meter-bar {
     opacity: 0.4;
     cursor: default;
 }
+
+/* Dashboard Quick Actions Card */
+.quick-actions-card {
+    border: 2px solid var(--border-color);
+    background-color: var(--background-secondary);
+    padding: 10px 14px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.quick-actions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.quick-actions-title {
+    font-weight: bold;
+    color: var(--primary-color);
+    font-size: 0.95em;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.quick-action-add-select {
+    height: 30px;
+    padding: 2px 8px;
+    font-size: 0.88em;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.quick-actions-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.quick-actions-empty {
+    font-size: 0.86em;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.quick-action-pill {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--background-primary);
+    overflow: hidden;
+    max-width: 100%;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.quick-action-pill:hover {
+    border-color: var(--accent-color);
+}
+
+.quick-action-pill.quick-action-spell {
+    border-color: rgba(139, 107, 62, 0.7);
+}
+
+.quick-action-pill.quick-action-active {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 1px var(--accent-color);
+}
+
+.quick-action-pill.quick-action-disabled {
+    opacity: 0.55;
+}
+
+.quick-action-trigger {
+    background: transparent;
+    border: none;
+    color: var(--text-color);
+    font-family: inherit;
+    font-size: 0.92em;
+    font-weight: 600;
+    padding: 5px 10px;
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.quick-action-trigger:hover:not(:disabled) {
+    background-color: var(--header-bg);
+    color: var(--header-text);
+}
+
+.quick-action-trigger:disabled {
+    cursor: not-allowed;
+}
+
+.quick-action-badge {
+    font-size: 0.78em;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background-color: rgba(139, 107, 62, 0.18);
+    color: var(--primary-color);
+    white-space: nowrap;
+}
+
+.quick-action-trigger:hover:not(:disabled) .quick-action-badge {
+    background-color: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.quick-action-remove {
+    background: transparent;
+    border: none;
+    border-left: 1px solid rgba(139, 107, 62, 0.25);
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0 7px;
+    font-size: 0.85em;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.quick-action-remove:hover {
+    background-color: rgba(181, 43, 39, 0.14);
+    color: var(--danger-color);
+}
+
+/* Star pin toggle inside Actions / Spells cards */
+.quick-pin-btn {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.9em;
+    line-height: 1;
+    padding: 2px 4px;
+    opacity: 0.55;
+    z-index: 2;
+    transition: opacity 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.quick-pin-btn:hover {
+    opacity: 1;
+    transform: scale(1.12);
+}
+
+.quick-pin-btn.pinned {
+    opacity: 1;
+    color: #eab308;
+}

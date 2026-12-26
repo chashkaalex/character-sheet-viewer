@@ -99,6 +99,19 @@
             </div>
           </div>
 
+          <div class="dashboard-quick-actions-area">
+            <div class="quick-actions-card">
+              <div class="quick-actions-header">
+                <span class="quick-actions-title">Quick Actions</span>
+                <select id="quickActionAddSelect" class="status-preset-select quick-action-add-select"
+                  onchange="onQuickActionAddSelected(this)" aria-label="Pin a Quick Action or Spell">
+                  <option value="">+ Pin Action / Spell...</option>
+                </select>
+              </div>
+              <div id="quickActionsList" class="quick-actions-list"></div>
+            </div>
+          </div>
+
           <div class="dashboard-combat-area">
             <div class="stats-container">
             <div class="stat-group">

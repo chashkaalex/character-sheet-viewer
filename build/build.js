@@ -94,7 +94,8 @@ const GAS_ENTRY_FUNCTIONS = [
     'UsePotion',
     'SetPinnedSpecialAttack',
     'SetSkillFilterPreference',
-    'SetSpellLayoutPreference'
+    'SetSpellLayoutPreference',
+    'SetQuickActionsPreference'
 ];
 
 try {
