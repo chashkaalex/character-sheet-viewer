@@ -1,7 +1,7 @@
 import { QueuedDocOpPayload } from '../../db/character_cache_types';
 import { ClassesData } from '../classes_data/classes_general_data';
 import { AdapterResult } from './common_types';
-import type { ApplyLevelUpPayload } from './level_up';
+import type { ApplyLevelUpPayload, PreparedSpellSlotTarget } from './level_up';
 import { ExtractManeuverFromLine, FormatManeuverLineWithState, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
 import { GetFirstNumberFromALine, normalizeQuotes } from './parser_utils';
@@ -323,6 +323,17 @@ function mutateReplenishSpontaneousSlots(lines: string[], casterClass: string): 
   return { success: true, lines, changed };
 }
 
+function matchesItemLineExact(rawLine: string, itemName: string): boolean {
+  const cleanTarget = itemName.trim().toLowerCase();
+  if (!cleanTarget) return false;
+  const trimmed = rawLine.trim();
+  if (trimmed.toLowerCase() === cleanTarget) return true;
+  const withoutPreferred = trimmed.replace(/^\[\*\]\s*/, '');
+  if (withoutPreferred.toLowerCase() === cleanTarget) return true;
+  const basePart = withoutPreferred.split('(')[0].split(/\s+x\s+/i)[0].trim().toLowerCase();
+  return basePart === cleanTarget;
+}
+
 function mutateMoveItem(
   lines: string[],
   itemName: string,
@@ -339,9 +350,19 @@ function mutateMoveItem(
   for (let i = fromIdx + 1; i < lines.length; i++) {
     const line = lines[i].trim();
     if (IsSectionLine(line)) break;
-    if (line.toLowerCase().includes(itemName.toLowerCase())) {
+    if (matchesItemLineExact(line, itemName)) {
       itemIdx = i;
       break;
+    }
+  }
+  if (itemIdx === -1) {
+    for (let i = fromIdx + 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (IsSectionLine(line)) break;
+      if (line.toLowerCase().includes(itemName.toLowerCase())) {
+        itemIdx = i;
+        break;
+      }
     }
   }
 
@@ -625,12 +646,125 @@ function mutateApplyLevelUp(lines: string[], payload: ApplyLevelUpPayload): Line
     }
   }
 
+  // 6b. Expand Prepared Spells slot lines (appending '[o]' for newly unlocked slots/levels)
+  if (payload.preparedSlotTargets && payload.preparedSlotTargets.length > 0) {
+    expandPreparedSpellSlotsInLines(lines, payload.preparedSlotTargets);
+  }
+
   // 7. Append Level N decision log entry to Advancement: (if present)
   if (payload.advancementLogLine) {
     insertAtEndOfSection(lines, ['Advancement'], [payload.advancementLogLine]);
   }
 
   return { success: true, lines, changed: true };
+}
+
+function normalizePreparedLevelHeaderKey(rawHeader: string): string | null {
+  const clean = rawHeader.trim();
+  if (!clean.toLowerCase().startsWith('level')) return null;
+  const num = GetFirstNumberFromALine(clean);
+  if (num === null) return null;
+  return clean.toLowerCase().includes('domain') ? `${num} - domain` : String(num);
+}
+
+function expandPreparedSpellSlotsInLines(
+  lines: string[],
+  targets: readonly PreparedSpellSlotTarget[]
+): void {
+  if (!findSectionRange(lines, ['Prepared Spells'])) {
+    return;
+  }
+
+  const grouped = new Map<string, PreparedSpellSlotTarget[]>();
+  for (const t of targets) {
+    if (!grouped.has(t.casterClass)) {
+      grouped.set(t.casterClass, []);
+    }
+    grouped.get(t.casterClass)!.push(t);
+  }
+
+  for (const [casterClass, classTargets] of grouped.entries()) {
+    let prepRange = findSectionRange(lines, ['Prepared Spells']);
+    if (!prepRange) return;
+
+    let classHeaderIdx = -1;
+    for (let i = prepRange.startIdx + 1; i < prepRange.endIdx; i++) {
+      if (lines[i].trim().toLowerCase() === casterClass.toLowerCase()) {
+        classHeaderIdx = i;
+        break;
+      }
+    }
+    if (classHeaderIdx === -1) {
+      insertAtEndOfSection(lines, ['Prepared Spells'], [casterClass]);
+      prepRange = findSectionRange(lines, ['Prepared Spells'])!;
+      for (let i = prepRange.startIdx + 1; i < prepRange.endIdx; i++) {
+        if (lines[i].trim().toLowerCase() === casterClass.toLowerCase()) {
+          classHeaderIdx = i;
+          break;
+        }
+      }
+    }
+    if (classHeaderIdx === -1) continue;
+
+    for (const target of classTargets) {
+      prepRange = findSectionRange(lines, ['Prepared Spells'])!;
+      classHeaderIdx = -1;
+      for (let i = prepRange.startIdx + 1; i < prepRange.endIdx; i++) {
+        if (lines[i].trim().toLowerCase() === casterClass.toLowerCase()) {
+          classHeaderIdx = i;
+          break;
+        }
+      }
+      if (classHeaderIdx === -1) break;
+
+      let classEndIdx = prepRange.endIdx;
+      for (let i = classHeaderIdx + 1; i < prepRange.endIdx; i++) {
+        const t = lines[i].trim();
+        if (t !== '' && ClassesData.has(t) && t.toLowerCase() !== casterClass.toLowerCase()) {
+          classEndIdx = i;
+          break;
+        }
+      }
+
+      let lvlHeaderIdx = -1;
+      for (let i = classHeaderIdx + 1; i < classEndIdx; i++) {
+        const key = normalizePreparedLevelHeaderKey(lines[i]);
+        if (key === target.levelKey) {
+          lvlHeaderIdx = i;
+          break;
+        }
+      }
+
+      if (lvlHeaderIdx !== -1) {
+        let existingSlots = 0;
+        let lastContentIdx = lvlHeaderIdx;
+        for (let j = lvlHeaderIdx + 1; j < classEndIdx; j++) {
+          if (normalizePreparedLevelHeaderKey(lines[j]) !== null) {
+            break;
+          }
+          if (lines[j].trim() !== '') {
+            existingSlots++;
+            lastContentIdx = j;
+          }
+        }
+        if (existingSlots < target.minSlots) {
+          const deficit = target.minSlots - existingSlots;
+          lines.splice(lastContentIdx + 1, 0, ...new Array<string>(deficit).fill('[o]'));
+        }
+      } else {
+        let insertIdx = classEndIdx;
+        while (insertIdx > classHeaderIdx + 1 && lines[insertIdx - 1].trim() === '') {
+          insertIdx--;
+        }
+        lines.splice(
+          insertIdx,
+          0,
+          target.levelHeader,
+          ...new Array<string>(target.minSlots).fill('[o]')
+        );
+      }
+    }
+  }
 }
 
 /**

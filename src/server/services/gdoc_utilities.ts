@@ -1,4 +1,5 @@
 import {
+    GetFirstNumberFromALine,
     GetLineThatContainsOneOfTheseTokens,
     GetParenthesesContent,
     NON_STANDARD_LINE_BREAKS,
@@ -7,7 +8,7 @@ import {
 } from '../character/parser_utils';
 import { SECTION_NAMES, IsSectionLine, ParsePreparedSpellsStructure } from '../character/parsers/doc_parser';
 import { AdapterResult } from '../character/common_types';
-import type { ApplyLevelUpPayload } from '../character/level_up';
+import type { ApplyLevelUpPayload, PreparedSpellSlotTarget } from '../character/level_up';
 import { ClassesData } from '../classes_data/classes_general_data';
 import { CharacterSession } from '../character/character_session';
 
@@ -950,12 +951,24 @@ export function MoveItemInGDoc(docId: string, itemName: string, fromSection: str
                 fromSectionEndIndex++;
             }
 
-            // Find item paragraph inside fromSection
+            // Find item paragraph inside fromSection (prefer exact base-name match before substring fallback)
+            const cleanTargetItem = itemName.trim().toLowerCase();
             let itemParagraphIndex = -1;
             for (let i = fromSectionStartIndex + 1; i < fromSectionEndIndex; i++) {
-                if (paragraphs[i].getText().toLowerCase().includes(itemName.toLowerCase())) {
+                const rawText = paragraphs[i].getText().trim();
+                const withoutPref = rawText.replace(/^\[\*\]\s*/, '');
+                const basePart = withoutPref.split('(')[0].split(/\s+x\s+/i)[0].trim().toLowerCase();
+                if (rawText.toLowerCase() === cleanTargetItem || withoutPref.toLowerCase() === cleanTargetItem || basePart === cleanTargetItem) {
                     itemParagraphIndex = i;
                     break;
+                }
+            }
+            if (itemParagraphIndex === -1) {
+                for (let i = fromSectionStartIndex + 1; i < fromSectionEndIndex; i++) {
+                    if (paragraphs[i].getText().toLowerCase().includes(cleanTargetItem)) {
+                        itemParagraphIndex = i;
+                        break;
+                    }
                 }
             }
 
@@ -1363,6 +1376,11 @@ export function ApplyLevelUpInGDoc(docId: string, payload: ApplyLevelUpPayload):
                 }
             }
 
+            // 6b. Expand Prepared Spells slots in GDoc (preserving LIST_ITEM listId & nesting levels)
+            if (payload.preparedSlotTargets && payload.preparedSlotTargets.length > 0) {
+                expandPreparedSpellSlotsInGDocBody(body, payload.preparedSlotTargets);
+            }
+
             // 7. Append Level N decision log entry to Advancement:
             if (payload.advancementLogLine) {
                 appendLinesToGDocSection(body, ['Advancement'], [payload.advancementLogLine]);
@@ -1373,6 +1391,142 @@ export function ApplyLevelUpInGDoc(docId: string, payload: ApplyLevelUpPayload):
     } catch (error) {
         console.error('Error applying level-up in GDoc:', error);
         return { success: false, error: (error as Error).toString() };
+    }
+}
+
+function normalizeGDocPreparedLevelKey(rawHeader: string): string | null {
+    const clean = rawHeader.trim();
+    if (!clean.toLowerCase().startsWith('level')) return null;
+    const num = GetFirstNumberFromALine(clean);
+    if (num === null) return null;
+    return clean.toLowerCase().includes('domain') ? `${num} - domain` : String(num);
+}
+
+function expandPreparedSpellSlotsInGDocBody(
+    body: GoogleAppsScript.Document.Body,
+    targets: readonly PreparedSpellSlotTarget[]
+): void {
+    if (!findGDocSectionBounds(body, ['Prepared Spells'])) {
+        return;
+    }
+
+    const grouped = new Map<string, PreparedSpellSlotTarget[]>();
+    for (const t of targets) {
+        if (!grouped.has(t.casterClass)) {
+            grouped.set(t.casterClass, []);
+        }
+        grouped.get(t.casterClass)!.push(t);
+    }
+
+    for (const [casterClass, classTargets] of grouped.entries()) {
+        for (const target of classTargets) {
+            const bounds = findGDocSectionBounds(body, ['Prepared Spells']);
+            if (!bounds) return;
+
+            let classHeaderIdx = -1;
+            let templateHeaderItem: GoogleAppsScript.Document.ListItem | null = null;
+            let templateSlotItem: GoogleAppsScript.Document.ListItem | null = null;
+
+            for (let i = bounds.startIdx + 1; i < bounds.endIdx; i++) {
+                const child = body.getChild(i);
+                const text = getChildText(child);
+                if (text !== null && text.trim().toLowerCase() === casterClass.toLowerCase()) {
+                    classHeaderIdx = i;
+                    break;
+                }
+            }
+            if (classHeaderIdx === -1) break;
+
+            let classEndIdx = bounds.endIdx;
+            for (let i = classHeaderIdx + 1; i < bounds.endIdx; i++) {
+                const child = body.getChild(i);
+                const text = getChildText(child);
+                if (text === null) continue;
+                const trimmed = text.trim();
+                if (trimmed !== '' && ClassesData.has(trimmed) && trimmed.toLowerCase() !== casterClass.toLowerCase()) {
+                    classEndIdx = i;
+                    break;
+                }
+                if (child.getType() === DocumentApp.ElementType.LIST_ITEM) {
+                    const li = child.asListItem();
+                    if (normalizeGDocPreparedLevelKey(trimmed) !== null) {
+                        if (!templateHeaderItem) templateHeaderItem = li;
+                    } else if (!templateSlotItem) {
+                        templateSlotItem = li;
+                    }
+                }
+            }
+
+            let lvlHeaderIdx = -1;
+            for (let i = classHeaderIdx + 1; i < classEndIdx; i++) {
+                const text = getChildText(body.getChild(i));
+                if (text !== null && normalizeGDocPreparedLevelKey(text) === target.levelKey) {
+                    lvlHeaderIdx = i;
+                    break;
+                }
+            }
+
+            const insertSlotElement = (atIdx: number) => {
+                if (templateSlotItem) {
+                    const li = body.insertListItem(atIdx, '');
+                    li.setListId(templateSlotItem);
+                    li.setNestingLevel(templateSlotItem.getNestingLevel());
+                    li.setGlyphType(templateSlotItem.getGlyphType());
+                } else {
+                    body.insertParagraph(atIdx, '[o]');
+                }
+            };
+
+            if (lvlHeaderIdx !== -1) {
+                let existingSlots = 0;
+                let lastSlotIdx = lvlHeaderIdx;
+                for (let j = lvlHeaderIdx + 1; j < classEndIdx; j++) {
+                    const child = body.getChild(j);
+                    const text = getChildText(child);
+                    if (text === null) continue;
+                    if (normalizeGDocPreparedLevelKey(text) !== null) {
+                        break;
+                    }
+                    const isListSlot = child.getType() === DocumentApp.ElementType.LIST_ITEM;
+                    if (isListSlot || text.trim() !== '') {
+                        existingSlots++;
+                        lastSlotIdx = j;
+                    }
+                }
+                if (existingSlots < target.minSlots) {
+                    const deficit = target.minSlots - existingSlots;
+                    for (let k = 0; k < deficit; k++) {
+                        insertSlotElement(lastSlotIdx + 1 + k);
+                    }
+                }
+            } else {
+                let insertIdx = classEndIdx;
+                while (insertIdx > classHeaderIdx + 1) {
+                    const prevChild = body.getChild(insertIdx - 1);
+                    const prevText = getChildText(prevChild);
+                    if (
+                        prevChild.getType() === DocumentApp.ElementType.PARAGRAPH &&
+                        prevText !== null &&
+                        prevText.trim() === ''
+                    ) {
+                        insertIdx--;
+                    } else {
+                        break;
+                    }
+                }
+                if (templateHeaderItem) {
+                    const hdr = body.insertListItem(insertIdx, target.levelHeader);
+                    hdr.setListId(templateHeaderItem);
+                    hdr.setNestingLevel(templateHeaderItem.getNestingLevel());
+                    hdr.setGlyphType(templateHeaderItem.getGlyphType());
+                } else {
+                    body.insertParagraph(insertIdx, target.levelHeader);
+                }
+                for (let k = 0; k < target.minSlots; k++) {
+                    insertSlotElement(insertIdx + 1 + k);
+                }
+            }
+        }
     }
 }
 

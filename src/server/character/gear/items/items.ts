@@ -176,7 +176,11 @@ ArmorsData.set('Banded Mail', { type: 'Heavy', acBonus: 6, acp: -5, maxDex: 1, w
 ArmorsData.set('Half-Plate', { type: 'Heavy', acBonus: 7, acp: -7, maxDex: 0, weight: 50 });
 ArmorsData.set('Full Plate', { type: 'Heavy', acBonus: 8, acp: -6, maxDex: 1, weight: 50 });
 ArmorsData.set('Buckler', { type: 'Shield', acBonus: 1, acp: -1, weight: 5 });
+ArmorsData.set('Light Wooden Shield', { type: 'Shield', acBonus: 1, acp: -1, weight: 5 });
+ArmorsData.set('Light Steel Shield', { type: 'Shield', acBonus: 1, acp: -1, weight: 6 });
 ArmorsData.set('Light Shield', { type: 'Shield', acBonus: 1, acp: -1, weight: 6 });
+ArmorsData.set('Heavy Wooden Shield', { type: 'Shield', acBonus: 2, acp: -2, weight: 10 });
+ArmorsData.set('Heavy Steel Shield', { type: 'Shield', acBonus: 2, acp: -2, weight: 15 });
 ArmorsData.set('Heavy Shield', { type: 'Shield', acBonus: 2, acp: -2, weight: 10 });
 ArmorsData.set('Tower Shield', { type: 'Shield', acBonus: 4, acp: -10, maxDex: 2, attackPenalty: -2, weight: 45 });
 

@@ -451,6 +451,39 @@ const SpellsData: Record<string, SpellData> = {
       return 1 * ROUNDS_PER_MINUTE;
     }
   },
+  'Divine Power': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Evocation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level',
+    effects: [
+      {
+        status: 'Divine Power',
+        property: 'bab',
+        modifierType: 'Generic',
+        valueResolver: (character: ICharacter) => Math.max(0, character.HD - character.bab.score)
+      },
+      {
+        status: 'Divine Power',
+        property: 'Str',
+        modifierType: 'Enhancement',
+        value: 6
+      },
+      {
+        status: 'Divine Power',
+        description: 'Gain 1 temporary hit point per caster level.',
+        callback: (character: ICharacter) => {
+          const cl = character.spellCasting?.GetEffectiveCasterLevel?.('Cleric', 'Evocation', character) || character.HD || 1;
+          character.temporaryHp += cl;
+        }
+      }
+    ],
+    calculateDuration: function (spellCasterClassData) {
+      return spellCasterClassData.level.currentScore * ROUNDS;
+    }
+  },
   'Bless': {
     range: '50 ft.',
     target: SpellTarget.Party,
@@ -553,6 +586,20 @@ const SpellsData: Record<string, SpellData> = {
     ],
     calculateDuration: function (spellCasterClassData) {
       return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE * 60;
+    }
+  },
+  'Shield': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Abjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 min/level',
+    effects: [
+      { status: 'Shield', property: 'ac', modifierType: 'Shield', value: 4 }
+    ],
+    calculateDuration: function (spellCasterClassData) {
+      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
     }
   },
   'Prayer': {
@@ -1685,6 +1732,50 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'None',
     sr: false,
     durationFormula: '1 round/level'
+  },
+  'Meteor Swarm': {
+    range: 'Long',
+    target: SpellTarget.Area,
+    school: 'Evocation',
+    savingThrow: 'Reflex half',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Time Stop': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round',
+    calculateDuration: () => 2
+  },
+  'Implosion': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    school: 'Evocation',
+    savingThrow: 'Fortitude negates',
+    sr: true,
+    durationFormula: 'concentration',
+    calculateDuration: () => 4
+  },
+  'Miracle': {
+    range: 'See text',
+    target: SpellTarget.Special,
+    school: 'Evocation',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Prismatic Sphere': {
+    range: '10 ft.',
+    target: SpellTarget.Area,
+    school: 'Abjuration',
+    savingThrow: 'See text',
+    sr: false,
+    durationFormula: '10 min/level'
   }
 };
 
@@ -2039,6 +2130,21 @@ export function normalizeQuotes(str: string): string {
   return str.replace(/[\u2018\u2019]/g, '\'').replace(/[\u201C\u201D]/g, '"');
 }
 
+let cachedSpellsDataKeyCount = -1;
+let cachedSpellsDataNormalizedMap = new Map<string, string>();
+
+function getNormalizedSpellsDataKeyMap(): Map<string, string> {
+  const keys = Object.keys(SpellsData);
+  if (keys.length !== cachedSpellsDataKeyCount) {
+    cachedSpellsDataNormalizedMap = new Map<string, string>();
+    for (const key of keys) {
+      cachedSpellsDataNormalizedMap.set(normalizeQuotes(key).toLowerCase(), key);
+    }
+    cachedSpellsDataKeyCount = keys.length;
+  }
+  return cachedSpellsDataNormalizedMap;
+}
+
 export function ExtractAndValidateSpell(
   casterClassName: string,
   spellLevel: number,
@@ -2092,10 +2198,10 @@ export function ExtractAndValidateSpell(
         }
       }
     }
+    const dbKeyMap = getNormalizedSpellsDataKeyMap();
     candidateSpells = correctSpells.map(spell => {
       const normalizedSpell = normalizeQuotes(spell).toLowerCase();
-      const dbKey = Object.keys(SpellsData).find(key => normalizeQuotes(key).toLowerCase() === normalizedSpell);
-      return dbKey || spell;
+      return dbKeyMap.get(normalizedSpell) || spell;
     }).filter(key => key !== '');
   } else {
     // Spontaneous caster: candidates are all implemented database spells

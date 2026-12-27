@@ -166,6 +166,14 @@ export const StandardWondrousItems: Record<string, EffectData[]> = {
     { status: 'Elven Cloak', property: 'Hide', modifierType: 'Competence', value: 5 }
   ],
 
+  'Pink Rhomboid Ioun Stone': [
+    { status: 'Pink Rhomboid Ioun Stone', property: 'Con', modifierType: 'Enhancement', value: 2 }
+  ],
+
+  'Pink Ioun Stone': [
+    { status: 'Pink Ioun Stone', property: 'Con', modifierType: 'Enhancement', value: 2 }
+  ],
+
   'Ring of Chameleon Power': [
     {
       status: 'Ring of Chameleon Power',

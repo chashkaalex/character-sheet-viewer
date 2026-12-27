@@ -109,6 +109,9 @@ export const FeatEffects: Record<string, EffectData[]> = {
   'Cleave': [
     { status: 'Cleave', description: 'When making a single attack with a melee weapon, you can make a second attack against a different opponent within your reach [3].' }
   ],
+  'Great Cleave': [
+    { status: 'Great Cleave', description: 'As Cleave, except that you have no limit to the number of times you can use it per round (PHB p. 94).' }
+  ],
   'Combat Casting': [
     {
       status: 'Combat Casting',

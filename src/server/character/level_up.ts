@@ -29,6 +29,13 @@ export interface ResolvedSkillEdit {
   newRanks: number;
 }
 
+export interface PreparedSpellSlotTarget {
+  casterClass: string;
+  levelKey: string;
+  levelHeader: string;
+  minSlots: number;
+}
+
 /**
  * Persistence payload emitted by the Level-Up Engine and consumed atomically by
  * both `line_mutations.ts` (RTDB / LocalAdapter) and `ApplyLevelUpInGDoc`.
@@ -50,6 +57,7 @@ export interface ApplyLevelUpPayload {
   specialAbilities: string[];
   spellsKnown: LevelUpSpellChoice[];
   maneuvers: string[];
+  preparedSlotTargets?: PreparedSpellSlotTarget[];
   advancementLogLine: string;
 }
 
@@ -297,6 +305,115 @@ export function formatLevelUpLogLine(params: {
   return `Level ${params.newTotalLevel}: ${parts.join(' | ')}`;
 }
 
+function computeBonusSpellsForMod(modifier: number): number[] {
+  const bonus = new Array(10).fill(0);
+  if (modifier > 0) {
+    for (let lvl = 1; lvl < 10; lvl++) {
+      if (modifier >= lvl) {
+        bonus[lvl] = Math.floor((modifier - lvl) / 4) + 1;
+      }
+    }
+  }
+  return bonus;
+}
+
+function computePreparedSlotTargets(
+  character: ICharacter,
+  canonicalClassName: string,
+  newClassLevel: number,
+  abilityIncrease?: { ability: AbilityName; previousScore: number; newScore: number }
+): PreparedSpellSlotTarget[] {
+  const hasPreparedSection = Boolean(character.sectionLines && character.sectionLines['Prepared Spells']);
+  if (!hasPreparedSection) {
+    return [];
+  }
+
+  const effectiveClasses: Array<{ name: string; level: number }> = [];
+  let foundChosen = false;
+  for (const c of character.classes || []) {
+    if (c.name.toLowerCase() === canonicalClassName.toLowerCase()) {
+      effectiveClasses.push({ name: canonicalClassName, level: newClassLevel });
+      foundChosen = true;
+    } else {
+      effectiveClasses.push({ name: c.name, level: c.level });
+    }
+  }
+  if (!foundChosen) {
+    effectiveClasses.push({ name: canonicalClassName, level: newClassLevel });
+  }
+
+  const slotTableLevels = new Map<string, number>();
+  for (const c of effectiveClasses) {
+    const cd = ClassesData.get(c.name);
+    const scd = cd?.spellCastingData;
+    if (!scd) continue;
+    const baseCasterName = scd.casterClass;
+    const baseCd = ClassesData.get(baseCasterName);
+    if (!baseCd?.spellCastingData || baseCd.spellCastingData.preparation !== 'In Advance') {
+      continue;
+    }
+
+    if (c.name === baseCasterName) {
+      const add = scd.GetCasterLevelAddition && c.level > 0 ? c.level : c.level;
+      slotTableLevels.set(baseCasterName, (slotTableLevels.get(baseCasterName) || 0) + add);
+    } else {
+      const add = scd.GetCasterLevelAddition ? scd.GetCasterLevelAddition(c.level) : c.level;
+      slotTableLevels.set(baseCasterName, (slotTableLevels.get(baseCasterName) || 0) + add);
+    }
+  }
+
+  const targets: PreparedSpellSlotTarget[] = [];
+  for (const [casterClass, rawTableLevel] of slotTableLevels.entries()) {
+    const baseCd = ClassesData.get(casterClass);
+    const scd = baseCd?.spellCastingData;
+    if (!scd || !scd.spellSlots || rawTableLevel <= 0) continue;
+
+    const tableIdx = Math.min(rawTableLevel, scd.spellSlots.length - 1);
+    const baseSlots = scd.spellSlots[tableIdx];
+    if (!baseSlots) continue;
+
+    const bonusAb = scd.bonusSpellAbility;
+    const currentTotalAb = character.abilities?.[bonusAb]?.currentScore ?? 10;
+    const effAbScore = abilityIncrease?.ability === bonusAb ? currentTotalAb + 1 : currentTotalAb;
+    const effAbMod = getAbilityModifier(effAbScore);
+    const bonusSpells = computeBonusSpellsForMod(effAbMod);
+
+    const existingCasterData = character.spellCasting?.GetSpellCasterClassData?.(casterClass);
+    const hasDomains = Boolean(
+      baseCd?.domainsData &&
+      ((existingCasterData?.domains && existingCasterData.domains.length > 0) ||
+        (character.sectionLines?.['Domains'] && character.sectionLines['Domains'].length > 0))
+    );
+
+    for (let lvl = 0; lvl < baseSlots.length; lvl++) {
+      const rawBase = baseSlots[lvl];
+      const isHalfCasterBonusOnly = Boolean(scd.GetCasterLevelAddition) && rawBase === 0 && lvl > 0;
+      const isUnlocked = rawBase > 0 || isHalfCasterBonusOnly;
+      if (!isUnlocked) continue;
+
+      const totalRegular = Math.max(0, rawBase) + (lvl > 0 ? bonusSpells[lvl] : 0);
+      if (totalRegular > 0) {
+        targets.push({
+          casterClass,
+          levelKey: String(lvl),
+          levelHeader: `level ${lvl}`,
+          minSlots: totalRegular
+        });
+        if (lvl >= 1 && hasDomains) {
+          targets.push({
+            casterClass,
+            levelKey: `${lvl} - domain`,
+            levelHeader: `level ${lvl} - domain`,
+            minSlots: 1
+          });
+        }
+      }
+    }
+  }
+
+  return targets;
+}
+
 /**
  * Validates all D&D 3.5 level-up decisions and computes the exact atomic persistence payload.
  */
@@ -371,8 +488,10 @@ export function resolveAndValidateLevelUp(
   const retroactiveConHp = Math.max(0, (effectiveConMod - baseConMod) * currentTotalLevel);
   const totalHpGain = levelHpGain + retroactiveConHp;
 
-  // Note: character.hp.max may include temporary Con buff delta; recover permanent base max for log clarity
-  const prevMaxHp = character.hp.max;
+  // Note: character.hp.max may include temporary/item Con enhancement delta; recover permanent base max for sheet & log clarity
+  const currentConMod = character.abilities?.Con?.modifier ?? baseConMod;
+  const activeConModDelta = currentConMod - baseConMod;
+  const prevMaxHp = character.hp.max - activeConModDelta * currentTotalLevel;
   const newMaxHp = prevMaxHp + totalHpGain;
   const newCurrentHp = character.hp.current + totalHpGain;
 
@@ -483,6 +602,13 @@ export function resolveAndValidateLevelUp(
     notes: choices.notes
   });
 
+  const preparedSlotTargets = computePreparedSlotTargets(
+    character,
+    canonicalClassName,
+    newClassLevel,
+    abilityIncrease
+  );
+
   const op: ApplyLevelUpPayload = {
     className: canonicalClassName,
     newClassLevel,
@@ -496,6 +622,7 @@ export function resolveAndValidateLevelUp(
     specialAbilities,
     spellsKnown,
     maneuvers,
+    ...(preparedSlotTargets.length > 0 ? { preparedSlotTargets } : {}),
     advancementLogLine
   };
 
