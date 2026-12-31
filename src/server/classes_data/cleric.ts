@@ -3,7 +3,7 @@ import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { GetLineThatContainsOneOfTheseTokens, GetParenthesesContent } from '../character/parser_utils';
 import { ICharacter } from '../character/icharacter';
-import { ExtractAndValidateSpell } from '../character/spells';
+import { ExtractAndValidateSpell, SPELLCASTING_HOOKS } from '../character/spells';
 import { KnownSpellEntry } from '../character/common_types';
 import { EffectFactory } from '../character/state/effects';
 import { registerActions } from '../character/actions/actions_effects';
@@ -393,7 +393,7 @@ export const Cleric: ClassData = createClassData({
     type: 'Divine',
     preparation: 'In Advance',
     bonusSpellAbility: 'Wis',
-    AddSpecialProperties: (character: ICharacter, runtimeData: any) => {
+    AddSpecialProperties: (character: ICharacter, _runtimeData: any) => {
       const domainsLines = character.sectionLines['Domains'];
       let domainLine = '';
       if (domainsLines && domainsLines.length > 0) {
@@ -403,10 +403,31 @@ export const Cleric: ClassData = createClassData({
         domainLine = GetLineThatContainsOneOfTheseTokens(character.lines, ['Domain', 'domains']) || '';
       }
 
+      let validDomains: DomainNames[] = [];
       if (domainLine) {
         const parsedDomains = GetParenthesesContent(domainLine).split(',').map(domain => domain.trim());
-        const validDomains = parsedDomains.filter(d => clericDomainsData[d as keyof typeof clericDomainsData]) as DomainNames[];
-        runtimeData.domains = validDomains;
+        validDomains = parsedDomains.filter(d => clericDomainsData[d as keyof typeof clericDomainsData]) as DomainNames[];
+        const spellHooks = character.hooks.acquire(SPELLCASTING_HOOKS);
+        spellHooks.bookCasterFacet('Cleric', 'domains', validDomains);
+        if (validDomains.length > 0) {
+          spellHooks.bookCasterSubtitle('Cleric', `Domains: ${validDomains.join(', ')}`);
+          spellHooks.bookSlotPool({
+            casterClassName: 'Cleric',
+            poolKey: 'domain',
+            minSpellLevel: 1,
+            generalSlotDelta: 0,
+            bonusSlotsPerLevel: 1,
+            validateSpell: (spellName, maxAllowedBaseLevel) => {
+              if (maxAllowedBaseLevel < 1) return false;
+              const norm = spellName.toLowerCase();
+              return validDomains.some(d =>
+                clericDomainsData[d].spells
+                  .slice(0, maxAllowedBaseLevel)
+                  .some(s => s.toLowerCase() === norm)
+              );
+            }
+          });
+        }
       } else {
         character.LogParseError('No domains found for Cleric class');
         character.parseSuccess = false;
@@ -416,24 +437,22 @@ export const Cleric: ClassData = createClassData({
         character.actions.push('Turn Undead');
       }
 
-      if (runtimeData.domains) {
-        runtimeData.domains.forEach((domain: DomainNames) => {
-          const domainInfo = clericDomainsData[domain];
-          if (domainInfo && domainInfo.action) {
-            if (!character.actions.includes(domainInfo.action)) {
-              character.actions.push(domainInfo.action);
-            }
+      validDomains.forEach((domain: DomainNames) => {
+        const domainInfo = clericDomainsData[domain];
+        if (domainInfo && domainInfo.action) {
+          if (!character.actions.includes(domainInfo.action)) {
+            character.actions.push(domainInfo.action);
           }
-          if (domain === 'Healing') {
-            EffectFactory({
-              status: 'Healing Domain',
-              property: 'healingSpellCasterLevelBonus',
-              modifierType: 'Generic',
-              value: 1
-            }).ApplyEffect(character);
-          }
-        });
-      }
+        }
+        if (domain === 'Healing') {
+          EffectFactory({
+            status: 'Healing Domain',
+            property: 'healingSpellCasterLevelBonus',
+            modifierType: 'Generic',
+            value: 1
+          }).ApplyEffect(character);
+        }
+      });
     },
 
     spellSlots: [

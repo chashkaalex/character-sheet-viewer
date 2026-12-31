@@ -30,9 +30,30 @@ export interface CasterLevelModifierBooking {
   onUnresolvedWarning?: (character: ICharacter) => void;
 }
 
+/**
+ * Generic bonus spell-slot pool booking (used by Cleric domains, Wizard specialist /
+ * Focused Specialist schools, or any other class-owned restricted slot pool).
+ */
+export interface SlotPoolHook {
+  casterClassName: string;
+  /** Pool identifier matching prepared slot headers like "level 1 - <poolKey>". */
+  poolKey: string;
+  /** Lowest spell level eligible for this pool (e.g. 1 for Cleric domains, 0 for Wizard specialist). */
+  minSpellLevel: number;
+  /** Per-level delta applied to general slots (e.g. 0 for standard, -1 for Focused Specialist). */
+  generalSlotDelta: number;
+  /** Number of bonus slots granted in this pool at each eligible unlocked spell level. */
+  bonusSlotsPerLevel: number;
+  /** Optional spell validator for prepared slots belonging to this pool. */
+  validateSpell?: (spellName: string, maxAllowedBaseLevel: number) => boolean;
+}
+
 export interface SpellcastingBookingApi {
   registerMetamagic(def: MetamagicDefinition): void;
   bookCasterLevelModifier(booking: CasterLevelModifierBooking): void;
+  bookSlotPool(pool: SlotPoolHook): void;
+  bookCasterSubtitle(casterClassName: string, subtitle: string): void;
+  bookCasterFacet(casterClassName: string, key: string, value: unknown): void;
 }
 
 class SpellcastingHookTarget implements HookTarget<SpellcastingBookingApi> {
@@ -40,6 +61,9 @@ class SpellcastingHookTarget implements HookTarget<SpellcastingBookingApi> {
   private _registry: HookRegistry;
   private _bookedMetamagic: MetamagicDefinition[] = [];
   private _bookedCasterLevelModifiers: CasterLevelModifierBooking[] = [];
+  private _bookedSlotPools = new Map<string, Map<string, SlotPoolHook>>();
+  private _bookedSubtitles = new Map<string, string[]>();
+  private _bookedFacets = new Map<string, Record<string, unknown>>();
   public resolvedMetamagic: MetamagicDefinition[] = [];
 
   public readonly api: SpellcastingBookingApi = {
@@ -50,11 +74,52 @@ class SpellcastingHookTarget implements HookTarget<SpellcastingBookingApi> {
     },
     bookCasterLevelModifier: (booking) => {
       this._bookedCasterLevelModifiers.push(booking);
+    },
+    bookSlotPool: (pool) => {
+      const classKey = pool.casterClassName.toLowerCase();
+      let classPools = this._bookedSlotPools.get(classKey);
+      if (!classPools) {
+        classPools = new Map();
+        this._bookedSlotPools.set(classKey, classPools);
+      }
+      const poolKey = pool.poolKey.trim().toLowerCase();
+      const existing = classPools.get(poolKey);
+      if (!existing || pool.bonusSlotsPerLevel >= existing.bonusSlotsPerLevel) {
+        classPools.set(poolKey, { ...pool, poolKey });
+      }
+    },
+    bookCasterSubtitle: (casterClassName, subtitle) => {
+      const classKey = casterClassName.toLowerCase();
+      const list = this._bookedSubtitles.get(classKey) ?? [];
+      if (subtitle && !list.includes(subtitle)) {
+        list.push(subtitle);
+      }
+      this._bookedSubtitles.set(classKey, list);
+    },
+    bookCasterFacet: (casterClassName, key, value) => {
+      const classKey = casterClassName.toLowerCase();
+      const facets = this._bookedFacets.get(classKey) ?? {};
+      facets[key] = value;
+      this._bookedFacets.set(classKey, facets);
     }
   };
 
   constructor(registry: HookRegistry) {
     this._registry = registry;
+  }
+
+  public getSlotPools(casterClassName: string): SlotPoolHook[] {
+    const classPools = this._bookedSlotPools.get(casterClassName.toLowerCase());
+    return classPools ? Array.from(classPools.values()) : [];
+  }
+
+  public getSubtitle(casterClassName: string): string | undefined {
+    const list = this._bookedSubtitles.get(casterClassName.toLowerCase());
+    return list && list.length > 0 ? list.join(' · ') : undefined;
+  }
+
+  public getFacets(casterClassName: string): Record<string, unknown> {
+    return { ...(this._bookedFacets.get(casterClassName.toLowerCase()) ?? {}) };
   }
 
   public applyBookedCasterLevelModifiers(character: ICharacter): void {
@@ -128,4 +193,28 @@ export function getBookedMetamagicFromRegistry(character: Readonly<ICharacter>):
     return target.resolvedMetamagic;
   }
   return [];
+}
+
+export function getBookedSlotPools(
+  character: Readonly<ICharacter>,
+  casterClassName: string
+): SlotPoolHook[] {
+  const target = character.hooks.getTarget(SPELLCASTING_HOOKS) as SpellcastingHookTarget | undefined;
+  return target ? target.getSlotPools(casterClassName) : [];
+}
+
+export function getBookedCasterSubtitle(
+  character: Readonly<ICharacter>,
+  casterClassName: string
+): string | undefined {
+  const target = character.hooks.getTarget(SPELLCASTING_HOOKS) as SpellcastingHookTarget | undefined;
+  return target ? target.getSubtitle(casterClassName) : undefined;
+}
+
+export function getBookedCasterFacets(
+  character: Readonly<ICharacter>,
+  casterClassName: string
+): Record<string, unknown> {
+  const target = character.hooks.getTarget(SPELLCASTING_HOOKS) as SpellcastingHookTarget | undefined;
+  return target ? target.getFacets(casterClassName) : {};
 }

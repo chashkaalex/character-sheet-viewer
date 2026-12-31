@@ -3,6 +3,7 @@ import * as path from 'path';
 import { OnCastSpell, OnUseAction, AddStatusToCharacter, GetCharacterByDocId, GetCharacterRepByDocId, OnRoundsElapsed } from '../../server/character/character_manipulation';
 import { adapter } from '../../server/character/adapter_selector';
 import { CharacterError, Character } from '../../server/character/character';
+import { getBardicSpecials } from '../../server/classes_data/bard';
 import { CharacterRep } from '../../server/character/character_rep';
 
 describe('Bardic Songs & Inspire Statuses Integration Tests', () => {
@@ -37,13 +38,14 @@ describe('Bardic Songs & Inspire Statuses Integration Tests', () => {
         const bardCasterData = char.spellCasting.GetSpellCasterClassData('Bard')!;
         expect(bardCasterData).toBeDefined();
 
-        const inspireCourage = bardCasterData.bardicSpecials!.find(s => s.name === 'Inspire Courage')!;
+        const bardSpecials = getBardicSpecials(char);
+        const inspireCourage = bardSpecials.find(s => s.name === 'Inspire Courage')!;
         expect(inspireCourage.value!.currentScore).toBe(3); // base 2 + 1 from Song of the Heart
 
-        const inspireCompetence = bardCasterData.bardicSpecials!.find(s => s.name === 'Inspire Competence')!;
+        const inspireCompetence = bardSpecials.find(s => s.name === 'Inspire Competence')!;
         expect(inspireCompetence.value!.currentScore).toBe(3); // base 2 + 1 from Song of the Heart
 
-        const inspireGreatness = bardCasterData.bardicSpecials!.find(s => s.name === 'Inspire Greatness')!;
+        const inspireGreatness = bardSpecials.find(s => s.name === 'Inspire Greatness')!;
         expect(inspireGreatness.value!.currentScore).toBe(3); // base 2 + 1 from Song of the Heart
 
         const rep = GetCharacterRepByDocId(TEMP_BESS_FILE_PATH) as CharacterRep;
@@ -123,7 +125,7 @@ describe('Bardic Songs & Inspire Statuses Integration Tests', () => {
         expect(level1Slots.filter(s => s.isUsed)).toHaveLength(1);
 
         // Verify Inspire Courage special score is now 4 (base 2 + 1 Song of the Heart + 1 Inspirational Boost)
-        const inspireCourage = bardCasterData.bardicSpecials!.find(s => s.name === 'Inspire Courage')!;
+        const inspireCourage = getBardicSpecials(char).find(s => s.name === 'Inspire Courage')!;
         expect(inspireCourage.value!.currentScore).toBe(4);
         expect(charRep.actionsMetadata?.['Inspire Courage']?.modifier?.value).toBe(4);
         expect(charRep.actionsMetadata?.['Inspire Courage']?.modifier?.string).toContain('Inspirational Boost');

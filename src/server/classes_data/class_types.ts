@@ -1,7 +1,7 @@
 import { AbilityName } from '../character/properties/abilities/ability_types';
 import { ICharacter } from '../character/icharacter';
 import { ModifiableProperty } from '../character/property';
-import { CasterClassSpellSlots, BardicSpecial, KnownSpellEntry, SpellSlotData, AdapterResult } from '../character/common_types';
+import { CasterClassSpellSlots, KnownSpellEntry, SpellSlotData, AdapterResult } from '../character/common_types';
 
 
 /**
@@ -29,7 +29,6 @@ export interface SpellCastingData {
     };
     spellsKnown?: number[][]; // For Spontaneous casters like Beguiler/Bard
     getKnownSpells?: (character: Readonly<ICharacter>, maxLevel: number, domains?: string[]) => Record<string, KnownSpellEntry[]>;
-    getBardicSpecials?: (level: number) => BardicSpecial[];
     ParsePreparedSpellsMethod?: (casterClassName: string, preparedSpellsLines: string[]) => CasterClassSpellSlots; // The parser function (e.g., ParsePreparedSlotsDivine)
     /**
      * Optional hook to add class-specific properties to the runtime spellcasting data

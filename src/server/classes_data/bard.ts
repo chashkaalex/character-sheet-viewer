@@ -140,10 +140,6 @@ export const Bard: ClassData = createClassData({
     getKnownSpells(character: Readonly<ICharacter>, maxLevel: number, domains?: string[]) {
       return ParseKnownSpellsSpontaneous(character, 'Bard', domains);
     },
-
-    getBardicSpecials(level: number) {
-      return resolveBardicSpecials(level);
-    },
     ParsePreparedSpellsMethod: (casterClassName: string, preparedSpellsLines: string[]) => {
       const parsed = ParsePreparedSlotsSpontaneous(casterClassName, preparedSpellsLines);
       delete parsed['songs'];
@@ -155,10 +151,11 @@ export const Bard: ClassData = createClassData({
     ReplenishSpellSlots: (docId: string, adapter: any) => {
       return adapter.ReplenishSpontaneousSlots(docId, 'Bard');
     },
-    AddSpecialProperties(character: ICharacter, runtimeData: any) {
+    AddSpecialProperties(character: ICharacter, _runtimeData: any) {
       const bardLevel = character.GetClassLevel('Bard') || 1;
-      runtimeData.bardicSpecials = resolveBardicSpecials(bardLevel);
-      runtimeData.bardicSpecials.forEach((special: any) => {
+      const specials = resolveBardicSpecials(bardLevel);
+      bardicSpecialsByCharacter.set(character, specials);
+      specials.forEach((special) => {
         if (special.value && (character as any).registerProperty) {
           (character as any).registerProperty(special.name, special.value);
         }
@@ -206,17 +203,14 @@ export const Bard: ClassData = createClassData({
 
       character.manipulationCallbacks.OnCastSpell.push((char, slotData, context, helpers) => {
         if (slotData.casterClassName === 'Bard' && slotData.spellLevel === 'songs') {
-          const bardCasterData = char.spellCasting.GetSpellCasterClassData('Bard');
-          if (bardCasterData && bardCasterData.bardicSpecials) {
-            const matchedSpecial = bardCasterData.bardicSpecials.find((s) => s.name === slotData.spellName);
-            if (matchedSpecial && matchedSpecial.value) {
-              const modifierVal = matchedSpecial.value.currentScore;
-              if (modifierVal) {
-                context.statusName = `${slotData.spellName} +${modifierVal}`;
-              }
-              if (slotData.spellName === 'Inspire Courage' && char.HasStatus('Inspirational Boost')) {
-                helpers.removeStatus('Inspirational Boost');
-              }
+          const matchedSpecial = getBardicSpecials(char).find((s) => s.name === slotData.spellName);
+          if (matchedSpecial && matchedSpecial.value) {
+            const modifierVal = matchedSpecial.value.currentScore;
+            if (modifierVal) {
+              context.statusName = `${slotData.spellName} +${modifierVal}`;
+            }
+            if (slotData.spellName === 'Inspire Courage' && char.HasStatus('Inspirational Boost')) {
+              helpers.removeStatus('Inspirational Boost');
             }
           }
         }
@@ -224,6 +218,12 @@ export const Bard: ClassData = createClassData({
     }
   }
 });
+
+const bardicSpecialsByCharacter = new WeakMap<ICharacter, BardicSpecial[]>();
+
+export function getBardicSpecials(character: Readonly<ICharacter>): BardicSpecial[] {
+  return bardicSpecialsByCharacter.get(character as ICharacter) ?? [];
+}
 
 function resolveBardicSpecials(level: number): BardicSpecial[] {
   const bardicSpecials: BardicSpecial[] = [];
@@ -296,8 +296,7 @@ function createBardSongAction(songName: string): ActionData {
     actionType: 'standard',
     target: spellMeta?.target || 'Self',
     getModifier: (character: ICharacter) => {
-      const bardCasterData = character.spellCasting.GetSpellCasterClassData('Bard');
-      const matchedSpecial = bardCasterData?.bardicSpecials?.find((s: any) => s.name === songName);
+      const matchedSpecial = getBardicSpecials(character).find((s) => s.name === songName);
       if (matchedSpecial?.value) {
         return {
           value: matchedSpecial.value.currentScore,
@@ -325,17 +324,14 @@ function createBardSongAction(songName: string): ActionData {
       }
 
       let resolvedStatusName = actionName;
-      const bardCasterData = character.spellCasting.GetSpellCasterClassData('Bard');
-      if (bardCasterData && bardCasterData.bardicSpecials) {
-        const matchedSpecial = bardCasterData.bardicSpecials.find((s: any) => s.name === actionName);
-        if (matchedSpecial && matchedSpecial.value) {
-          const modifierVal = matchedSpecial.value.currentScore;
-          if (modifierVal) {
-            resolvedStatusName = `${actionName} +${modifierVal}`;
-          }
-          if (actionName === 'Inspire Courage' && character.HasStatus('Inspirational Boost')) {
-            helpers.removeStatus('Inspirational Boost');
-          }
+      const matchedSpecial = getBardicSpecials(character).find((s) => s.name === actionName);
+      if (matchedSpecial && matchedSpecial.value) {
+        const modifierVal = matchedSpecial.value.currentScore;
+        if (modifierVal) {
+          resolvedStatusName = `${actionName} +${modifierVal}`;
+        }
+        if (actionName === 'Inspire Courage' && character.HasStatus('Inspirational Boost')) {
+          helpers.removeStatus('Inspirational Boost');
         }
       }
 

@@ -376,9 +376,12 @@ function computePreparedSlotTargets(
     const bonusSpells = computeBonusSpellsForMod(effAbMod);
 
     const existingCasterData = character.spellCasting?.GetSpellCasterClassData?.(casterClass);
+    const existingDomains = Array.isArray(existingCasterData?.facets?.['domains'])
+      ? (existingCasterData.facets['domains'] as string[])
+      : [];
     const hasDomains = Boolean(
       baseCd?.domainsData &&
-      ((existingCasterData?.domains && existingCasterData.domains.length > 0) ||
+      (existingDomains.length > 0 ||
         (character.sectionLines?.['Domains'] && character.sectionLines['Domains'].length > 0))
     );
 

@@ -1,0 +1,24 @@
+// Register all D&D 3.5e class definitions into ClassesData (side-effect imports)
+import './barbarian';
+import './bard';
+import './beguiler';
+import './cleric';
+import './crusader';
+import './dervish';
+import './druid';
+import './dwarven_defender';
+import './fighter';
+import './mage_of_the_arcane_order';
+import './master_specialist';
+import './monk';
+import './paladin';
+import './ranger';
+import './rogue';
+import './sacred_fist';
+import './shadowdancer';
+import './sorcerer';
+import './swashbuckler';
+import './swordsage';
+import './unseen_seer';
+import './warblade';
+import './wizard';

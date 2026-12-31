@@ -1,5 +1,7 @@
 import { ClassesData } from '../../../classes_data/classes_general_data';
 import { ICharacter } from '../../icharacter';
+import { SPELLCASTING_HOOKS } from '../../hooks/spellcasting_hooks';
+import { GetSpellSchool } from '../../spells';
 import { EffectData, EffectFactory, MutatingEffectData } from '../../state/effects';
 
 const ALL_SPELL_SCHOOLS = [
@@ -157,6 +159,53 @@ export const SpecialAbilitiesEffects: Record<string, EffectData[]> = {
       status: 'Desert Draw',
       description: 'Quick Draw on Sandstorm weapons (draw as a free action).'
     }
+  ],
+  'Focused Specialist': [
+    {
+      status: 'Focused Specialist',
+      description: 'Focused Specialist (Complete Mage, p. 34): lose 1 general spell slot per level and gain +3 specialist school slots per level.',
+      callback: (character: ICharacter, args: Record<string, unknown>) => {
+        const rawLine = (args['rawLine'] as string) || '';
+        const schoolMatch = rawLine.match(/\(\s*(Abjuration|Conjuration|Divination|Enchantment|Evocation|Illusion|Necromancy|Transmutation)\s*\)/i);
+        const school = schoolMatch
+          ? schoolMatch[1].charAt(0).toUpperCase() + schoolMatch[1].slice(1).toLowerCase()
+          : 'Conjuration';
+        const spellHooks = character.hooks.acquire(SPELLCASTING_HOOKS);
+        spellHooks.bookCasterFacet('Wizard', 'specialistSchool', school);
+        spellHooks.bookCasterSubtitle('Wizard', `Focused Specialist: ${school}`);
+        spellHooks.bookSlotPool({
+          casterClassName: 'Wizard',
+          poolKey: school.toLowerCase(),
+          minSpellLevel: 0,
+          generalSlotDelta: -1,
+          bonusSlotsPerLevel: 3,
+          validateSpell: (spellName) => {
+            const spellSchool = GetSpellSchool(spellName);
+            return !spellSchool || spellSchool.toLowerCase() === school.toLowerCase();
+          }
+        });
+      }
+    } as MutatingEffectData
+  ],
+  'Immediate Magic': [
+    {
+      status: 'Immediate Magic',
+      description: 'Immediate Magic (PHB II, p. 70): Abrupt Jaunt — teleport up to 10 ft. as an immediate action, Int modifier times per day.',
+      callback: (character: ICharacter, args: Record<string, unknown>) => {
+        const rawLine = (args['rawLine'] as string) || '';
+        if (!rawLine || /conjuration/i.test(rawLine)) {
+          if (!character.actions.includes('Abrupt Jaunt')) {
+            character.actions.push('Abrupt Jaunt');
+          }
+        }
+      }
+    } as MutatingEffectData
+  ],
+  'Generalist Wizardry': [
+    {
+      status: 'Generalist Wizardry',
+      description: 'Generalist Wizardry (Elven Wizard racial substitution).'
+    }
   ]
 };
 
@@ -225,6 +274,30 @@ export const BonusAbilitiesEffects: Record<string, EffectData[]> = {
     {
       status: 'Endure Elements',
       description: 'Permanent Endure Elements: protected from severe cold (-50°F) and heat (140°F).'
+    }
+  ],
+  'Alertness': [
+    {
+      status: 'Alertness (Familiar)',
+      description: 'Grants +2 bonus on Listen and Spot checks while your familiar is within arm\'s reach.'
+    }
+  ],
+  'Obtain Familiar': [
+    {
+      status: 'Obtain Familiar',
+      description: 'Familiar bond: grants Alertness and familiar skill bonuses while nearby.'
+    }
+  ],
+  'Empathic Link': [
+    {
+      status: 'Empathic Link',
+      description: 'Communicate telepathically with your familiar at a distance of up to 1 mile.'
+    }
+  ],
+  'Natural Link': [
+    {
+      status: 'Natural Link',
+      description: 'Deep natural bond with your familiar.'
     }
   ]
 };

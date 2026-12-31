@@ -99,8 +99,9 @@ export function ParsePreparedSpellsStructure(
       const num = GetFirstNumberFromALine(text);
       currentSpellLevel = num !== null ? num : 0;
       currentSpellLevelName = String(currentSpellLevel); // Ensure string key
-      if (currentCasterClassName === 'Cleric' && text.toLowerCase().includes('domain')) {
-        currentSpellLevelName += ' - domain';
+      const poolMatch = text.match(/-\s*([a-z][a-z\s]*)$/i);
+      if (poolMatch) {
+        currentSpellLevelName += ` - ${poolMatch[1].trim().toLowerCase()}`;
       }
       if (currentCasterClassName) {
         if (!preparedSpells[currentCasterClassName]) {

@@ -58,7 +58,9 @@ export const SpellcasterClasses = [
   'Beguiler',
   'Archmage',
   'Sacred Fist',
-  'Unseen Seer'
+  'Unseen Seer',
+  'Master Specialist',
+  'Mage of the Arcane Order'
 ] as const;
 
 

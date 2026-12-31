@@ -3,6 +3,7 @@ import { GetCharacterByDocId } from '../../server/character/character_manipulati
 import { getCharacterRep } from '../../server/character/character_rep';
 import { sanitizeDbLink } from '../../server/character/parser_utils';
 import { Character } from '../../server/character/character';
+import { getBardicSpecials } from '../../server/classes_data/bard';
 import { IsAWeapon } from '../../server/character/gear/weapons/weapons';
 import { ParseRaceAndClassesString } from '../../server/character/properties/race_and_classes';
 
@@ -55,8 +56,10 @@ describe('Local Character Parsing', () => {
         expect(char.skills.find(s => s.name === 'Spot')!.bonus).toBe(16);
         expect(char.skills.find(s => s.name === 'Tumble')!.bonus).toBe(16);
 
-        //check domains
-        expect(char.spellCasting.GetSpellCasterClassData('Cleric')!.domains).toEqual(['Protection', 'Strength']);
+        //check domains (class-owned facet & subtitle)
+        const clericData = char.spellCasting.GetSpellCasterClassData('Cleric')!;
+        expect(clericData.facets['domains']).toEqual(['Protection', 'Strength']);
+        expect(clericData.subtitle).toBe('Domains: Protection, Strength');
 
         //check caster levels
         expect(char.spellCasting.classSpellCastingData.get('Cleric')).toBeDefined();
@@ -172,16 +175,16 @@ describe('Local Character Parsing', () => {
         }
 
         // Validate Song of the Heart feat is automatically applied to Bess's bardic specials
-        const bardCasterData = bess.spellCasting.GetSpellCasterClassData('Bard')!;
-        const icProperty = bardCasterData.bardicSpecials!.find((s) => s.name === 'Inspire Courage')!.value!;
+        const bardSpecials = getBardicSpecials(bess);
+        const icProperty = bardSpecials.find((s) => s.name === 'Inspire Courage')!.value!;
         expect(icProperty.score).toBe(2); // Base +2 for lvl 13 Bard
         expect(icProperty.currentScore).toBe(3); // +1 from Song of the Heart
 
-        const competenceProp = bardCasterData.bardicSpecials!.find((s) => s.name === 'Inspire Competence')!.value!;
+        const competenceProp = bardSpecials.find((s) => s.name === 'Inspire Competence')!.value!;
         expect(competenceProp.score).toBe(2);
         expect(competenceProp.currentScore).toBe(3);
 
-        const greatnessProp = bardCasterData.bardicSpecials!.find((s) => s.name === 'Inspire Greatness')!.value!;
+        const greatnessProp = bardSpecials.find((s) => s.name === 'Inspire Greatness')!.value!;
         expect(greatnessProp.score).toBe(2);
         expect(greatnessProp.currentScore).toBe(3);
 

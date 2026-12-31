@@ -38,37 +38,9 @@ import { BaseEffect, EffectData, EffectFactory, MutatingEffect, StaticPropertyEf
 import { Weapon } from './gear/weapons/weapons';
 import { HookRegistry } from './hooks/hook_registry';
 
-// Ensure data files are loaded (side effects)
-import '../classes_data/cleric';
-import '../classes_data/bard';
-import '../classes_data/monk';
-import '../classes_data/sacred_fist';
-import '../classes_data/fighter';
-import '../classes_data/rogue';
-import '../classes_data/shadowdancer';
-import '../classes_data/beguiler';
-import '../classes_data/unseen_seer';
-import '../classes_data/crusader';
-import '../classes_data/barbarian';
-import '../classes_data/paladin';
-import '../classes_data/ranger';
-import '../classes_data/wizard';
-import '../classes_data/sorcerer';
-import '../classes_data/druid';
-import '../classes_data/warblade';
-import '../classes_data/swordsage';
-import '../classes_data/swashbuckler';
-import '../classes_data/dervish';
-import '../classes_data/dwarven_defender';
-
-// Ensure data files are loaded (side effects)
-import '../races_data/dwarf';
-import '../races_data/elf';
-import '../races_data/human';
-import '../races_data/half-elf';
-import '../races_data/gnome';
-import '../races_data/halfling';
-import '../races_data/half-orc';
+// Ensure all class and race data files are registered (side effects)
+import '../classes_data';
+import '../races_data';
 
 import { RacesData } from '../races_data/races_general_data';
 

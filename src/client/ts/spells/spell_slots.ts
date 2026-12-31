@@ -108,8 +108,8 @@ export function renderSpellsUI() {
     classDiv.className = 'spellcasting-class' + (isCollapsed ? ' collapsed' : '');
 
     let classTitle = `${casterClassData.className} (Level ${casterClassData.level})`;
-    if (casterClassData.domains && casterClassData.domains.length > 0) {
-      classTitle += ` - Domains: ${casterClassData.domains.join(', ')}`;
+    if (casterClassData.subtitle) {
+      classTitle += ` - ${casterClassData.subtitle}`;
     }
 
     classDiv.innerHTML = `

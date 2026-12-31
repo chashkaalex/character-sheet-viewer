@@ -473,8 +473,11 @@ export function OnPrepareSpell(docId: string, slotData: SpellSlotData, selectedS
 
   // Validate the selected spell fits the slot level
   const spellLevelNum = parseFloat(slotData.spellLevel);
+  const facetDomains = Array.isArray(spellCasterClassData.facets['domains'])
+    ? (spellCasterClassData.facets['domains'] as string[])
+    : [];
   if (!Character.ValidatePreparedSpell(
-    slotData.casterClassName, spellLevelNum, slotData.spellLevel, selectedSpell, spellCasterClassData.domains || []
+    slotData.casterClassName, spellLevelNum, slotData.spellLevel, selectedSpell, facetDomains
   )) {
     return new CharacterError(`${selectedSpell} is not a valid spell for ${slotData.casterClassName} at level ${slotData.spellLevel}`);
   }

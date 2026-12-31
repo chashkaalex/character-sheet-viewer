@@ -5,6 +5,7 @@ import { DescriptionEffect, EffectFactory } from '../character/state/effects';
 import { ParsePreparedSlotsDivine } from '../character/parsers/prepared_spells';
 import { ExtractAndValidateSpell } from '../character/spells';
 import { KnownSpellEntry } from '../character/common_types';
+import { registerActions } from '../character/actions/actions_effects';
 
 export const Wizard: ClassData = createClassData({
   name: 'Wizard',
@@ -212,6 +213,23 @@ export const Wizard: ClassData = createClassData({
     ReplenishSpellSlots: (docId: string, adapter: any) => {
       return adapter.ReplenishPreparedSpells(docId, 'Wizard');
     }
+  }
+});
+
+registerActions({
+  'Abrupt Jaunt': {
+    statusName: 'Abrupt Jaunt',
+    category: 'class',
+    actionType: 'immediate',
+    maxDailyUsesResolver: (character: ICharacter) =>
+      Math.max(1, character.abilities.Int ? character.abilities.Int.modifier : 1),
+    calculateDuration: () => 0,
+    effects: [
+      {
+        status: 'Abrupt Jaunt',
+        description: 'Immediate action: teleport up to 10 feet to an unoccupied space you can see (PHB II, p. 70).'
+      }
+    ]
   }
 });
 

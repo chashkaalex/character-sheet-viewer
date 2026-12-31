@@ -3,17 +3,20 @@ import { ModifiableProperty } from './property';
 import { Ability } from './properties/abilities/ability';
 import { registerStatusEffects } from './general_effects';
 import { EffectData, EffectFactory, StaticPropertyEffect } from './state/effects';
-import { ParsedLevelSpellSlots, BardicSpecial, KnownSpellEntry, SpellSlotData, CharacterSpellSlots } from './common_types';
+import { ParsedLevelSpellSlots, KnownSpellEntry, SpellSlotData, CharacterSpellSlots } from './common_types';
 import { ICharacter } from './icharacter';
 import { SpellCastingData } from '../classes_data/class_types';
-import type { DomainNames } from '../classes_data/cleric';
 import { FULL_ATTACK_HOOKS } from './gear/weapons/full_attack';
 import {
   applyBookedSpellcastingModifiers,
   CasterLevelModifierBooking,
+  getBookedCasterFacets,
+  getBookedCasterSubtitle,
   getBookedMetamagicFromRegistry,
+  getBookedSlotPools,
   METAMAGIC_DEFINITIONS,
   MetamagicDefinition,
+  SlotPoolHook,
   SPELLCASTING_HOOKS,
   SpellcastingBookingApi
 } from './hooks/spellcasting_hooks';
@@ -26,6 +29,7 @@ export {
 export type {
   CasterLevelModifierBooking,
   MetamagicDefinition,
+  SlotPoolHook,
   SpellcastingBookingApi
 };
 
@@ -1898,11 +1902,12 @@ class SpellCasterClassData {
   public level: ModifiableProperty;
   public baseClassLevel: number;
   public ability: Ability | null;
-  public domains: DomainNames[] | null;
   public spellSlots: number[];
+  public bonusSlots: Record<string, number[]>;
+  public subtitle?: string;
+  public facets: Record<string, unknown>;
   public knownSpells: Record<string, KnownSpellEntry[]>;
   public preparedSpells: ParsedLevelSpellSlots;
-  public bardicSpecials?: BardicSpecial[];
   private specialPropsHandler?: (character: ICharacter, runtimeData: SpellCasterClassData) => void;
   private _specialPropsApplied = false;
 
@@ -1911,8 +1916,9 @@ class SpellCasterClassData {
     this.level = new ModifiableProperty(level, 'casterLevel ' + className);
     this.baseClassLevel = baseClassLevel;
     this.ability = ability;
-    this.domains = null;
     this.spellSlots = [];
+    this.bonusSlots = {};
+    this.facets = {};
     this.knownSpells = {};
     this.preparedSpells = {};
     this.specialPropsHandler = config?.AddSpecialProperties;
@@ -2004,8 +2010,10 @@ class SpellCasting {
         .map(([className, casterClassData]) => ({
           className: className,
           level: casterClassData.level.currentScore,
-          domains: casterClassData.domains,
+          subtitle: casterClassData.subtitle,
+          facets: Object.keys(casterClassData.facets).length > 0 ? casterClassData.facets : undefined,
           spellSlots: casterClassData.spellSlots,
+          bonusSlots: Object.keys(casterClassData.bonusSlots).length > 0 ? casterClassData.bonusSlots : undefined,
           knownSpells: Object.fromEntries(
             Object.entries(casterClassData.knownSpells).map(([level, spells]) => {
               const levelNum = parseInt(level, 10) || 0;
@@ -2090,6 +2098,14 @@ class SpellCasting {
       casterClassData.spellSlots = baseSlots.map(v => (v < 0 ? 0 : v));
       const bonusSpells = casterClassData.ability ? getBonusSpells(casterClassData.ability.modifier) : new Array(10).fill(0);
 
+      const slotPools = getBookedSlotPools(character, casterClassName);
+      casterClassData.subtitle = getBookedCasterSubtitle(character, casterClassName);
+      casterClassData.facets = getBookedCasterFacets(character, casterClassName);
+      casterClassData.bonusSlots = {};
+      for (const pool of slotPools) {
+        casterClassData.bonusSlots[pool.poolKey] = new Array(10).fill(0);
+      }
+
       casterClassData.spellSlots.forEach((_spellSlot, index) => {
         const rawBase = baseSlots[index];
         const isHalfCasterBonusOnly = Boolean(classSpellcastingData.GetCasterLevelAddition) && rawBase === 0 && index > 0;
@@ -2100,6 +2116,12 @@ class SpellCasting {
         );
         if (isUnlocked) {
           casterClassData.spellSlots[index] += bonusSpells[index];
+          for (const pool of slotPools) {
+            if (index >= pool.minSpellLevel) {
+              casterClassData.spellSlots[index] = Math.max(0, casterClassData.spellSlots[index] + pool.generalSlotDelta);
+              casterClassData.bonusSlots[pool.poolKey][index] = pool.bonusSlotsPerLevel;
+            }
+          }
         }
       });
 
@@ -2110,7 +2132,10 @@ class SpellCasting {
           break;
         }
       }
-      casterClassData.knownSpells = classSpellcastingData.getKnownSpells ? classSpellcastingData.getKnownSpells(character, maxSpellLevel, casterClassData.domains || []) : {};
+      const facetDomains = Array.isArray(casterClassData.facets['domains'])
+        ? (casterClassData.facets['domains'] as string[])
+        : [];
+      casterClassData.knownSpells = classSpellcastingData.getKnownSpells ? classSpellcastingData.getKnownSpells(character, maxSpellLevel, facetDomains) : {};
     });
   }
 
@@ -2118,6 +2143,10 @@ class SpellCasting {
     this.classSpellCastingData.forEach((casterClassData, casterClassName) => {
       const classPrepared = preparedSpells[casterClassName];
       if (classPrepared) {
+        const slotPools = getBookedSlotPools(character, casterClassName);
+        const facetDomains = Array.isArray(casterClassData.facets['domains'])
+          ? (casterClassData.facets['domains'] as string[])
+          : [];
         const updatedLevelSlots: Record<string, SpellSlotData[]> = {};
         Object.entries(classPrepared).forEach(([levelName, slots]) => {
           const levelNum = parseInt(levelName) || 0;
@@ -2130,7 +2159,8 @@ class SpellCasting {
               levelNum,
               levelName,
               slot.spellName,
-              casterClassData.domains || []
+              facetDomains,
+              slotPools
             );
             return {
               ...slot,
@@ -2182,7 +2212,8 @@ export function ExtractAndValidateSpell(
   spellLevel: number,
   spellLevelName: string,
   spellLineText: string,
-  domains: string[]
+  domains: string[] = [],
+  slotPools: SlotPoolHook[] = []
 ): { extractedName: string; isValid: boolean; baseSpellName?: string; metamagicMods?: string[]; slotAdjustment?: number } {
   if (typeof spellLineText !== 'string') {
     return { extractedName: '', isValid: false };
@@ -2230,11 +2261,31 @@ export function ExtractAndValidateSpell(
         }
       }
     }
+    const poolSuffixMatch = spellLevelName.match(/-\s*([a-z][a-z\s]*)$/i);
+    const poolKey = poolSuffixMatch ? poolSuffixMatch[1].trim().toLowerCase() : null;
+    const matchedPool = poolKey ? slotPools.find(p => p.poolKey === poolKey) : undefined;
+    const specialistSchoolMatch = !matchedPool && poolKey
+      ? poolKey.match(/^(abjuration|conjuration|divination|enchantment|evocation|illusion|necromancy|transmutation)$/i)
+      : null;
+    const requiredSpecialistSchool = specialistSchoolMatch ? specialistSchoolMatch[1].toLowerCase() : null;
+
     const dbKeyMap = getNormalizedSpellsDataKeyMap();
     candidateSpells = correctSpells.map(spell => {
       const normalizedSpell = normalizeQuotes(spell).toLowerCase();
       return dbKeyMap.get(normalizedSpell) || spell;
-    }).filter(key => key !== '');
+    }).filter(key => {
+      if (key === '') return false;
+      if (matchedPool?.validateSpell) {
+        return matchedPool.validateSpell(key, maxAllowedBaseLevel);
+      }
+      if (requiredSpecialistSchool) {
+        const spellSchool = GetSpellSchool(key);
+        if (spellSchool && spellSchool.toLowerCase() !== requiredSpecialistSchool) {
+          return false;
+        }
+      }
+      return true;
+    });
   } else {
     // Spontaneous caster: candidates are all implemented database spells
     candidateSpells = Object.keys(SpellsData);
