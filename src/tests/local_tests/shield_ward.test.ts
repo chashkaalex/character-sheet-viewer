@@ -1,5 +1,6 @@
 import { ICharacter } from '../../server/character/icharacter';
-import { ModifiableProperty, SpecialAttackBonus, OpposedSpecialAttack, CreatureSize } from '../../server/character/property';
+import { ModifiableProperty, SpecialAttackBonus, OpposedSpecialAttack, CreatureSize, ListOfSpecialProperties, setPropertyRegistry } from '../../server/character/property';
+import { HookRegistry } from '../../server/character/hooks/hook_registry';
 import { ArmorClass } from '../../server/character/properties/armorClass';
 import { Ability } from '../../server/character/properties/abilities/ability';
 import { Sizes } from '../../server/character/constants';
@@ -36,10 +37,17 @@ describe('Shield Ward Feat', () => {
     });
 
     test('Shield Ward applies shield bonus to Touch AC and opposes combat maneuvers', () => {
+        const hooks = new HookRegistry();
         const dex = new Ability(14, 'Dex');
         const str = new Ability(18, 'Str');
         const size = new CreatureSize(Sizes['Medium']);
-        const ac = new ArmorClass([dex], size);
+        let ac!: ArmorClass;
+        setPropertyRegistry({ hooks, registerProperty: () => {}, registerItem: () => {}, addGearEffect: () => {} });
+        try {
+            ac = new ArmorClass([dex], size);
+        } finally {
+            setPropertyRegistry(null);
+        }
 
         const bullRush = new ModifiableProperty(0, 'Bull rush (Defense)');
         const disarm = new ModifiableProperty(0, 'Disarm (Defense)');
@@ -57,7 +65,9 @@ describe('Shield Ward Feat', () => {
         };
 
         const mockCharacter = {
+            hooks,
             ac,
+            Special: new ListOfSpecialProperties(),
             battleGear: [],
             feats: [],
             parseWarnings: [],
@@ -86,6 +96,7 @@ describe('Shield Ward Feat', () => {
         featEffects.forEach(effect => {
             EffectFactory(effect).ApplyEffect(mockCharacter);
         });
+        hooks.resolveAll();
 
         // After Shield Ward:
         // Touch AC: 10 + 2 Dex + 6 Shield = 18
@@ -113,10 +124,17 @@ describe('Shield Ward Feat', () => {
     });
 
     test('Shield Ward with no shield provides 0 bonus without errors', () => {
+        const hooks = new HookRegistry();
         const dex = new Ability(12, 'Dex');
         const str = new Ability(14, 'Str');
         const size = new CreatureSize(Sizes['Medium']);
-        const ac = new ArmorClass([dex], size);
+        let ac!: ArmorClass;
+        setPropertyRegistry({ hooks, registerProperty: () => {}, registerItem: () => {}, addGearEffect: () => {} });
+        try {
+            ac = new ArmorClass([dex], size);
+        } finally {
+            setPropertyRegistry(null);
+        }
 
         const bullRush = new ModifiableProperty(0, 'Bull rush (Defense)');
         const disarm = new ModifiableProperty(0, 'Disarm (Defense)');
@@ -134,7 +152,9 @@ describe('Shield Ward Feat', () => {
         };
 
         const mockCharacter = {
+            hooks,
             ac,
+            Special: new ListOfSpecialProperties(),
             battleGear: [],
             feats: [],
             parseWarnings: [],
@@ -146,6 +166,7 @@ describe('Shield Ward Feat', () => {
         featEffects.forEach(effect => {
             EffectFactory(effect).ApplyEffect(mockCharacter);
         });
+        hooks.resolveAll();
 
         // Touch AC: 10 + 1 Dex = 11
         expect(ac.touchArmorClass).toBe(11);

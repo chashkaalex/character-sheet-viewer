@@ -14,6 +14,7 @@ import type { CharacterAdvancementState } from './properties/advancement';
 import { GetEffects, StatusesEffects } from './general_effects';
 import { Armor } from './gear/items/items';
 import type { QuickActionEntry } from './character_preferences';
+import { isCharacterUnarmedCombatant } from './state/state';
 
 /**
  * Character representation for the client.
@@ -81,6 +82,9 @@ export interface CharacterRep {
     actionType?: ActionCostType;
     target?: string;
     modifier?: { value: number; string: string };
+    maxUses?: number;
+    usedCount?: number;
+    usesRemaining?: number;
   }>;
   categorizedActions?: Record<string, string[]>;
   actionCategories?: ActionCategoryDefinition[];
@@ -161,7 +165,7 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
       (character.manipulationCallbacks?.OnStartCombat?.length || 0) > 0 ||
       (character.manipulationCallbacks?.OnEndCombat?.length || 0) > 0
     ),
-    isMonk: character.GetClassLevel('Monk') > 0,
+    isMonk: isCharacterUnarmedCombatant(character),
     battleGear: [],
     possessions: [],
     partyName: character.partyName,

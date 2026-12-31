@@ -76,8 +76,7 @@ function computeBudgetAndSpent(state: LevelUpDialogState): {
   const intMod = getMod(effInt);
   const budget =
     Math.max(1, cls.skillPointsPerLevel + intMod) +
-    (state.options.isHuman ? 1 : 0) +
-    (state.options.hasNymphsKiss ? 1 : 0);
+    (state.options.bonusSkillPointsPerLevel ?? 0);
 
   const chosenClassSkills = cls.classSkills || [];
   const allCharacterClassSkills = [...chosenClassSkills];

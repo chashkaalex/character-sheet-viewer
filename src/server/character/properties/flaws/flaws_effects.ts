@@ -60,5 +60,19 @@ export const FlawsEffects: Record<string, EffectData[]> = {
     'Shaky': [
         { status: 'Shaky', property: 'Special', description: 'You take a -2 penalty on ranged attack rolls.' },
         { status: 'Shaky', property: 'rangedAttackBonus', modifierType: 'Generic', value: -2 }
+    ],
+    'Plucky': [
+        { status: 'Plucky', property: 'Will', modifierType: 'Generic', value: 1 },
+        { status: 'Plucky', property: 'Fort', modifierType: 'Generic', value: -1 }
+    ],
+    'Reckless': [
+        { status: 'Reckless', property: 'meleeAttackBonus', modifierType: 'Generic', value: -1 },
+        { status: 'Reckless', property: 'meleeDamageBonus', modifierType: 'Generic', value: 1 }
+    ],
+    'Hot-blooded': [
+        { status: 'Hot-blooded', property: 'Special', description: '+2 damage taken from cold effects; automatically fail Fortitude saves against environmental cold.' }
+    ],
+    'Ancestral Codex': [
+        { status: 'Ancestral Codex', property: 'Special', description: 'Ancestral weapon vow (-3 HP, -3 skill points ancestral weapon fee).' }
     ]
 };

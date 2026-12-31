@@ -1,5 +1,6 @@
 import { ICharacter } from '../icharacter';
 import { AbilityNames } from '../properties/abilities/ability_types';
+import { ARMOR_CLASS_HOOKS } from '../properties/armorClass';
 import { SaveNames } from '../properties/saves';
 import { SkillsAbilities } from '../properties/skills';
 import { EffectData } from './effects';
@@ -123,9 +124,7 @@ function createLosesDexToAcCallback(statusName: string): EffectData {
   return {
     status: statusName,
     callback: (character: ICharacter) => {
-      if (character.ac) {
-        character.ac.losesDexToAc = true;
-      }
+      character.hooks.acquire(ARMOR_CLASS_HOOKS).bookLoseDexToAc(statusName);
     }
   };
 }
@@ -135,7 +134,7 @@ function createHalfSpeedEffect(statusName: string): EffectData {
     status: statusName,
     property: 'speed',
     modifierType: 'Generic',
-    valueResolver: (character: Readonly<ICharacter>) => -Math.floor(character.speed.currentScore / 2)
+    postAdditiveResolver: (runningTotal: number) => -Math.floor(runningTotal / 2)
   };
 }
 
@@ -296,13 +295,13 @@ export function registerConditions(statusesEffects: Record<string, EffectData[]>
       status: statusName,
       property: 'Str',
       modifierType: 'Generic',
-      valueResolver: (character: Readonly<ICharacter>) => -(character.abilities?.Str?.currentScore ?? 0)
+      postAdditiveResolver: (runningTotal: number) => -runningTotal
     },
     {
       status: statusName,
       property: 'Dex',
       modifierType: 'Generic',
-      valueResolver: (character: Readonly<ICharacter>) => -(character.abilities?.Dex?.currentScore ?? 0)
+      postAdditiveResolver: (runningTotal: number) => -runningTotal
     },
     createLosesDexToAcCallback(statusName)
   ];
@@ -327,7 +326,7 @@ export function registerConditions(statusesEffects: Record<string, EffectData[]>
       status: 'Dying',
       property: 'Dex',
       modifierType: 'Generic',
-      valueResolver: (character: Readonly<ICharacter>) => -(character.abilities?.Dex?.currentScore ?? 0)
+      postAdditiveResolver: (runningTotal: number) => -runningTotal
     },
     createLosesDexToAcCallback('Dying')
   ];
@@ -356,7 +355,7 @@ export function registerConditions(statusesEffects: Record<string, EffectData[]>
       status: 'Unconscious',
       property: 'Dex',
       modifierType: 'Generic',
-      valueResolver: (character: Readonly<ICharacter>) => -(character.abilities?.Dex?.currentScore ?? 0)
+      postAdditiveResolver: (runningTotal: number) => -runningTotal
     },
     createLosesDexToAcCallback('Unconscious')
   ];

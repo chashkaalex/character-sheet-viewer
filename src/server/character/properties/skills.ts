@@ -172,20 +172,35 @@ export class Skill extends ModifiableProperty {
   }
 }
 
-/**
- * Parses skills from the character document.
- * @param skillsLines Lines containing skills information.
- * @param abilities Map of character abilities.
- * @returns Array of Skill objects.
- */
-export function ParseSkills(skillsLines: string[], abilities: AbilitiesMap, acp?: ModifiableProperty): Skill[] {
-  const skills: Skill[] = [];
+export function wireSkillSynergies(skills: Skill[]): void {
+  skills.forEach(skill => {
+    const synergyKey = Object.keys(SkillsSynergyReversed).find(
+      k => k.toLowerCase() === skill.name.toLowerCase()
+    );
+    const synergySkillsNames = synergyKey ? SkillsSynergyReversed[synergyKey] : undefined;
+    if (synergySkillsNames) {
+      synergySkillsNames.forEach(synergySkillName => {
+        const synergySkill = skills.find(s => s.name.toLowerCase() === synergySkillName.toLowerCase());
+        if (synergySkill && !skill.synergySkills.some(s => s.name.toLowerCase() === synergySkill.name.toLowerCase())) {
+          skill.synergySkills.push(synergySkill);
+        }
+      });
+    }
+  });
+}
 
-  skillsLines.forEach(line => {
+export function ParseSkillsInto(
+  skillsLines: string[] | undefined,
+  skills: Skill[],
+  abilities: AbilitiesMap,
+  acp?: ModifiableProperty
+): Skill[] {
+  const seenPreSeeded = new Set<Skill>();
+
+  (skillsLines || []).forEach(line => {
     const basicSkillname = GetSkillNameFromLine(line);
-    if (!basicSkillname) return; // Skip invalid or empty lines
+    if (!basicSkillname) return;
 
-    // Actual name should be the part of the line until '(ABILITY_NAME)'
     const skillAbilityName =
       AbilityNames.find(abilityName => line.includes('(' + abilityName)) ||
       AbilityNames.find(abilityName => line.substring(basicSkillname.length).includes(abilityName));
@@ -199,14 +214,22 @@ export function ParseSkills(skillsLines: string[], abilities: AbilitiesMap, acp?
 
     const rank = GetFirstNumberFromALine(line) || 0;
 
-    const existingSkill = skills.find(s => s.name === name);
+    const existingSkill = skills.find(s => s.name.toLowerCase() === name.toLowerCase());
     if (existingSkill) {
-      existingSkill.applyPermanentEffect(rank);
+      existingSkill.name = name;
+      if (!seenPreSeeded.has(existingSkill)) {
+        seenPreSeeded.add(existingSkill);
+        existingSkill.setBaseScore(rank);
+      } else {
+        existingSkill.applyPermanentEffect(rank);
+      }
     } else {
       const thisSkillRelatedAbilityName = SkillsAbilities[basicSkillname];
       const ability = abilities[thisSkillRelatedAbilityName];
       if (ability) {
-        skills.push(new Skill(name, rank, ability, acp));
+        const created = new Skill(name, rank, ability, acp);
+        seenPreSeeded.add(created);
+        skills.push(created);
       }
     }
   });
@@ -222,22 +245,18 @@ export function ParseSkills(skillsLines: string[], abilities: AbilitiesMap, acp?
     }
   });
 
-  skills.forEach(skill => {
-    const synergyKey = Object.keys(SkillsSynergyReversed).find(
-      k => k.toLowerCase() === skill.name.toLowerCase()
-    );
-    const synergySkillsNames = synergyKey ? SkillsSynergyReversed[synergyKey] : undefined;
-    if (synergySkillsNames) {
-      synergySkillsNames.forEach(synergySkillName => {
-        const synergySkill = skills.find(s => s.name.toLowerCase() === synergySkillName.toLowerCase());
-        if (synergySkill && !skill.synergySkills.some(s => s.name.toLowerCase() === synergySkill.name.toLowerCase())) {
-          skill.synergySkills.push(synergySkill);
-        }
-      });
-    }
-  });
-
+  wireSkillSynergies(skills);
   return skills;
+}
+
+/**
+ * Parses skills from the character document.
+ * @param skillsLines Lines containing skills information.
+ * @param abilities Map of character abilities.
+ * @returns Array of Skill objects.
+ */
+export function ParseSkills(skillsLines: string[], abilities: AbilitiesMap, acp?: ModifiableProperty): Skill[] {
+  return ParseSkillsInto(skillsLines, [], abilities, acp);
 }
 
 /**

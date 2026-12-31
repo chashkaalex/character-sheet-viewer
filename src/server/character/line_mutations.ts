@@ -5,6 +5,7 @@ import type { ApplyLevelUpPayload, PreparedSpellSlotTarget } from './level_up';
 import { ExtractManeuverFromLine, FormatManeuverLineWithState, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
 import { GetFirstNumberFromALine, normalizeQuotes } from './parser_utils';
+import { getFixedLevelPreparedPool, resolveSpontaneousPoolMarker } from './spells';
 
 export interface LineMutationResult extends AdapterResult {
   lines: string[];
@@ -61,8 +62,9 @@ export function getSpellLineIndex(
 
     if (line === casterClass) {
       inClass = true;
-      if (casterClass === 'BardicSpecial') {
-        currentLevel = 1;
+      const fixedLevel = getFixedLevelPreparedPool(casterClass);
+      if (fixedLevel !== null) {
+        currentLevel = fixedLevel;
         slotCount = -1;
       }
       continue;
@@ -206,10 +208,7 @@ function mutateDecrementSpontaneousSlots(
   spellLevel: string | number
 ): LineMutationResult {
   const sectionName = 'Prepared Spells';
-  let marker = `Level ${spellLevel}:`;
-  if (casterClass === 'Bard' && spellLevel === 'songs') {
-    marker = 'songs:';
-  }
+  const marker = resolveSpontaneousPoolMarker(casterClass, spellLevel);
 
   const sectionIdx = lines.findIndex(l => l.trim().startsWith(sectionName));
   if (sectionIdx === -1) {

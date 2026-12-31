@@ -1,7 +1,9 @@
 import { ICharacter } from '../icharacter';
-import { EffectData, StaticPropertyEffect } from '../state/effects';
+import { EffectData } from '../state/effects';
 import { registerStatusEffects } from '../general_effects';
 import { ClassesData } from '../../classes_data/classes_general_data';
+import { ARMOR_CLASS_HOOKS } from '../properties/armorClass';
+import { WEAPON_HOOKS } from '../gear/weapons/weapons';
 
 export type CoreActionCategory = 'general' | 'class' | 'feat' | 'stance' | 'item';
 export type ActionCategory = CoreActionCategory | (string & {});
@@ -80,6 +82,7 @@ export interface ActionData {
   calculateDuration: (character: ICharacter) => number;
   category: ActionCategory;
   actionType?: ActionCostType;
+  usesNegativeSuffix?: boolean;
   effects?: EffectData[];
   healFormula?: string;
   target?: string;
@@ -99,7 +102,8 @@ export class NumberAction implements ActionData {
     public label: string = 'Value:',
     public category: ActionCategory = 'general',
     public effects?: EffectData[],
-    public actionType: ActionCostType = 'free'
+    public actionType: ActionCostType = 'free',
+    public usesNegativeSuffix: boolean = false
   ) { }
 }
 
@@ -170,7 +174,10 @@ export const ActionsData: Record<string, ActionData> = {
     (character) => Math.min(5, character.bab.currentScore),
     1,
     'Penalty value:',
-    'feat'
+    'feat',
+    undefined,
+    'free',
+    true
   ),
   'Power Attack': new NumberAction(
     'Power Attack',
@@ -178,7 +185,10 @@ export const ActionsData: Record<string, ActionData> = {
     (character) => character.bab.currentScore,
     1,
     'Attack penalty:',
-    'feat'
+    'feat',
+    undefined,
+    'free',
+    true
   ),
   'Stunning Fist': {
     statusName: 'Stunning Fist',
@@ -186,12 +196,10 @@ export const ActionsData: Record<string, ActionData> = {
     actionType: 'free',
     calculateDuration: (_character) => 1,
     maxDailyUsesResolver: (character: ICharacter) => {
-      const monkLevels = character.GetClassLevel('Monk') + character.GetClassLevel('Sacred Fist');
+      const monkLevels = character.GetModifiableProperty('stunningFistMonkLevels').currentScore;
       const otherLevels = Math.max(0, (character.HD || 0) - monkLevels);
-      const hasMonksBelt = (character.battleGear || []).some(
-        i => i.name === 'Monks Chain Belt' && i.isEquipped !== false
-      );
-      return Math.max(1, monkLevels + Math.floor(otherLevels / 4) + (hasMonksBelt ? 1 : 0));
+      const bonusUses = character.GetModifiableProperty('stunningFistBonusUses').currentScore;
+      return Math.max(1, monkLevels + Math.floor(otherLevels / 4) + bonusUses);
     },
     getModifier: (character: ICharacter) => {
       if (!character.HasPropertyInitialized('Stunning Fist')) return null;
@@ -205,95 +213,6 @@ export const ActionsData: Record<string, ActionData> = {
       };
     }
   },
-  'Defensive Stance': {
-    statusName: 'Defensive Stance',
-    category: 'class',
-    actionType: 'free',
-    maxDailyUsesResolver: (character: ICharacter) =>
-      Math.max(1, Math.ceil((character.GetClassLevel('Dwarven Defender') || 1) / 2)),
-    calculateDuration: (character) => {
-      const conAbility = character.abilities.Con;
-      return conAbility ? (3 + conAbility.modifier) : 10;
-    },
-    effects: [
-      { status: 'Defensive Stance', property: 'ac', modifierType: 'Dodge', value: 2 },
-      { status: 'Defensive Stance', property: 'Str', modifierType: 'Morale', value: 4 },
-      { status: 'Defensive Stance', property: 'Con', modifierType: 'Morale', value: 4 },
-      { status: 'Defensive Stance', property: 'Fort', modifierType: 'Resistance', value: 2 },
-      { status: 'Defensive Stance', property: 'Ref', modifierType: 'Resistance', value: 2 },
-      { status: 'Defensive Stance', property: 'Will', modifierType: 'Resistance', value: 2 }
-    ]
-  },
-  'Turn Undead': {
-    statusName: 'Turn Undead',
-    category: 'class',
-    actionType: 'standard',
-    calculateDuration: (_character) => 1,
-    maxDailyUsesResolver: (character: ICharacter) => {
-      const chaMod = character.abilities?.Cha?.modifier || 0;
-      const extraTurningCount = (character.feats || []).filter(f => f.some(e => e.status === 'Extra Turning')).length;
-      return Math.max(1, 3 + chaMod + extraTurningCount * 4);
-    }
-  },
-  'Feat of Strength': {
-    statusName: 'Feat of Strength',
-    category: 'class',
-    actionType: 'free',
-    calculateDuration: (_character) => 1,
-    maxDailyUsesResolver: (_character) => 1,
-    effects: [
-      {
-        status: 'Feat of Strength',
-        property: 'Str',
-        modifierType: 'Enhancement',
-        valueResolver: (character: ICharacter) => {
-          const clericLevel = character.GetClassLevel('Cleric');
-          const sfLevel = character.GetClassLevel('Sacred Fist');
-          return clericLevel + Math.floor(sfLevel / 2);
-        }
-      }
-    ]
-  },
-  'Protective Ward': {
-    statusName: 'Protective Ward',
-    category: 'class',
-    actionType: 'standard',
-    target: 'OneCreature',
-    calculateDuration: (_character) => 1,
-    maxDailyUsesResolver: (_character) => 1,
-    effects: [
-      {
-        status: 'Protective Ward',
-        property: 'Fort',
-        modifierType: 'Resistance',
-        valueResolver: (character: ICharacter) => {
-          const clericLevel = character.GetClassLevel('Cleric');
-          const sfLevel = character.GetClassLevel('Sacred Fist');
-          return clericLevel + Math.floor(sfLevel / 2);
-        }
-      },
-      {
-        status: 'Protective Ward',
-        property: 'Ref',
-        modifierType: 'Resistance',
-        valueResolver: (character: ICharacter) => {
-          const clericLevel = character.GetClassLevel('Cleric');
-          const sfLevel = character.GetClassLevel('Sacred Fist');
-          return clericLevel + Math.floor(sfLevel / 2);
-        }
-      },
-      {
-        status: 'Protective Ward',
-        property: 'Will',
-        modifierType: 'Resistance',
-        valueResolver: (character: ICharacter) => {
-          const clericLevel = character.GetClassLevel('Cleric');
-          const sfLevel = character.GetClassLevel('Sacred Fist');
-          return clericLevel + Math.floor(sfLevel / 2);
-        }
-      }
-    ]
-  },
   'Use Thror\'s Holy Symbol': {
     statusName: 'Use Thror\'s Holy Symbol',
     category: 'item',
@@ -303,39 +222,15 @@ export const ActionsData: Record<string, ActionData> = {
     effects: [
       {
         status: 'Use Thror\'s Holy Symbol',
-        property: 'Weapons',
-        callback: (character: ICharacter, _args: Record<string, unknown>) => {
-          const unarmed = character.weapons.find(w => w.name === 'Unarmed');
-          if (unarmed) {
-            unarmed.enhancement = 2;
-            unarmed.critical = '19-20/x2';
-          }
-        }
-      }
-    ]
-  },
-  'Sacred Flames': {
-    statusName: 'Sacred Flames',
-    category: 'class',
-    actionType: 'standard',
-    calculateDuration: (_character) => 10,
-    effects: [
-      {
-        status: 'Sacred Flames',
-        property: 'Weapons',
-        callback: (character: ICharacter, _args: Record<string, unknown>) => {
-          const unarmed = character.weapons.find(w => w.name === 'Unarmed');
-          if (unarmed) {
-            const sfLevel = character.GetClassLevel('Sacred Fist');
-            const wisMod = character.abilities.Wis?.modifier || 0;
-            const extraDamage = sfLevel + Math.max(0, wisMod);
-            unarmed.featDamageBonus.applyEffect(new StaticPropertyEffect({
-              status: 'Sacred Flames',
-              property: 'featDamageBonus',
-              modifierType: 'Generic',
-              value: extraDamage
-            }));
-          }
+        callback: (character: ICharacter) => {
+          character.hooks.acquire(WEAPON_HOOKS).bookWeaponMutation(
+            'Unarmed',
+            (unarmed) => {
+              unarmed.enhancement = Math.max(unarmed.enhancement, 2);
+              unarmed.critical = '19-20/x2';
+            },
+            'Use Thror\'s Holy Symbol'
+          );
         }
       }
     ]
@@ -456,38 +351,6 @@ export const ActionsData: Record<string, ActionData> = {
       };
     }
   },
-  'Furious Counterstrike': new NumberAction(
-    'Furious Counterstrike',
-    (_character) => 1,
-    (character) => {
-      const level = character.GetClassLevel('Crusader');
-      return level > 0 ? (Math.floor(level / 4) + 1) * 5 : 5;
-    },
-    1,
-    'Delayed damage pool:',
-    'class'
-  ),
-  'Smite': {
-    statusName: 'Smite',
-    category: 'class',
-    actionType: 'free',
-    calculateDuration: (_character) => 1,
-    maxDailyUsesResolver: (character: ICharacter) => (character.GetClassLevel('Crusader') >= 18 ? 2 : 1),
-    effects: [
-      {
-        status: 'Smite',
-        property: 'meleeAttackBonus',
-        modifierType: 'Generic',
-        valueResolver: (character: ICharacter) => Math.max(0, character.abilities.Cha?.modifier || 0)
-      },
-      {
-        status: 'Smite',
-        property: 'meleeDamageBonus',
-        modifierType: 'Generic',
-        valueResolver: (character: ICharacter) => character.GetClassLevel('Crusader')
-      }
-    ]
-  },
   'Devoted Bulwark': {
     statusName: 'Devoted Bulwark',
     category: 'feat',
@@ -562,8 +425,11 @@ export const ActionsData: Record<string, ActionData> = {
         status: 'Fighting Defensively',
         property: 'ac',
         modifierType: 'Dodge',
-        valueResolver: (character: Readonly<ICharacter>) =>
-          (character.skills.find(s => s.name === 'Tumble')?.score ?? 0) >= 5 ? 3 : 2
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const tumbleBonus = (character.skills.find(s => s.name === 'Tumble')?.score ?? 0) >= 5 ? 1 : 0;
+          const basePool = character.GetModifiableProperty('fightingDefensivelyAcBonus').currentScore;
+          return basePool + tumbleBonus;
+        }
       }
     ]
   },
@@ -577,12 +443,109 @@ export const ActionsData: Record<string, ActionData> = {
         status: 'Total Defense',
         property: 'ac',
         modifierType: 'Dodge',
-        valueResolver: (character: Readonly<ICharacter>) =>
-          (character.skills.find(s => s.name === 'Tumble')?.score ?? 0) >= 5 ? 6 : 4
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const tumbleBonus = (character.skills.find(s => s.name === 'Tumble')?.score ?? 0) >= 5 ? 2 : 0;
+          const basePool = character.GetModifiableProperty('totalDefenseAcBonus').currentScore;
+          return basePool + tumbleBonus;
+        }
       },
       {
         status: 'Total Defense',
         description: 'Cannot attack or make attacks of opportunity until your next turn.'
+      }
+    ]
+  },
+  'Defending (Scimitar)': new NumberAction(
+    'Defending (Scimitar)',
+    (_character) => 1,
+    (_character) => 2,
+    1,
+    'Enhancement bonus to AC (1-2):',
+    'item',
+    undefined,
+    'free'
+  ),
+  'Burning Blade': {
+    statusName: 'Burning Blade',
+    category: 'feat',
+    actionType: 'swift',
+    maxDailyUsesResolver: () => 1,
+    calculateDuration: (_character) => 1,
+    effects: [
+      {
+        status: 'Burning Blade',
+        property: 'Special',
+        description: 'Melee attacks deal +1d6 + initiator level fire damage until end of turn (Desert Wind Boost).'
+      }
+    ]
+  },
+  'Fiery Slash (Ancestral Great Scimitar)': {
+    statusName: 'Fiery Slash',
+    category: 'item',
+    actionType: 'standard',
+    maxDailyUsesResolver: () => 3,
+    calculateDuration: (_character) => 1,
+    effects: [
+      {
+        status: 'Fiery Slash',
+        property: 'Special',
+        description: 'Cone of fire (Burning Hands, 5d4 fire damage, Reflex DC 16 half).'
+      }
+    ]
+  },
+  'Fireball (Ancestral Great Scimitar)': {
+    statusName: 'Fireball (Scimitar)',
+    category: 'item',
+    actionType: 'standard',
+    maxDailyUsesResolver: () => 1,
+    calculateDuration: (_character) => 1,
+    effects: [
+      {
+        status: 'Fireball (Scimitar)',
+        property: 'Special',
+        description: 'Fireball (7d6 fire damage, 20-ft. radius, Reflex DC 19 half).'
+      }
+    ]
+  },
+  'Ash of the Frozen Heart': {
+    statusName: 'Ash of the Frozen Heart',
+    category: 'item',
+    actionType: 'immediate',
+    maxDailyUsesResolver: () => 1,
+    calculateDuration: (_character) => 2,
+    effects: [
+      {
+        status: 'Ash of the Frozen Heart',
+        property: 'Special',
+        description: 'When taking cold damage, Desert Wind deals +1d6 fire damage (+2d6 vs. Cold subtype) until end of next turn.'
+      }
+    ]
+  },
+  'Keen Weapon (Magic Scabbard)': {
+    statusName: 'Keen Weapon',
+    category: 'item',
+    actionType: 'swift',
+    maxDailyUsesResolver: () => 3,
+    calculateDuration: (_character) => 500,
+    effects: [
+      {
+        status: 'Keen Weapon',
+        property: 'Special',
+        description: 'Drawn scimitar gains the Keen property (doubled threat range) for 50 minutes.'
+      }
+    ]
+  },
+  'Halfling\'s Lucky Coin': {
+    statusName: 'Halfling\'s Lucky Coin',
+    category: 'item',
+    actionType: 'free',
+    maxDailyUsesResolver: () => 1,
+    calculateDuration: (_character) => 1,
+    effects: [
+      {
+        status: 'Halfling\'s Lucky Coin',
+        property: 'Special',
+        description: 'Reroll a d20 roll once per day.'
       }
     ]
   },
@@ -598,7 +561,7 @@ export const ActionsData: Record<string, ActionData> = {
         status: 'Charge',
         property: 'speed',
         modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => character.speed.currentScore
+        postAdditiveResolver: (runningTotal: number) => runningTotal
       }
     ]
   },
@@ -619,18 +582,17 @@ export const ActionsData: Record<string, ActionData> = {
         status: 'Run',
         property: 'speed',
         modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => {
-          const isHeavyArmor = character.battleGear.some((item: any) => item?.armorType === 'Heavy');
-          const multiplier = isHeavyArmor ? 3 : 4;
-          return character.speed.currentScore * (multiplier - 1);
+        postAdditiveResolver: (runningTotal: number, character: Readonly<ICharacter>) => {
+          const isHeavyArmor = character.battleGear.some((item: any) => item?.armorType === 'Heavy' && item?.isEquipped);
+          const bonusMult = character.GetModifiableProperty('runMultiplierBonus').currentScore;
+          const multiplier = (isHeavyArmor ? 3 : 4) + bonusMult;
+          return runningTotal * (multiplier - 1);
         }
       },
       {
         status: 'Run',
         callback: (character: ICharacter) => {
-          if (character.ac) {
-            character.ac.losesDexToAc = true;
-          }
+          character.hooks.acquire(ARMOR_CLASS_HOOKS).bookLoseDexToAc('Run', { allowRunOverride: true });
         }
       },
       {
@@ -649,7 +611,7 @@ export const ActionsData: Record<string, ActionData> = {
         status: 'Withdraw',
         property: 'speed',
         modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => character.speed.currentScore
+        postAdditiveResolver: (runningTotal: number) => runningTotal
       },
       {
         status: 'Withdraw',
@@ -702,161 +664,6 @@ export const ActionsData: Record<string, ActionData> = {
       {
         status: 'Delay',
         description: 'Voluntarily take no action and act later in the initiative order. Your initiative shifts to the point when you choose to act.'
-      }
-    ]
-  },
-  'Rage': {
-    statusName: 'Rage',
-    category: 'class',
-    actionType: 'free',
-    maxDailyUsesResolver: (character: ICharacter) => {
-      const barbLevel = character.GetClassLevel('Barbarian');
-      return Math.max(1, 1 + Math.floor(barbLevel / 4));
-    },
-    calculateDuration: (character: ICharacter) => {
-      const barbLevel = character.GetClassLevel('Barbarian');
-      const conBonus = barbLevel >= 20 ? 8 : barbLevel >= 11 ? 6 : 4;
-      const baseConScore = character.abilities.Con?.currentScore ?? 10;
-      const improvedConMod = Math.floor((baseConScore + conBonus - 10) / 2);
-      return Math.max(1, 3 + improvedConMod);
-    },
-    effects: [
-      {
-        status: 'Rage',
-        property: 'Str',
-        modifierType: 'Morale',
-        valueResolver: (character: Readonly<ICharacter>) => {
-          const lvl = character.GetClassLevel('Barbarian');
-          return lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
-        }
-      },
-      {
-        status: 'Rage',
-        property: 'Con',
-        modifierType: 'Morale',
-        valueResolver: (character: Readonly<ICharacter>) => {
-          const lvl = character.GetClassLevel('Barbarian');
-          return lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
-        }
-      },
-      {
-        status: 'Rage',
-        property: 'Will',
-        modifierType: 'Morale',
-        valueResolver: (character: Readonly<ICharacter>) => {
-          const lvl = character.GetClassLevel('Barbarian');
-          return lvl >= 20 ? 4 : lvl >= 11 ? 3 : 2;
-        }
-      },
-      {
-        status: 'Rage',
-        property: 'ac',
-        modifierType: 'Generic',
-        value: -2
-      },
-      {
-        status: 'Rage',
-        description: 'Temporary Constitution increase grants +2/+3/+4 HP per Hit Die while raging.',
-        callback: (character: ICharacter) => {
-          const lvl = character.GetClassLevel('Barbarian');
-          const conBonus = lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
-          const hpGain = Math.floor(conBonus / 2) * Math.max(1, character.HD || 1);
-          // Max HP is automatically increased by conModDelta * HD in Character.ParseCharacter;
-          // Rage also grants those extra HP to current HP immediately (PHB p. 25).
-          character.hp.current += hpGain;
-        }
-      }
-    ]
-  },
-  'Smite Evil': {
-    statusName: 'Smite Evil',
-    category: 'class',
-    actionType: 'free',
-    calculateDuration: (_character) => 1,
-    maxDailyUsesResolver: (character: ICharacter) => {
-      const palLevel = character.GetClassLevel('Paladin');
-      return Math.max(1, 1 + Math.floor(palLevel / 5));
-    },
-    effects: [
-      {
-        status: 'Smite Evil',
-        property: 'meleeAttackBonus',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => Math.max(0, character.abilities.Cha?.modifier || 0)
-      },
-      {
-        status: 'Smite Evil',
-        property: 'meleeDamageBonus',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => character.GetClassLevel('Paladin')
-      }
-    ]
-  },
-  'Favored Enemy': {
-    statusName: 'Favored Enemy',
-    category: 'class',
-    actionType: 'free',
-    calculateDuration: (_character) => -1,
-    effects: [
-      {
-        status: 'Favored Enemy',
-        property: 'damageBonus',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
-      },
-      {
-        status: 'Favored Enemy',
-        property: 'Bluff',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
-      },
-      {
-        status: 'Favored Enemy',
-        property: 'Listen',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
-      },
-      {
-        status: 'Favored Enemy',
-        property: 'Sense Motive',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
-      },
-      {
-        status: 'Favored Enemy',
-        property: 'Spot',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
-      },
-      {
-        status: 'Favored Enemy',
-        property: 'Survival',
-        modifierType: 'Generic',
-        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
-      }
-    ]
-  },
-  'Wild Shape': {
-    statusName: 'Wild Shape',
-    category: 'class',
-    actionType: 'standard',
-    maxDailyUsesResolver: (character: ICharacter) => {
-      const lvl = character.GetClassLevel('Druid');
-      if (lvl >= 18) return 6;
-      if (lvl >= 14) return 5;
-      if (lvl >= 10) return 4;
-      if (lvl >= 7) return 3;
-      if (lvl >= 6) return 2;
-      return 1;
-    },
-    calculateDuration: (character: ICharacter) => {
-      const lvl = Math.max(1, character.GetClassLevel('Druid'));
-      return lvl * 600; // 1 hour per Druid level (600 rounds/hour)
-    },
-    effects: [
-      {
-        status: 'Wild Shape',
-        description: 'Transformed into an animal, plant, or elemental form (1 hour/Druid level; heals as if rested for a night on transformation).'
       }
     ]
   },

@@ -2,11 +2,52 @@ import { ClassesData } from '../classes_data/classes_general_data';
 import { ModifiableProperty } from './property';
 import { Ability } from './properties/abilities/ability';
 import { registerStatusEffects } from './general_effects';
-import { EffectData, StaticPropertyEffect } from './state/effects';
+import { EffectData, EffectFactory, StaticPropertyEffect } from './state/effects';
 import { ParsedLevelSpellSlots, BardicSpecial, KnownSpellEntry, SpellSlotData, CharacterSpellSlots } from './common_types';
 import { ICharacter } from './icharacter';
 import { SpellCastingData } from '../classes_data/class_types';
 import type { DomainNames } from '../classes_data/cleric';
+import { FULL_ATTACK_HOOKS } from './gear/weapons/full_attack';
+import {
+  applyBookedSpellcastingModifiers,
+  CasterLevelModifierBooking,
+  getBookedMetamagicFromRegistry,
+  METAMAGIC_DEFINITIONS,
+  MetamagicDefinition,
+  SPELLCASTING_HOOKS,
+  SpellcastingBookingApi
+} from './hooks/spellcasting_hooks';
+
+export {
+  applyBookedSpellcastingModifiers,
+  METAMAGIC_DEFINITIONS,
+  SPELLCASTING_HOOKS
+};
+export type {
+  CasterLevelModifierBooking,
+  MetamagicDefinition,
+  SpellcastingBookingApi
+};
+
+const spontaneousPoolMarkers = new Map<string, string>();
+const fixedLevelPreparedPools = new Map<string, number>();
+
+export function registerSpontaneousPoolMarker(casterClass: string, slotKey: string, marker: string): void {
+  spontaneousPoolMarkers.set(`${casterClass.toLowerCase()}::${slotKey.toLowerCase()}`, marker);
+}
+
+export function resolveSpontaneousPoolMarker(casterClass: string, slotKey: string | number): string {
+  const custom = spontaneousPoolMarkers.get(`${casterClass.toLowerCase()}::${String(slotKey).toLowerCase()}`);
+  return custom ?? `Level ${slotKey}:`;
+}
+
+export function registerFixedLevelPreparedPool(sectionName: string, fixedLevel: number): void {
+  fixedLevelPreparedPools.set(sectionName, fixedLevel);
+}
+
+export function getFixedLevelPreparedPool(sectionName: string): number | null {
+  return fixedLevelPreparedPools.has(sectionName) ? fixedLevelPreparedPools.get(sectionName)! : null;
+}
 
 const ROUNDS = 1;
 const ROUNDS_PER_MINUTE = 10;
@@ -65,24 +106,6 @@ export interface SpellData {
   healFormula?: (casterLevel: number) => string;
   isHealingSpell?: boolean;
 }
-
-export interface MetamagicDefinition {
-  tag: string;
-  featName: string;
-  slotAdjustment: number;
-}
-
-export const METAMAGIC_DEFINITIONS: Record<string, MetamagicDefinition> = {
-  extended: { tag: 'Extended', featName: 'Extend Spell', slotAdjustment: 1 },
-  silent: { tag: 'Silent', featName: 'Silent Spell', slotAdjustment: 1 },
-  still: { tag: 'Still', featName: 'Still Spell', slotAdjustment: 1 },
-  enlarged: { tag: 'Enlarged', featName: 'Enlarge Spell', slotAdjustment: 1 },
-  empowered: { tag: 'Empowered', featName: 'Empower Spell', slotAdjustment: 2 },
-  maximized: { tag: 'Maximized', featName: 'Maximize Spell', slotAdjustment: 3 },
-  widened: { tag: 'Widened', featName: 'Widen Spell', slotAdjustment: 3 },
-  quickened: { tag: 'Quickened', featName: 'Quicken Spell', slotAdjustment: 4 },
-  heightened: { tag: 'Heightened', featName: 'Heighten Spell', slotAdjustment: 1 }
-};
 
 export interface ParsedMetamagicSpell {
   baseSpellName: string;
@@ -180,25 +203,7 @@ export function GetMetamagicSlotAdjustment(metamagicMods: string[]): {
 
 export function GetCharacterAvailableMetamagic(character: Readonly<ICharacter> | null | undefined): MetamagicDefinition[] {
   if (!character) return [];
-  if (typeof (character as any).hasFeat === 'function') {
-    return Object.values(METAMAGIC_DEFINITIONS).filter(def => (character as any).hasFeat(def.featName));
-  }
-  if (!Array.isArray(character.feats)) return [];
-  const featSet = new Set<string>();
-  character.feats.forEach((f: any) => {
-    if (typeof f === 'string') {
-      featSet.add(f.trim().toLowerCase());
-    } else if (Array.isArray(f)) {
-      f.forEach((e: any) => {
-        if (e && typeof e.status === 'string') {
-          featSet.add(e.status.trim().toLowerCase());
-        }
-      });
-    } else if (f && typeof f.name === 'string') {
-      featSet.add(f.name.trim().toLowerCase());
-    }
-  });
-  return Object.values(METAMAGIC_DEFINITIONS).filter(def => featSet.has(def.featName.toLowerCase()));
+  return getBookedMetamagicFromRegistry(character);
 }
 
 export const CLERIC_SPONTANEOUS_CURE_SPELLS: Record<number, string> = {
@@ -291,10 +296,10 @@ export function resolveSpellDuration(
   const cl = Math.max(1, baseCl + schoolMod);
   const effectiveCasterData: SpellCasterClassData = (schoolMod !== 0 && spellCasterClassData)
     ? Object.assign(Object.create(Object.getPrototypeOf(spellCasterClassData)), spellCasterClassData, {
-      level: Object.assign(Object.create(Object.getPrototypeOf(spellCasterClassData.level)), spellCasterClassData.level, {
+      level: {
         score: spellCasterClassData.level.score,
         currentScore: cl
-      })
+      }
     })
     : spellCasterClassData;
 
@@ -473,11 +478,11 @@ const SpellsData: Record<string, SpellData> = {
       },
       {
         status: 'Divine Power',
+        property: 'tempHpBonus',
+        modifierType: 'Generic',
         description: 'Gain 1 temporary hit point per caster level.',
-        callback: (character: ICharacter) => {
-          const cl = character.spellCasting?.GetEffectiveCasterLevel?.('Cleric', 'Evocation', character) || character.HD || 1;
-          character.temporaryHp += cl;
-        }
+        valueResolver: (character: Readonly<ICharacter>) =>
+          character.spellCasting?.GetEffectiveCasterLevel?.('Cleric', 'Evocation', character) || character.HD || 1
       }
     ],
     calculateDuration: function (spellCasterClassData) {
@@ -537,11 +542,8 @@ const SpellsData: Record<string, SpellData> = {
         status: 'Feat of Strength',
         property: 'Str',
         modifierType: 'Enhancement',
-        valueResolver: (character: ICharacter) => {
-          const clericLevel = character.GetClassLevel('Cleric');
-          const sfLevel = character.GetClassLevel('Sacred Fist');
-          return clericLevel + Math.floor(sfLevel / 2);
-        }
+        valueResolver: (character: ICharacter) =>
+          character.GetModifiableProperty('effectiveClericDomainLevel').currentScore
       }
     ],
     calculateDuration: function (_spellCasting) {
@@ -627,15 +629,21 @@ const SpellsData: Record<string, SpellData> = {
             }
           });
 
-          // All skills
-          character.skills.forEach(skill => {
-            skill.applyEffect(new StaticPropertyEffect({
-              status,
-              property: skill.name,
-              value: bonus,
-              modifierType
-            }));
-          });
+          // All skills (queued on 'Skills' so order of Statuses vs Skills never matters)
+          EffectFactory({
+            status: 'Prayer (Skills)',
+            property: 'Skills',
+            callback: (char: ICharacter) => {
+              char.skills.forEach(skill => {
+                skill.applyEffect(new StaticPropertyEffect({
+                  status,
+                  property: skill.name,
+                  value: bonus,
+                  modifierType
+                }));
+              });
+            }
+          }).ApplyEffect(character);
         }
       }
     ],
@@ -655,7 +663,21 @@ const SpellsData: Record<string, SpellData> = {
       },
       { status: 'Haste', property: 'attackBonus', modifierType: 'Generic', value: 1 },
       { status: 'Haste', property: 'ac', modifierType: 'Dodge', value: 1 },
-      { status: 'Haste', property: 'Ref', modifierType: 'Dodge', value: 1 }
+      { status: 'Haste', property: 'Ref', modifierType: 'Dodge', value: 1 },
+      {
+        status: 'Haste',
+        callback: (character: ICharacter) => {
+          character.hooks.acquire(FULL_ATTACK_HOOKS).bookExtraAttack({
+            id: 'haste',
+            extraAttackTooltip: 'Haste extra attack',
+            twfExtraAttackTooltip: 'Haste extra attack (main hand)',
+            rolzTag: 'Haste Attack',
+            count: 1,
+            attackPenalty: 0,
+            appliesToTwf: true
+          });
+        }
+      }
     ],
     calculateDuration: function (spellCasting) {
       return spellCasting.level.currentScore * ROUNDS;
@@ -1874,6 +1896,7 @@ registerStatusEffects(spellsEffectsForRegistration);
 class SpellCasterClassData {
   public className: string;
   public level: ModifiableProperty;
+  public baseClassLevel: number;
   public ability: Ability | null;
   public domains: DomainNames[] | null;
   public spellSlots: number[];
@@ -1881,10 +1904,12 @@ class SpellCasterClassData {
   public preparedSpells: ParsedLevelSpellSlots;
   public bardicSpecials?: BardicSpecial[];
   private specialPropsHandler?: (character: ICharacter, runtimeData: SpellCasterClassData) => void;
+  private _specialPropsApplied = false;
 
-  constructor(className: string, level: number, ability: Ability | null, config?: SpellCastingData) {
+  constructor(className: string, level: number, ability: Ability | null, config?: SpellCastingData, baseClassLevel = 0) {
     this.className = className;
     this.level = new ModifiableProperty(level, 'casterLevel ' + className);
+    this.baseClassLevel = baseClassLevel;
     this.ability = ability;
     this.domains = null;
     this.spellSlots = [];
@@ -1894,7 +1919,11 @@ class SpellCasterClassData {
   }
 
   public AddSpecialProperties(character: ICharacter): void {
+    if (this._specialPropsApplied) {
+      return;
+    }
     if (this.specialPropsHandler) {
+      this._specialPropsApplied = true;
       this.specialPropsHandler(character, this);
     }
   }
@@ -1944,12 +1973,15 @@ class SpellCasting {
     return baseCl;
   }
 
-  public AddSpellCasterClass(className: string, level: number, ability: Ability, config?: SpellCastingData): void {
+  public AddSpellCasterClass(className: string, level: number, ability: Ability, config?: SpellCastingData, baseClassLevel = 0): void {
     const existing = this.classSpellCastingData.get(className);
     if (existing) {
       existing.level.applyPermanentEffect(level);
+      if (baseClassLevel > 0) {
+        existing.baseClassLevel += baseClassLevel;
+      }
     } else {
-      this.classSpellCastingData.set(className, new SpellCasterClassData(className, level, ability, config));
+      this.classSpellCastingData.set(className, new SpellCasterClassData(className, level, ability, config, baseClassLevel));
     }
   }
 
@@ -2048,7 +2080,7 @@ class SpellCasting {
       if (!classData || !classData.spellCastingData) return;
 
       const classSpellcastingData = classData.spellCastingData;
-      const classLevel = character.GetClassLevel(casterClassName);
+      const classLevel = casterClassData.baseClassLevel;
       const slotTableLevel = (classSpellcastingData.GetCasterLevelAddition && classLevel > 0)
         ? classLevel
         : casterClassData.level.score;

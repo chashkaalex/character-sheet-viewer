@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { ICharacter } from '../../server/character/icharacter';
-import { ModifiableProperty, CreatureSize } from '../../server/character/property';
+import { ModifiableProperty, CreatureSize, ListOfSpecialProperties, setPropertyRegistry } from '../../server/character/property';
+import { HookRegistry } from '../../server/character/hooks/hook_registry';
 import { ArmorClass } from '../../server/character/properties/armorClass';
 import { Ability } from '../../server/character/properties/abilities/ability';
 import { Sizes } from '../../server/character/constants';
@@ -53,11 +54,12 @@ describe('Deflective Armor Feat', () => {
             value: 10
         }));
 
-        // Add Heavy Armor Optimization (+1)
+        // Add Heavy Armor Optimization (+1, tagged with touchCategory: 'Armor')
         ac.applyEffect(new StaticPropertyEffect({
             status: 'Heavy Armor Optimization',
             property: 'ac',
             modifierType: 'Generic',
+            touchCategory: 'Armor',
             value: 1
         }));
 
@@ -80,9 +82,16 @@ describe('Deflective Armor Feat', () => {
     });
 
     test('Deflective Armor feat callback sets applyArmorToTouch only when Heavy armor is equipped', () => {
+        const hooks = new HookRegistry();
         const dex = new Ability(12, 'Dex'); // +1 mod
         const size = new CreatureSize(Sizes['Medium']);
-        const ac = new ArmorClass([dex], size);
+        let ac!: ArmorClass;
+        setPropertyRegistry({ hooks, registerProperty: () => {}, registerItem: () => {}, addGearEffect: () => {} });
+        try {
+            ac = new ArmorClass([dex], size);
+        } finally {
+            setPropertyRegistry(null);
+        }
 
         const heavyArmor = new Armor('Full Plate', 1, '');
         expect(heavyArmor.armorType).toBe('Heavy');
@@ -96,7 +105,9 @@ describe('Deflective Armor Feat', () => {
         ac.applyEffect(fullPlateEffect);
 
         const mockCharacterWithHeavy = {
+            hooks,
             ac,
+            Special: new ListOfSpecialProperties(),
             battleGear: [heavyArmor],
             feats: [],
             parseWarnings: []
@@ -112,6 +123,7 @@ describe('Deflective Armor Feat', () => {
         featEffects.forEach(effect => {
             EffectFactory(effect).ApplyEffect(mockCharacterWithHeavy);
         });
+        hooks.resolveAll();
 
         expect(ac.applyArmorToTouch).toBe(true);
         expect(ac.touchArmorClass).toBe(19); // 10 base + 1 Dex + 8 Armor
@@ -119,9 +131,16 @@ describe('Deflective Armor Feat', () => {
     });
 
     test('Deflective Armor feat callback does NOT set applyArmorToTouch when wearing Light or Medium armor', () => {
+        const hooks = new HookRegistry();
         const dex = new Ability(14, 'Dex'); // +2 mod
         const size = new CreatureSize(Sizes['Medium']);
-        const ac = new ArmorClass([dex], size);
+        let ac!: ArmorClass;
+        setPropertyRegistry({ hooks, registerProperty: () => {}, registerItem: () => {}, addGearEffect: () => {} });
+        try {
+            ac = new ArmorClass([dex], size);
+        } finally {
+            setPropertyRegistry(null);
+        }
 
         const mediumArmor = new Armor('Breastplate', 1, '');
         expect(mediumArmor.armorType).toBe('Medium');
@@ -135,7 +154,9 @@ describe('Deflective Armor Feat', () => {
         ac.applyEffect(breastplateEffect);
 
         const mockCharacterWithMedium = {
+            hooks,
             ac,
+            Special: new ListOfSpecialProperties(),
             battleGear: [mediumArmor],
             feats: [],
             parseWarnings: []
@@ -147,6 +168,7 @@ describe('Deflective Armor Feat', () => {
         featEffects.forEach(effect => {
             EffectFactory(effect).ApplyEffect(mockCharacterWithMedium);
         });
+        hooks.resolveAll();
 
         expect(ac.applyArmorToTouch).toBe(false);
         expect(ac.touchArmorClass).toBe(12); // 10 base + 2 Dex (Armor not applied)

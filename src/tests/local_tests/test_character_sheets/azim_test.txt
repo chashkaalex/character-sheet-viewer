@@ -1,0 +1,160 @@
+Azimock Silwani
+"In fact, men, the general has this to say about ensuring against defeat when outnumbered, out-weaponed and out-positioned. It is... 'Don't Have A Battle.'"
+
+(Human Swashbuckler 3/Fighter 2/Dervish 8)
+
+Init: +8; Senses: Listen +2, Spot +2;
+BAb: +13/+8/+3; Grapple: +15; Hp: 112/112; Speed: 45 ft.
+Attack: +23 Ancestral Great Scimitar +2 (1d8 + 13/18-20).
+Full Attack: +21/+16/+11 Ancestral Great Scimitar +2 and +20/+15 Great Scimitar +1.
+AC: 25 (+4 Dex +7 Armor +2 Dervish +2 Deflection), Touch 16, Flat-footed 21.
+Resistance: 10 acid, 10 lightning
+Saves: Fort +10; Ref +16; Will +12.
+Str: 12 (+1)
+Dex: 19 (+4)
+Con: 13 (+1)
+Int: 16 (+3)
+Wis: 13 (+1)
+Char: 8 (-1)
+Action Points: 0.
+
+Statuses:
+
+Feats:
+Combat Expertise
+Desert Wind Dodge
+Mobility
+Two-Weapon Fighting
+Improved Two-Weapon Fighting
+Weapon Familiarity (Sandstorm)
+Weapon Focus (Scimitars)
+Weapon Specialization (Scimitars)
+Melee Weapon Mastery (Scimitars)
+Spring Attack
+Cleave
+Martial Study (Burning Blade)
+Sand Dancer
+Dragon Hunter
+Dragonfoe
+
+Special Abilities:
+Dervish AC Bonus (+2)
+Dervish Dance 4/day (+4 Attack/+4 Dmg)
+Fast Movement (+15 ft.)
+Grace (+1)
+Movement Mastery
+Quick Draw on Sandstorm Weapons (Desert Draw)
+Slashing Blades
+Weapon Finesse
+Weapon Proficiency (Fighter)
+Insightful Strike (Swashbuckler)
+Improved Reaction (+2)
+Elaborate Parry (+4 AC while Fighting Defensively)
+
+Racial Traits:
+Bonus Feat, +1 Skill Point per level.
+
+Bonus Abilities:
++1 Skill Point (Quest Reward)
+Endure Elements (Permanent Spell)
+
+Flaws, Traits, Quirks:
+Ancestral Codex
+Plucky
+Reckless
+Hot-blooded
+
+Languages:
+Midani, Common, Elvish (Basic).
+
+Skills:
+Balance (Dex): 15
+Climb (Str): 13
+Diplomacy (Cha): 2
+Escape Artist (Dex): 2
+Heal (Wis): 1
+Intimidate (Cha): 1
+Jump (Str): 13
+Perform (Dance) (Cha): 12
+Ride (Dex): 2
+Sense Motive (Wis): 4
+Survival (Wis): 3
+Swim (Str): 11
+Tumble (Dex): 15
+
+Maneuvers:
+[R][A] Burning Blade (Boost)
+
+Battle Gear:
+Dragon Scale Breastplate (+7 AC, +4 max Dex, 10 acid resistance)
+Ancestral Great Scimitar +2 (Desert Wind, 1d8/18-20x2)
+Great Scimitar +1 (1d8/18-20x2)
+Desert Throwing Knife (1d6/19-20x2, range 15') x 8
++1 Frost Composite Longbow (+1 Str)
+Eagle's Claw (1d6/18-20x2)
+Bone Ring +2 (Abjuration, +2 AC deflection)
+Electrum Ring (10 lightning resistance, Lightning Burst)
+Cloak of Resistance +2
+Belt of Giant Strength +2
+Gloves of Dexterity +4
+Headband of Intellect +2
+Golden Periapt of the Sun (+2 Wis)
+Magic Scabbard (Keen Weapon 3/day, 50 min.)
+Halfling's Lucky Coin (1/day)
+
+Possessions:
+Studded Leather +1
+Bag of Holding (35 lbs)
+Dagger (1d4/19-20)
+Fingerblade (1d6/x3)
+Kukri (1d4/18-20)
+Javelin (1d6/x2, range 30') x 3
+Sap (1d6/x2)
+Iounn's Gold Medallion
+Potion of Cure Moderate Wounds (2d8+3) x 2
+Potion of Shield of Faith +3
+Potion of Bull Strength
+Healer's kit (5 uses)
+Everburning Torch
+Hempen Rope (50')
+Waterskin x 2
+
+Personal Information
+Height/Weight: 6'/160 lb.
+Eyes/Hair color: Orange/Dark Orange
+Age: 23
+Alignment: Lawful Neutral (Mercenary)
+Patron Deity: Ioun and Pelor
+
+Advancement:
+XP: 86950
+2021-01-30 - +615 - Экспа кап
+2021-02-19 - +85 - Экспа за сессию
+2021-04-13 - +1110 - За вынос гоблинской правящей верхушки
+2021-06-22 - +1025 - Экспа за сессию (левелап)
+2021-08-14 - +1000 - Червяк огнепук (200) и вонючие мертвяки-паралитики (800)
+2022-05-20 - +420 - Апдейт
+2022-09-21 - +750 - Экспа за сессию (все кроме Бонечки)
+2023-02-25 - +1200 - Экспа за сессию (+ Bag of Holding I)
+2023-04-07 - +180 - За несчастных варгов
+2023-04-25 - +280 - За несчастную гидру
+2024-03-15 - +4150 - За последние 3 мочилова (980 + 2120 + 1050)
+2024-06-22 - +1800 - За мочилово
+2024-08-17 - +3000 - За бои (600 + 800 + 1600)
+2024-09-08 - +1575 - Экспа за сессию (эльфы, полу-эльфы и человеки)
+2024-10-19 - +2700 - Последний махач
+2024-11-23 - +4050 - Экспа за сессию
+2025-01-10 - +7020 - Вылазка за стены (Erinyes, Hill Giants, Wyvern, High Wyrmlord Azarr Kul)
+2025-01-25 - +3100 - За дракона, вылазку на холм и разборку в замке
+2025-04-12 - +1010 - За двухголовых великанов, дьяволов, злую валькирию и «старичка»
+2025-04-12 - +475 - За проход подземелья
+2025-04-30 - +1000 - Экспа за сессию (11 уровень)
+2025-06-14 - +1790 - Экспа за сессию
+2025-06-20 - +440 - За ассасинов
+2025-07-05 - +1505 - Экспа за сессию
+2025-10-07 - +2315 - Бои (1100) + сюжет (1215)
+2026-01-30 - +5630 - Крысы (100), маг и миноги (250), храм (680), изгнание крыс (300), бой на холме (2800), зачистка города (1500)
+2026-04-04 - +3400 - Экспа за сессию
+2026-05-21 - +600 - Экспа за сессию (165 + 435)
+2026-07-18 - +5645 - Экспа за сессию
+2026-11-27 - +2680 - Экспа за сессию

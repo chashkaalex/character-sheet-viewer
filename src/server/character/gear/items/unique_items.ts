@@ -1,6 +1,7 @@
 import { EffectData } from '../../state/effects';
 import { ICharacter } from '@server/character/icharacter';
 import { Monk } from '../../../classes_data/monk';
+import { UNARMED_HOOKS } from '../weapons/weapons';
 
 /**
  * Campaign-specific and unique named magic items.
@@ -58,7 +59,7 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
       property: 'ac',
       modifierType: 'Natural Armor',
       valueResolver: (character: ICharacter) => {
-        const currentMonkLevel = character.GetClassLevel('Monk');
+        const currentMonkLevel = character.GetModifiableProperty('monkAcProgressionLevel').currentScore;
         const monkLevel = Math.min(20, 5 + currentMonkLevel);
         const currentMonkAcBonus = currentMonkLevel > 0 ? (Monk.levelTable[currentMonkLevel].ac as number) : 0;
         return (Monk.levelTable[monkLevel].ac as number) - currentMonkAcBonus;
@@ -66,24 +67,15 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
     },
     {
       status: 'Monks Chain Belt',
-      property: 'Special',
+      property: 'stunningFistBonusUses',
+      modifierType: 'Generic',
+      value: 1,
       description: 'Grants +1 additional Stunning Fist attack per day (if wearer has the Stunning Fist feat).'
     },
     {
       status: 'Monks Chain Belt',
       callback: (character: ICharacter) => {
-        character.addGearEffect('Monks Chain Belt', 'Unarmed', {
-          status: 'Monks Chain Belt',
-          callback: (_char: ICharacter, args: Record<string, unknown>) => {
-            const unarmed = args['item'] as any;
-            if (unarmed && 'bonusMonkLevels' in unarmed) {
-              unarmed.bonusMonkLevels += 5;
-              if (typeof unarmed.calculateWeaponStats === 'function') {
-                unarmed.calculateWeaponStats(_char);
-              }
-            }
-          }
-        });
+        character.hooks.acquire(UNARMED_HOOKS).addBonusMonkLevels(5, 'Monks Chain Belt');
       }
     }
   ],
@@ -143,16 +135,13 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
 
   'Hair Shirt of Suffering': [
     { status: 'Hair Shirt of Suffering', property: 'ac', modifierType: 'Natural Armor', value: 1 },
+    { status: 'Hair Shirt of Suffering', property: 'maxHpBonus', modifierType: 'Generic', value: -2 },
     { status: 'Hair Shirt of Suffering', property: 'Special', description: 'Once per day: Activate to use cure serious wounds on any creature other than yourself (healing 3d8+9 points of damage).' },
     {
       status: 'Hair Shirt of Suffering',
       callback: (character: ICharacter) => {
-        character.hp.max -= 2;
         if (!character.actions.includes('Cure Serious Wounds (Hair Shirt of Suffering)')) {
           character.actions.push('Cure Serious Wounds (Hair Shirt of Suffering)');
-        }
-        if (character.hp.current > character.hp.max) {
-          character.hp.current = character.hp.max;
         }
       }
     }
@@ -175,5 +164,83 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
         }
       }
     }
+  ],
+
+  'Ancestral Great Scimitar': [
+    { status: 'Ancestral Great Scimitar', property: 'Dex', modifierType: 'Enhancement', value: 2 },
+    { status: 'Ancestral Great Scimitar', property: 'Special', description: 'Desert Child: Permanent Endure Elements.' },
+    {
+      status: 'Ancestral Great Scimitar',
+      callback: (character: ICharacter) => {
+        const actions = [
+          'Defending (Scimitar)',
+          'Fiery Slash (Ancestral Great Scimitar)',
+          'Fireball (Ancestral Great Scimitar)',
+          'Ash of the Frozen Heart'
+        ];
+        for (const act of actions) {
+          if (!character.actions.includes(act)) {
+            character.actions.push(act);
+          }
+        }
+      }
+    }
+  ],
+
+  'Ancestral Great Scimitar +2': [
+    { status: 'Ancestral Great Scimitar +2', property: 'Dex', modifierType: 'Enhancement', value: 2 },
+    { status: 'Ancestral Great Scimitar +2', property: 'Special', description: 'Desert Child: Permanent Endure Elements.' },
+    {
+      status: 'Ancestral Great Scimitar +2',
+      callback: (character: ICharacter) => {
+        const actions = [
+          'Defending (Scimitar)',
+          'Fiery Slash (Ancestral Great Scimitar)',
+          'Fireball (Ancestral Great Scimitar)',
+          'Ash of the Frozen Heart'
+        ];
+        for (const act of actions) {
+          if (!character.actions.includes(act)) {
+            character.actions.push(act);
+          }
+        }
+      }
+    }
+  ],
+
+  'Electrum Ring': [
+    { status: 'Electrum Ring', property: 'Special', description: '10 Electricity Resistance; grants Lightning Burst property to wielded weapons.' }
+  ],
+
+  'Magic Scabbard': [
+    { status: 'Magic Scabbard', property: 'Special', description: 'Keen Weapon 3/day (50 minutes).' },
+    {
+      status: 'Magic Scabbard',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Keen Weapon (Magic Scabbard)')) {
+          character.actions.push('Keen Weapon (Magic Scabbard)');
+        }
+      }
+    }
+  ],
+
+  'Halfling\'s Lucky Coin': [
+    { status: 'Halfling\'s Lucky Coin', property: 'Special', description: '1/day: Reroll any d20 roll.' },
+    {
+      status: 'Halfling\'s Lucky Coin',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Halfling\'s Lucky Coin')) {
+          character.actions.push('Halfling\'s Lucky Coin');
+        }
+      }
+    }
+  ],
+
+  'Golden Periapt of the Sun': [
+    { status: 'Golden Periapt of the Sun', property: 'Wis', modifierType: 'Enhancement', value: 2 }
+  ],
+
+  'Iounn\'s Gold Medallion': [
+    { status: 'Iounn\'s Gold Medallion', property: 'Special', description: '+2 bonus on Knowledge checks; True Seeing for 10 minutes once per 3 days.' }
   ]
 };

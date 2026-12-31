@@ -1,6 +1,9 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
+import { EffectFactory } from '../character/state/effects';
+import { UNARMED_HOOKS, WEAPON_HOOKS } from '../character/gear/weapons/weapons';
+import { registerActions } from '../character/actions/actions_effects';
 
 export const SacredFist: ClassData = createClassData({
   name: 'Sacred Fist',
@@ -52,9 +55,55 @@ export const SacredFist: ClassData = createClassData({
 
   AddSpecialProps(character: ICharacter) {
     const level = character.GetClassLevel('Sacred Fist');
+    if (level <= 0) return;
+
+    character.hooks.acquire(UNARMED_HOOKS).addEffectiveMonkLevels(level, 'Sacred Fist');
+
+    EffectFactory({
+      status: 'Sacred Fist',
+      property: 'stunningFistMonkLevels',
+      modifierType: 'Generic',
+      value: level
+    }).ApplyEffect(character);
+
+    const domainBonus = Math.floor(level / 2);
+    if (domainBonus > 0) {
+      EffectFactory({
+        status: 'Sacred Fist',
+        property: 'effectiveClericDomainLevel',
+        modifierType: 'Generic',
+        value: domainBonus
+      }).ApplyEffect(character);
+    }
+
     if (level >= 4 && !character.actions.includes('Sacred Flames')) {
       character.actions.push('Sacred Flames');
     }
+  }
+});
+
+registerActions({
+  'Sacred Flames': {
+    statusName: 'Sacred Flames',
+    category: 'class',
+    actionType: 'standard',
+    calculateDuration: (_character) => 10,
+    effects: [
+      {
+        status: 'Sacred Flames',
+        callback: (character: ICharacter) => {
+          character.hooks.acquire(WEAPON_HOOKS).bookDamageBonus('Unarmed', {
+            status: 'Sacred Flames',
+            modifierType: 'Generic',
+            valueResolver: () => {
+              const sfLevel = character.GetClassLevel('Sacred Fist');
+              const wisMod = character.abilities.Wis?.modifier || 0;
+              return sfLevel + Math.max(0, wisMod);
+            }
+          });
+        }
+      }
+    ]
   }
 });
 

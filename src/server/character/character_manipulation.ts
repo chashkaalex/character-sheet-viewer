@@ -29,6 +29,7 @@ import {
   resolveAndValidateLevelUp
 } from './level_up';
 import { CharacterSession } from './character_session';
+import { doesCharacterActNormallyWhenDying, fireStatusRemovedLifecycleHooks } from './state/state';
 
 /**
  * Retrieves a character object by document ID.
@@ -235,13 +236,13 @@ export function UpdateHp(
   // Evaluate D&D 3.5 Lethal & Nonlethal HP threshold conditions (PHB pp. 145–146)
   const curHp = character.hp.current;
   const curNl = character.nonlethalDamage;
-  const hasDiehard = character.HasFeat('Diehard');
+  const actsNormallyWhenDying = doesCharacterActNormallyWhenDying(character);
 
   if (curHp <= -10) {
     _addStatusToCharacter(docId, 'Dead', -1);
   } else if (curHp < 0) {
-    // -1 to -9 HP: Dying, or Disabled if character has Diehard feat
-    _addStatusToCharacter(docId, hasDiehard ? 'Disabled' : 'Dying', -1);
+    // -1 to -9 HP: Dying, or Disabled if character has booked actNormallyWhenDying capability
+    _addStatusToCharacter(docId, actsNormallyWhenDying ? 'Disabled' : 'Dying', -1);
   } else if (curHp === 0) {
     _addStatusToCharacter(docId, 'Disabled', -1);
   } else {
@@ -320,10 +321,11 @@ function _removeStatusFromCharacter(docId: string, statusName: string, quiet: bo
 export function RemoveStatusFromCharacter(docId: string, statusName: string): CharacterRep | CharacterError {
   const character = GetCharacterByDocId(docId);
   _removeStatusFromCharacter(docId, statusName);
-  if (!(character instanceof CharacterError) && statusName === 'Rage' && character.GetClassLevel('Barbarian') < 17) {
-    if (!character.HasStatus('Fatigued') && !character.HasStatus('Exhausted')) {
-      _addStatusToCharacter(docId, 'Fatigued', -1);
-    }
+  if (!(character instanceof CharacterError)) {
+    fireStatusRemovedLifecycleHooks(character, [statusName], {
+      addStatus: (newStatusName, duration) => _addStatusToCharacter(docId, newStatusName, duration),
+      hasActiveStatus: (checkName) => checkName !== statusName && character.HasStatus(checkName)
+    });
   }
   return GetCharacterRepByDocId(docId);
 }
@@ -358,7 +360,7 @@ export function OnRoundsElapsed(docId: string, amount: number): CharacterRep | C
   if (character.statuses && character.statuses.length > 0) {
     const ROUNDS_PER_HOUR = 600;
     const nonlethalRegex = /^(Nonlethal(?:\s+Damage)?)\s+([+-]?\d+)$/i;
-    const hadRage = character.HasStatus('Rage');
+    const previousStatusNames = character.statuses.map(s => s.name);
     const statusesToKeep = character.OnRoundsElapsed(amount);
 
     let updatedNonlethalValue: number | null = null;
@@ -412,14 +414,18 @@ export function OnRoundsElapsed(docId: string, amount: number): CharacterRep | C
       finalStatuses.push({ name: 'Staggered', elapsed: 1, duration: -1 });
     }
 
-    // Barbarian Rage expiration applies Fatigued unless level >= 17 (Tireless Rage, PHB p. 25)
-    if (
-      hadRage &&
-      !finalStatuses.some(s => s.name === 'Rage') &&
-      character.GetClassLevel('Barbarian') < 17 &&
-      !finalStatuses.some(s => s.name === 'Fatigued' || s.name === 'Exhausted')
-    ) {
-      finalStatuses.push({ name: 'Fatigued', elapsed: 1, duration: -1 });
+    const expiredStatusNames = previousStatusNames.filter(
+      prevName => !finalStatuses.some(s => s.name === prevName)
+    );
+    if (expiredStatusNames.length > 0) {
+      fireStatusRemovedLifecycleHooks(character, expiredStatusNames, {
+        addStatus: (newStatusName, newDuration) => {
+          if (!finalStatuses.some(s => s.name === newStatusName)) {
+            finalStatuses.push({ name: newStatusName, elapsed: 1, duration: newDuration });
+          }
+        },
+        hasActiveStatus: (checkName) => finalStatuses.some(s => s.name === checkName)
+      });
     }
 
     // remove all the statuses in one pass and add active ones back in a single batch
@@ -637,9 +643,8 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
   let healingMessage: string | undefined;
   if (isTargetingSelf && spellObject.healFormula) {
     let effectiveCl = character.spellCasting.GetEffectiveCasterLevel(slotData.casterClassName, spellObject.school, character);
-    // Healing domain granted power (PHB p. 187): +1 caster level for healing spells
-    if (spellObject.isHealingSpell && slotData.casterClassName === 'Cleric' && spellCasterClassData.domains?.includes('Healing')) {
-      effectiveCl += 1;
+    if (spellObject.isHealingSpell) {
+      effectiveCl += character.GetModifiableProperty('healingSpellCasterLevelBonus').currentScore;
     }
     const formula = spellObject.healFormula(effectiveCl);
     let healedRollTotal: number | null = null;
@@ -1100,8 +1105,7 @@ export function OnUseNumberAction(docId: string, actionName: string, value: numb
   }
 
   const duration = action.calculateDuration(character);
-  const usesNegativeSuffix = actionName === 'Combat Expertise' || actionName === 'Power Attack';
-  const targetStatusName = usesNegativeSuffix ? `${action.statusName} -${value}` : `${action.statusName} ${value}`;
+  const targetStatusName = action.usesNegativeSuffix ? `${action.statusName} -${value}` : `${action.statusName} ${value}`;
 
   if (character.HasStatus(targetStatusName)) {
     return new CharacterError(`Action '${actionName}' with value ${value} is already active`);

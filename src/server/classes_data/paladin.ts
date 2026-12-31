@@ -1,10 +1,11 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
-import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../character/state/effects';
+import { DescriptionEffect, EffectFactory } from '../character/state/effects';
 import { ParsePreparedSlotsDivine } from '../character/parsers/prepared_spells';
 import { ExtractAndValidateSpell } from '../character/spells';
 import { KnownSpellEntry } from '../character/common_types';
+import { registerActions } from '../character/actions/actions_effects';
 
 export const Paladin: ClassData = createClassData({
   name: 'Paladin',
@@ -82,28 +83,18 @@ export const Paladin: ClassData = createClassData({
         status: 'Divine Grace',
         description: 'Gain a bonus equal to your Charisma bonus (if any) on all saving throws.'
       }));
-      EffectFactory({
-        status: 'Divine Grace',
-        property: 'Weapons',
-        callback: (char: ICharacter) => {
-          const chaMod = Math.max(0, char.abilities.Cha?.modifier || 0);
-          if (chaMod > 0) {
-            (['Fort', 'Ref', 'Will'] as const).forEach(save => {
-              char.saves[save].applyEffect(new StaticPropertyEffect({
-                status: 'Divine Grace',
-                property: save,
-                modifierType: 'Generic',
-                value: chaMod
-              }));
-            });
-          }
-        }
-      }).ApplyEffect(character);
+      for (const save of ['Fort', 'Ref', 'Will'] as const) {
+        EffectFactory({
+          status: 'Divine Grace',
+          property: save,
+          modifierType: 'Generic',
+          valueResolver: (char: Readonly<ICharacter>) => Math.max(0, char.abilities.Cha?.modifier || 0)
+        }).ApplyEffect(character);
+      }
 
-      const layOnHandsPool = level * Math.max(0, character.abilities.Cha?.modifier || 0);
       character.Special.applyEffect(new DescriptionEffect({
         status: 'Lay on Hands',
-        description: `Heal up to ${layOnHandsPool} hit points per day by touch (Paladin level × Cha modifier).`
+        description: `Heal up to Paladin level (${level}) × Charisma bonus hit points per day by touch.`
       }));
     }
 
@@ -212,6 +203,33 @@ export const Paladin: ClassData = createClassData({
     ReplenishSpellSlots: (docId: string, adapter: any) => {
       return adapter.ReplenishPreparedSpells(docId, 'Paladin');
     }
+  }
+});
+
+registerActions({
+  'Smite Evil': {
+    statusName: 'Smite Evil',
+    category: 'class',
+    actionType: 'free',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const palLevel = character.GetClassLevel('Paladin');
+      return Math.max(1, 1 + Math.floor(palLevel / 5));
+    },
+    effects: [
+      {
+        status: 'Smite Evil',
+        property: 'meleeAttackBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => Math.max(0, character.abilities.Cha?.modifier || 0)
+      },
+      {
+        status: 'Smite Evil',
+        property: 'meleeDamageBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => character.GetClassLevel('Paladin')
+      }
+    ]
   }
 });
 

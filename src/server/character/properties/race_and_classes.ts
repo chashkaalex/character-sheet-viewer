@@ -78,13 +78,22 @@ export function ParseRaceAndClasses(lines: string[]): ParsedRaceAndClasses {
  * @param character The character object to modify.
  */
 export function ApplyClassesEffects(character: ICharacter): void {
+    const computedHd = character.classes.reduce((sum, cls) => sum + cls.level, 0);
+    if (computedHd > 0) {
+        character.HD = computedHd;
+    }
     character.classes.forEach((c: CharacterClass) => {
         const classData = ClassesData.get(c.name);
         if (classData) {
+            if (classData.acAbilityName && character.ac && typeof character.ac.addAcAbility === 'function') {
+                const acAb = character.abilities[classData.acAbilityName];
+                if (acAb) {
+                    character.ac.addAcAbility(acAb);
+                }
+            }
             if (typeof classData.AddSpecialProps === 'function') {
                 classData.AddSpecialProps(character);
             }
-            character.HD += c.level;
             if (SpellcasterClasses.includes(c.name as any)) {
                 const classSpellCastingData = classData.spellCastingData;
                 if (!classSpellCastingData) {
@@ -94,12 +103,14 @@ export function ApplyClassesEffects(character: ICharacter): void {
                         ? classSpellCastingData.GetCasterLevelAddition(c.level)
                         : c.level;
                     if (casterLevelAddition > 0) {
+                        const baseClassLvl = c.name === classSpellCastingData.casterClass ? c.level : 0;
                         character.spellCasting
                             .AddSpellCasterClass(
                                 classSpellCastingData.casterClass,
                                 casterLevelAddition,
                                 character.abilities[classSpellCastingData.bonusSpellAbility],
-                                classSpellCastingData);
+                                classSpellCastingData,
+                                baseClassLvl);
                         character.spellCasting
                             .GetSpellCasterClassData(classSpellCastingData.casterClass)!
                             .AddSpecialProperties(character);
@@ -130,9 +141,11 @@ export function ApplyClassesEffects(character: ICharacter): void {
 export function ApplyRacesEffects(character: ICharacter): void {
     const raceData = RacesData.get(character.race);
     if (raceData) {
+        if (character.speed) {
+            character.speed.setBaseScore(raceData.speed || 0);
+        }
         if (raceData.size) {
-            character.size.score = raceData.size.score;
-            character.size.currentScore = raceData.size.currentScore;
+            character.size.setBaseScore(raceData.size.score);
         }
         // Apply dynamic size modifier to Hide skill (+4 for Small, -4 for Large, etc.)
         EffectFactory({

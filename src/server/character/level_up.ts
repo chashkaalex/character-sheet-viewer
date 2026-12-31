@@ -88,8 +88,7 @@ export interface LevelUpOptionsRep {
   hasAdvancementSection: boolean;
   gainsAbilityIncrease: boolean;
   gainsStandardFeat: boolean;
-  isHuman: boolean;
-  hasNymphsKiss: boolean;
+  bonusSkillPointsPerLevel: number;
   currentHp: { current: number; max: number };
   baseAbilities: Record<AbilityName, number>;
   rolzRoomId?: string;
@@ -205,8 +204,7 @@ export function buildLevelUpOptions(character: ICharacter): LevelUpOptionsRep {
     ranks: s.score
   }));
 
-  const isHuman = (character.race || '').trim().toLowerCase() === 'human';
-  const hasNymphsKiss = character.HasFeat('Nymph\'s Kiss') || character.HasFeat('Nymph’s Kiss');
+  const bonusSkillPointsPerLevel = character.GetModifiableProperty('bonusSkillPointsPerLevel').currentScore;
 
   return {
     docId: character.docId,
@@ -218,8 +216,7 @@ export function buildLevelUpOptions(character: ICharacter): LevelUpOptionsRep {
     hasAdvancementSection: character.advancement !== null,
     gainsAbilityIncrease: newLevel % 4 === 0,
     gainsStandardFeat: newLevel % 3 === 0,
-    isHuman,
-    hasNymphsKiss,
+    bonusSkillPointsPerLevel,
     currentHp: { current: character.hp.current, max: character.hp.max },
     baseAbilities,
     rolzRoomId: character.rolzRoomId,
@@ -500,12 +497,10 @@ export function resolveAndValidateLevelUp(
   const effectiveIntScore = abilityIncrease?.ability === 'Int' ? baseIntScore + 1 : baseIntScore;
   const effectiveIntMod = getAbilityModifier(effectiveIntScore);
   const classSkillPoints = classData?.skillPointsPerLevel ?? 2;
-  const isHuman = (character.race || '').trim().toLowerCase() === 'human';
-  const hasNymphsKiss = character.HasFeat('Nymph\'s Kiss') || character.HasFeat('Nymph’s Kiss');
+  const bonusSkillPointsPerLevel = character.GetModifiableProperty('bonusSkillPointsPerLevel').currentScore;
   const skillPointsBudget =
     Math.max(1, classSkillPoints + effectiveIntMod) +
-    (isHuman ? 1 : 0) +
-    (hasNymphsKiss ? 1 : 0);
+    bonusSkillPointsPerLevel;
 
   const chosenClassSkills = classData?.skills || [];
   const allCharacterClassSkills: string[] = [...chosenClassSkills];

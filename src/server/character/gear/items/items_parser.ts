@@ -3,6 +3,7 @@ import { GetFirstNumberFromALine, GetPartOfTheLineUntilToken } from '../../parse
 import { EffectFactory } from '../../state/effects';
 import { ICharacter } from '@server/character/icharacter';
 import { GetBaseWeaponWeight } from '../weapons/weapons';
+import { attachBattleGearWeapons, isWeaponsStepBooked } from '../weapons/weapons_parser';
 
 export function FindArmorBaseName(fullName: string): string | null {
     if (ArmorsData.has(fullName)) return fullName;
@@ -221,6 +222,9 @@ export function ParseItems(character: ICharacter): void {
                 character.parseWarnings.push(`Item ${item.name} weight not found`);
             }
         });
+        if (isWeaponsStepBooked(character)) {
+            attachBattleGearWeapons(character);
+        }
     } else {
         character.parseWarnings.push('No battle gear found');
     }

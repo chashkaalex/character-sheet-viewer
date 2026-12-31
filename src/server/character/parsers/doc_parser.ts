@@ -30,6 +30,7 @@ export const SECTION_NAMES = [
   'Possessions',
   'Personal Information',
   'Advancement',
+  'Sheet Settings',
   'Parties Membership',
   'Domains'
 ];

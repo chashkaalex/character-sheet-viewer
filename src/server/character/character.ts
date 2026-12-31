@@ -13,14 +13,14 @@ import {
     setPropertyRegistry,
     GearItem
 } from './property';
-import { SpellCasting, ExtractAndValidateSpell } from './spells';
-import { AbilityNames, AbilitiesMap } from './properties/abilities/ability_types';
+import { SpellCasting, ExtractAndValidateSpell, applyBookedSpellcastingModifiers } from './spells';
+import { AbilityNames, AbilitiesMap, AbilityName } from './properties/abilities/ability_types';
 import { Ability, AbilityBasedProperty } from './properties/abilities/ability';
-import { ParseAbilities } from './properties/abilities/ability_parser';
+import { GetFirstNumberFromALine } from './parser_utils';
 import { Sizes, SpecialAttackNames } from './constants';
 import { BodySlots, BodySlotsMap, Item } from './gear/items/items';
 import { ParsePreparedSpells } from './parsers/prepared_spells';
-import { Skill, ParseSkills, SkillsAbilities } from './properties/skills';
+import { Skill, ParseSkillsInto, RegularSkills, SkillsAbilities, wireSkillSynergies } from './properties/skills';
 import { ParseStatuses } from './state/statuses_parser';
 import { ParseFeats } from './properties/feats/feats_parser';
 import { ParseFlaws } from './properties/flaws/flaws_parser';
@@ -28,14 +28,15 @@ import { ParseSpecialAbilities } from './properties/special_abilities/special_ab
 import { ParseWeapons } from './gear/weapons/weapons_parser';
 import { ParseItems } from './gear/items/items_parser';
 import { ParseRaceAndClasses, ApplyClassesEffects, ApplyRacesEffects, CharacterClass } from './properties/race_and_classes';
-import { CreateArmorClass, ArmorClass } from './properties/armorClass';
-import { CreateSaves, SavesMap, SaveNames } from './properties/saves';
+import { ArmorClass } from './properties/armorClass';
+import { CreateSaves, SavesMap } from './properties/saves';
 import { ParseHp } from './state/hp';
 import { initializeGeneralEffects } from './general_effects';
 import { ICharacter } from './icharacter';
 import { Status } from './state/state';
 import { BaseEffect, EffectData, EffectFactory, MutatingEffect, StaticPropertyEffect } from './state/effects';
 import { Weapon } from './gear/weapons/weapons';
+import { HookRegistry } from './hooks/hook_registry';
 
 // Ensure data files are loaded (side effects)
 import '../classes_data/cleric';
@@ -56,6 +57,9 @@ import '../classes_data/sorcerer';
 import '../classes_data/druid';
 import '../classes_data/warblade';
 import '../classes_data/swordsage';
+import '../classes_data/swashbuckler';
+import '../classes_data/dervish';
+import '../classes_data/dwarven_defender';
 
 // Ensure data files are loaded (side effects)
 import '../races_data/dwarf';
@@ -68,7 +72,6 @@ import '../races_data/half-orc';
 
 import { RacesData } from '../races_data/races_general_data';
 
-import { ClassesData } from '../classes_data/classes_general_data';
 import {
     UpdateHpCallback,
     OnCastSpellCallback,
@@ -82,7 +85,32 @@ import { CharacterAdvancementState, parseAdvancementSection } from './properties
 import { ManeuverEntry, ManeuverLimits, ParseManeuvers } from './maneuvers';
 import './actions/actions_effects';
 
+export interface CharacterBookingStep {
+    readonly name: string;
+    readonly run: () => void;
+}
+
+const INTERNAL_MODIFIABLE_POOLS: ReadonlyArray<{ name: string; baseScore: number }> = [
+    { name: 'bonusSkillPointsPerLevel', baseScore: 0 },
+    { name: 'fightingDefensivelyAcBonus', baseScore: 2 },
+    { name: 'totalDefenseAcBonus', baseScore: 4 },
+    { name: 'maxHpBonus', baseScore: 0 },
+    { name: 'currentHpBonus', baseScore: 0 },
+    { name: 'tempHpBonus', baseScore: 0 },
+    { name: 'runMultiplierBonus', baseScore: 0 },
+    { name: 'extraTurningDailyUses', baseScore: 0 },
+    { name: 'stunningFistMonkLevels', baseScore: 0 },
+    { name: 'stunningFistBonusUses', baseScore: 0 },
+    { name: 'monkAcProgressionLevel', baseScore: 0 },
+    { name: 'effectiveClericDomainLevel', baseScore: 0 },
+    { name: 'healingSpellCasterLevelBonus', baseScore: 0 },
+    { name: 'hasBasePrecisionDamage', baseScore: 0 },
+    { name: 'schoolSpellPowerDefaultTier', baseScore: 0 },
+    { name: 'sneakAttackDice', baseScore: 0 }
+];
+
 export class Character implements ICharacter, IPropertyRegistry {
+    public readonly hooks: HookRegistry = new HookRegistry();
     public docId: string;
     public lines: string[];
     public parseSuccess: boolean;
@@ -157,6 +185,8 @@ export class Character implements ICharacter, IPropertyRegistry {
     private _pendingEffects: Map<string, BaseEffect[]> = new Map();
     private _registeredItems: GearItem[] = [];
     private _gearEffects: { statusName: string; pattern: string; effect: BaseEffect | EffectData }[] = [];
+    private _sheetBaseHp: { current: number; max: number } = { current: 0, max: 0 };
+    private _bookedPreparedSpellsLines: string[] | null = null;
 
     public registerProperty(name: string, property: BaseProperty<any>): void {
         this._initializedProperties.set(name, property);
@@ -275,8 +305,18 @@ export class Character implements ICharacter, IPropertyRegistry {
             this.rolzRoomId = rolzRoomLine.split(':')[1].trim();
         }
 
+        const parsedHeader = ParseRaceAndClasses(this.lines);
+        this.race = parsedHeader.race;
+        this.classes = parsedHeader.classes;
+        this.HD = this.classes.reduce((sum, cls) => sum + cls.level, 0);
+
         setPropertyRegistry(this);
         try {
+            for (const abName of AbilityNames) {
+                this.abilities[abName] = new Ability(10, abName);
+            }
+            this.abilities['None'] = new Ability(10, 'None');
+
             this.size = new CreatureSize(Sizes['Medium']);
             this.bodySlots = new Map(BodySlots.map(slot => [slot.slotName, slot.possibleAmount]));
             this.spellCasting = new SpellCasting();
@@ -293,54 +333,13 @@ export class Character implements ICharacter, IPropertyRegistry {
             this.meleeDamageBonus = new ModifiableProperty(0, 'meleeDamageBonus');
             this.rangedDamageBonus = new ModifiableProperty(0, 'rangedDamageBonus');
             this.Special = new ListOfSpecialProperties();
-            this.speed = new ModifiableProperty(0, 'speed');
-        } finally {
-            setPropertyRegistry(null);
-        }
-    }
+            this.speed = new ModifiableProperty(RacesData.get(this.race)?.speed || 0, 'speed');
 
-    public ParseCharacter(): void {
-        if (!this.parseSuccess) {
-            return;
-        }
-
-        setPropertyRegistry(this);
-        try {
-            // Parsing Abilities
-            this.abilities = ParseAbilities(this.abilitiesLines);
-
-            // Parsing Party
-            const partyLines = this.sectionLines['Parties Membership'];
-            if (partyLines && partyLines.length > 0) {
-                this.partyName = partyLines[0].trim();
-            }
-
-            // Parsing Resistances, DR, and SR
-            if (this.resistanceLine) {
-                this.resistances = this.resistanceLine.split(':')[1].trim();
-                const drMatch = this.resistances.match(/\bDR\s+(\d+)\s*\/\s*([^\s,;]+)/i);
-                if (drMatch) {
-                    const drVal = parseInt(drMatch[1], 10);
-                    if (!isNaN(drVal) && drVal > 0) {
-                        this.dr.applyPermanentEffect(drVal);
-                    }
-                }
-                const srMatch = this.resistances.match(/\b(?:SR|Spell\s+Resistance)\s+(\d+)\b/i);
-                if (srMatch) {
-                    const srVal = parseInt(srMatch[1], 10);
-                    if (!isNaN(srVal) && srVal > 0) {
-                        this.sr.applyPermanentEffect(srVal);
-                    }
-                }
-            }
-
-            // Saves
             this.saves = CreateSaves(this.abilities);
-
-            // Attacks of opportunity
             this.attacksOfOpportunity = new ModifiableProperty(1, 'attacksOfOpportunity');
+            this.InitiativeBonus = new AbilityBasedProperty('InitiativeBonus', this.abilities.Dex!);
+            this.ac = new ArmorClass([this.abilities.Dex!], this.size);
 
-            // Parsing Special Attacks (with D&D 3.5e Offensive vs. Defensive split)
             for (const attackName of SpecialAttackNames) {
                 if (attackName === 'Trip' || attackName === 'Overrun') {
                     const offense = new SpecialAttackBonus(this.abilities.Str!, this.size, `${attackName} (Offense)`);
@@ -376,16 +375,13 @@ export class Character implements ICharacter, IPropertyRegistry {
                 }
             }
 
-            // Touch Attacks (PHB pp. 136, 141, 102)
             this.meleeTouchAttack = new TouchAttackBonus(
                 'Melee Touch',
                 this.bab,
                 this.abilities.Str!,
                 this.size,
                 this.attackBonus,
-                this.meleeAttackBonus,
-                this.abilities.Dex!,
-                () => this.HasFeat('Weapon Finesse')
+                this.meleeAttackBonus
             );
             this.rangedTouchAttack = new TouchAttackBonus(
                 'Ranged Touch',
@@ -396,93 +392,257 @@ export class Character implements ICharacter, IPropertyRegistry {
                 this.rangedAttackBonus
             );
 
-            // Parsing Race and Classes
-            ({ race: this.race, classes: this.classes } = ParseRaceAndClasses(this.lines));
-            if (!this.race || this.classes.length === 0) {
-                this.LogParseError('Race and classes - parsing failed');
-            }
-            this.speed = new ModifiableProperty(RacesData.get(this.race)?.speed || 0, 'speed');
-
-            // AC, must be done after race and classes are parsed
-            this.ac = CreateArmorClass(this.classes, this.abilities, this.size);
-
-            // Parsing Skills (Do this BEFORE applying effects so racial/class effects apply to the parsed skills)
-            this.skills = ParseSkills(this.sectionLines['Skills'], this.abilities, this.acp);
-            this.registerProperty('Skills', {} as any);
-            this.skills.forEach(skill => this.ApplyPendingEffects(skill.name));
-
-            // Apply class effects
-            ApplyClassesEffects(this);
-
-            // Parse non-class Special Abilities and Bonus Abilities
-            ParseSpecialAbilities(this);
-
-            // Apply race effects
-            ApplyRacesEffects(this);
-
-            // Calculating Initiative
-            this.InitiativeBonus = new AbilityBasedProperty('InitiativeBonus', this.abilities.Dex!);
-
-            // Parsing HP and Speed (from line)
-            this.hp = ParseHp(this.hpLine!);
-
-            // Parsing Items
-            ParseItems(this);
-
-            // Updating spell slots
-            if (this.spellCasting.isActive()) {
-                this.spellCasting.updateSpellsData(this);
+            for (const pool of INTERNAL_MODIFIABLE_POOLS) {
+                const prop = new ModifiableProperty(pool.baseScore, pool.name);
+                this._dynamicModifiableProperties.set(pool.name, prop);
             }
 
-            if (this.spellCasting.isActive()) {
-                const preparedSpells = ParsePreparedSpells(this.sectionLines['Prepared Spells']);
-                if (preparedSpells) {
-                    this.spellCasting.updatePreparedSpells(preparedSpells as any, this);
+            RegularSkills.forEach(skillName => {
+                const abilityName = SkillsAbilities[skillName];
+                const ability = this.abilities[abilityName];
+                if (ability) {
+                    this.skills.push(new Skill(skillName, 0, ability, this.acp));
                 }
-            }
+            });
+            wireSkillSynergies(this.skills);
+        } finally {
+            setPropertyRegistry(null);
+        }
+    }
 
-            // Parsing Statuses
-            ParseStatuses(this);
-
-            // Parsing Readied Maneuvers (after statuses so expended state is resolved)
-            this.maneuvers = ParseManeuvers(this);
-
-            // Parsing Feats
-            ParseFeats(this);
-            this.registerProperty('Feats', {} as any);
-
-            // Parsing Flaws
-            ParseFlaws(this);
-
-            // Parsing Weapons
-            ParseWeapons(this);
-
-            // Resolve any remaining pending effects
-            this.ResolveAllRemainingPendingEffects();
-
-            // Re-sync spell casting metadata (e.g. Save DCs that depend on Spell Focus feats or item/status ability buffs)
-            if (this.spellCasting.isActive()) {
-                this.spellCasting.refreshSpellMetadata(this);
-            }
-
-            // Apply dynamic Constitution modifier delta (from statuses/ability damage/buffs after sheet base) to Max HP
-            if (this.abilities.Con && this.HD > 0) {
-                const baseConMod = Math.floor((this.abilities.Con.score - 10) / 2);
-                const currentConMod = this.abilities.Con.modifier;
-                const conModDelta = currentConMod - baseConMod;
-                if (conModDelta !== 0) {
-                    this.hp.max += conModDelta * this.HD;
-                    if (this.hp.current > this.hp.max) {
-                        this.hp.current = this.hp.max;
+    public getBookingSteps(): CharacterBookingStep[] {
+        return [
+            {
+                name: 'Abilities',
+                run: () => {
+                    for (const [key, value] of Object.entries(this.abilitiesLines)) {
+                        const abilityName = AbilityNames.find(n => n === key) as AbilityName | undefined;
+                        if (!abilityName) continue;
+                        const score = GetFirstNumberFromALine(value);
+                        if (score !== null && this.abilities[abilityName]) {
+                            this.abilities[abilityName]!.setBaseScore(score);
+                        }
                     }
                 }
+            },
+            {
+                name: 'Party',
+                run: () => {
+                    const settingsLines = this.sectionLines['Sheet Settings'] || this.sectionLines['Parties Membership'];
+                    if (settingsLines && settingsLines.length > 0) {
+                        const explicitPartyLine = settingsLines.find(line => /^party(?:\s+name)?\s*:/i.test(line.trim()));
+                        if (explicitPartyLine) {
+                            const value = explicitPartyLine.replace(/^party(?:\s+name)?\s*:/i, '').trim();
+                            if (value) {
+                                this.partyName = value;
+                            }
+                        } else {
+                            const fallbackLine = settingsLines.find(line => {
+                                const trimmed = line.trim();
+                                if (!trimmed) return false;
+                                if (/^(rolz\s+room\s+id|app\s+link|viewer\s+link|sheet\s+link|link|url)\s*:/i.test(trimmed)) return false;
+                                if (/^https?:\/\//i.test(trimmed)) return false;
+                                return true;
+                            });
+                            if (fallbackLine) {
+                                this.partyName = fallbackLine.trim();
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                name: 'Resistances',
+                run: () => {
+                    if (this.resistanceLine) {
+                        this.resistances = this.resistanceLine.split(':')[1].trim();
+                        const drMatch = this.resistances.match(/\bDR\s+(\d+)\s*\/\s*([^\s,;]+)/i);
+                        if (drMatch) {
+                            const drVal = parseInt(drMatch[1], 10);
+                            if (!isNaN(drVal) && drVal > 0) {
+                                this.dr.applyPermanentEffect(drVal);
+                            }
+                        }
+                        const srMatch = this.resistances.match(/\b(?:SR|Spell\s+Resistance)\s+(\d+)\b/i);
+                        if (srMatch) {
+                            const srVal = parseInt(srMatch[1], 10);
+                            if (!isNaN(srVal) && srVal > 0) {
+                                this.sr.applyPermanentEffect(srVal);
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                name: 'Race',
+                run: () => {
+                    if (!this.race || this.classes.length === 0) {
+                        this.LogParseError('Race and classes - parsing failed');
+                    }
+                    ApplyRacesEffects(this);
+                }
+            },
+            {
+                name: 'Classes',
+                run: () => {
+                    ApplyClassesEffects(this);
+                }
+            },
+            {
+                name: 'Skills',
+                run: () => {
+                    ParseSkillsInto(this.sectionLines['Skills'], this.skills, this.abilities, this.acp);
+                    this.registerProperty('Skills', {} as any);
+                    this.skills.forEach(skill => {
+                        this.ApplyPendingEffects(skill.name);
+                        const basePrefix = skill.name.split('(')[0].trim();
+                        if (basePrefix && basePrefix !== skill.name) {
+                            this.ApplyPendingEffects(basePrefix);
+                        }
+                    });
+                }
+            },
+            {
+                name: 'SpecialAbilities',
+                run: () => {
+                    ParseSpecialAbilities(this);
+                }
+            },
+            {
+                name: 'HP',
+                run: () => {
+                    this._sheetBaseHp = ParseHp(this.hpLine!);
+                    this.hp = { current: this._sheetBaseHp.current, max: this._sheetBaseHp.max };
+                }
+            },
+            {
+                name: 'Items',
+                run: () => {
+                    ParseItems(this);
+                }
+            },
+            {
+                name: 'Spells',
+                run: () => {
+                    const preparedLines = this.sectionLines['Prepared Spells'];
+                    if (preparedLines && preparedLines.length > 0) {
+                        this._bookedPreparedSpellsLines = [...preparedLines];
+                    }
+                }
+            },
+            {
+                name: 'Statuses',
+                run: () => {
+                    ParseStatuses(this);
+                }
+            },
+            {
+                name: 'Feats',
+                run: () => {
+                    ParseFeats(this);
+                    this.registerProperty('Feats', {} as any);
+                }
+            },
+            {
+                name: 'Flaws',
+                run: () => {
+                    ParseFlaws(this);
+                }
+            },
+            {
+                name: 'Weapons',
+                run: () => {
+                    ParseWeapons(this);
+                }
             }
+        ];
+    }
+
+    public ParseCharacter(stepOrder?: readonly string[]): void {
+        if (!this.parseSuccess) {
+            return;
+        }
+
+        setPropertyRegistry(this);
+        try {
+            // Phase 1: Pure BOOKING (computed property reads are strictly forbidden)
+            this.hooks.beginBooking();
+
+            const steps = this.getBookingSteps();
+            if (stepOrder && stepOrder.length > 0) {
+                const stepMap = new Map(steps.map(s => [s.name, s]));
+                const executed = new Set<string>();
+                for (const name of stepOrder) {
+                    const step = stepMap.get(name);
+                    if (!step) {
+                        throw new Error(`Unknown Character booking step '${name}'`);
+                    }
+                    step.run();
+                    executed.add(name);
+                }
+                for (const step of steps) {
+                    if (!executed.has(step.name)) {
+                        step.run();
+                    }
+                }
+            } else {
+                for (const step of steps) {
+                    step.run();
+                }
+            }
+
+            // Flush any remaining pending effects booked during BOOKING
+            this.ResolveAllRemainingPendingEffects();
+
+            // Phase 2: Leaves-to-Root DAG RESOLVING
+            this.hooks.resolveAll(() => {
+                applyBookedSpellcastingModifiers(this);
+
+                if (this.spellCasting.isActive()) {
+                    this.spellCasting.updateSpellsData(this);
+                    if (this._bookedPreparedSpellsLines) {
+                        const preparedSpells = ParsePreparedSpells(this._bookedPreparedSpellsLines);
+                        if (preparedSpells) {
+                            this.spellCasting.updatePreparedSpells(preparedSpells as any, this);
+                        }
+                    }
+                    this.spellCasting.refreshSpellMetadata(this);
+                }
+
+                this.maneuvers = ParseManeuvers(this);
+
+                //Canonicalize non-standard action order so UI & CharacterRep are 100% parse-order-independent
+                const extraActions = this.actions
+                    .filter(a => !STANDARD_COMBAT_ACTIONS.includes(a))
+                    .sort((a, b) => a.localeCompare(b));
+                this.actions = [
+                    ...this.actions.filter(a => STANDARD_COMBAT_ACTIONS.includes(a)),
+                    ...extraActions
+                ];
+
+                // Resolve Max, Current & Temp HP from sheet base + booked HP modifiers + dynamic Con delta
+                const maxHpBonus = this.GetModifiableProperty('maxHpBonus').currentScore;
+                const currentHpBonus = this.GetModifiableProperty('currentHpBonus').currentScore;
+                const tempHpBonus = this.GetModifiableProperty('tempHpBonus').currentScore;
+                if (tempHpBonus > 0) {
+                    this.temporaryHp += tempHpBonus;
+                }
+                const conModDelta = (this.abilities.Con && this.HD > 0)
+                    ? (this.abilities.Con.modifier - Math.floor((this.abilities.Con.score - 10) / 2))
+                    : 0;
+                this.hp.max = this._sheetBaseHp.max + maxHpBonus + conModDelta * this.HD;
+                this.hp.current = this._sheetBaseHp.current + currentHpBonus;
+                if ((maxHpBonus < 0 || conModDelta !== 0) && this.hp.current > this.hp.max) {
+                    this.hp.current = this.hp.max;
+                }
+            });
 
             // Calculate carrying capacity, total carried weight, and apply D&D 3.5 encumbrance penalties
             ApplyEncumbranceEffects(this);
 
             // Parse optional Advancement section (after HD / classes are resolved)
             this.advancement = parseAdvancementSection(this.sectionLines['Advancement'], this.HD);
+            this.parseWarnings.sort((a, b) => a.localeCompare(b));
         } finally {
             setPropertyRegistry(null);
         }
@@ -533,21 +693,14 @@ export class Character implements ICharacter, IPropertyRegistry {
             }
             return skill;
         } else {
-            // If the character is a Bard, return a dummy ModifiableProperty for known but inactive
-            // inspire specials to avoid warnings when Song of the Heart or other effects are parsed.
-            const isInspireSpecial = ['Inspire Courage', 'Inspire Competence', 'Inspire Greatness', 'Inspire Heroics'].includes(propertyName);
-            if (isInspireSpecial && this.HasClass('Bard')) {
-                return new ModifiableProperty(0, propertyName);
-            }
-
             const dynamicProp = this.GetModifiableProperty(propertyName);
-            if (
-                dynamicProp.score > 0 ||
-                dynamicProp.effects.length > 0 ||
-                this.HasPropertyInitialized(propertyName) ||
-                (this._pendingEffects.has(propertyName) && this._pendingEffects.get(propertyName)!.length > 0)
-            ) {
-                if (!this.HasPropertyInitialized(propertyName)) {
+            const hasPending = this._pendingEffects.has(propertyName) && this._pendingEffects.get(propertyName)!.length > 0;
+            const isRegistered = this.HasPropertyInitialized(propertyName);
+            const hasBooked = this.hooks.phase === 'BOOKING'
+                ? dynamicProp.hasBookedState()
+                : (dynamicProp.hasBookedState() || dynamicProp.score > 0 || dynamicProp.effects.length > 0);
+            if (isRegistered || hasPending || hasBooked) {
+                if (!isRegistered) {
                     this.registerProperty(propertyName, dynamicProp);
                 }
                 return dynamicProp;

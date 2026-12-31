@@ -7,7 +7,10 @@ import { ICharacter } from '../character/icharacter';
 import { ParseKnownSpellsSpontaneous } from '../character/parsers/known_spells';
 import { Skill } from '../character/properties/skills';
 import { ActionData, registerActionCategory, registerActions } from '../character/actions/actions_effects';
-import { GetSpellData } from '../character/spells';
+import { GetSpellData, registerFixedLevelPreparedPool, registerSpontaneousPoolMarker } from '../character/spells';
+
+registerSpontaneousPoolMarker('Bard', 'songs', 'songs:');
+registerFixedLevelPreparedPool('BardicSpecial', 1);
 
 export const Bard: ClassData = createClassData({
   name: 'Bard',
@@ -153,8 +156,8 @@ export const Bard: ClassData = createClassData({
       return adapter.ReplenishSpontaneousSlots(docId, 'Bard');
     },
     AddSpecialProperties(character: ICharacter, runtimeData: any) {
-
-      runtimeData.bardicSpecials = resolveBardicSpecials(runtimeData.level.currentScore);
+      const bardLevel = character.GetClassLevel('Bard') || 1;
+      runtimeData.bardicSpecials = resolveBardicSpecials(bardLevel);
       runtimeData.bardicSpecials.forEach((special: any) => {
         if (special.value && (character as any).registerProperty) {
           (character as any).registerProperty(special.name, special.value);
@@ -163,6 +166,13 @@ export const Bard: ClassData = createClassData({
           character.actions.push(special.name);
         }
       });
+
+      // Pre-declare remaining Inspire properties on Bard so feats like Song of the Heart can target them without warnings
+      for (const inspireName of ['Inspire Courage', 'Inspire Competence', 'Inspire Greatness', 'Inspire Heroics']) {
+        if (!character.HasPropertyInitialized(inspireName) && (character as any).registerProperty) {
+          (character as any).registerProperty(inspireName, new ModifiableProperty(0, inspireName));
+        }
+      }
 
       // Move Bardic Music daily uses ('songs') from Prepared Spells lines to actionCategoryResources
       const preparedLines = character.sectionLines?.['Prepared Spells'] || [];
@@ -178,15 +188,13 @@ export const Bard: ClassData = createClassData({
       }
 
       // Add Bardic Knowledge skill
-      const bardLevel = runtimeData.level.currentScore;
       if (bardLevel > 0) {
         let bk = character.skills.find(s => s.name === 'Bardic Knowledge');
         if (!bk) {
           bk = new Skill('Bardic Knowledge', bardLevel, character.abilities.Int!, character.acp);
           character.skills.push(bk);
         } else {
-          bk.score = bardLevel;
-          bk.currentScore = bardLevel;
+          bk.setBaseScore(bardLevel);
         }
 
         // Set up synergy for Bardic Knowledge

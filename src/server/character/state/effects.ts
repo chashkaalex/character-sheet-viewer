@@ -1,5 +1,5 @@
 import { ModifierType } from '../constants';
-import { BaseProperty, currentRegistry } from '../property';
+import { BaseProperty, ModifiableProperty, currentRegistry } from '../property';
 import type { ICharacter } from '../icharacter';
 import { SkillsAbilities } from '../properties/skills';
 
@@ -31,10 +31,13 @@ export interface DescriptionEffectData extends BaseEffectData {
     description: string;  // required here
 }
 
+export type TouchAcCategory = 'Armor' | 'Shield';
+
 export interface StaticPropertyEffectData extends BaseEffectData {
     property: EffectPropertyName;
     value: number;
     modifierType: ModifierType;
+    touchCategory?: TouchAcCategory;
 }
 
 export interface PermanentPropertyEffectData extends BaseEffectData {
@@ -42,10 +45,14 @@ export interface PermanentPropertyEffectData extends BaseEffectData {
     value: number;
 }
 
+export type PostAdditiveValueResolver = (runningTotal: number, character: Readonly<ICharacter>) => number;
+
 export interface DynamicPropertyEffectData extends BaseEffectData {
     property: EffectPropertyName;
-    valueResolver: EffectValueResolver;
+    valueResolver?: EffectValueResolver;
+    postAdditiveResolver?: PostAdditiveValueResolver;
     modifierType: ModifierType;
+    touchCategory?: TouchAcCategory;
 }
 
 export interface MutatingEffectData extends BaseEffectData {
@@ -71,6 +78,12 @@ export abstract class BaseEffect {
     constructor(status: string, description: string = '') {
         this.status = status;
         this.description = description;
+    }
+
+    protected registerDescription(character: ICharacter): void {
+        if (this.description) {
+            character.Special.applyEffect(this);
+        }
     }
 
     public abstract ApplyEffect(character: ICharacter): void;
@@ -99,12 +112,25 @@ export class StaticPropertyEffect extends BaseEffect {
     public property: EffectPropertyName;
     public value: number;
     public modifierType: ModifierType;
+    public touchCategory?: TouchAcCategory;
 
     constructor(data: StaticPropertyEffectData) {
         super(data.status, data.description);
         this.property = data.property;
         this.value = data.value;
         this.modifierType = data.modifierType;
+        this.touchCategory = data.touchCategory;
+    }
+
+    public toStaticEffect(resolvedValue: number): StaticPropertyEffect {
+        return new StaticPropertyEffect({
+            status: this.status,
+            description: this.description,
+            property: this.property,
+            value: resolvedValue,
+            modifierType: this.modifierType,
+            touchCategory: this.touchCategory
+        });
     }
 
     public ApplyEffect(character: ICharacter): void {
@@ -128,11 +154,13 @@ export class StaticPropertyEffect extends BaseEffect {
                     }
                 });
                 if (matchedAny) {
+                    this.registerDescription(character);
                     return;
                 }
                 const prop = character.GetNamedProperty(this.property);
                 if (prop instanceof BaseProperty) {
                     prop.applyEffect(this);
+                    this.registerDescription(character);
                 } else {
                     character.parseWarnings.push(`StaticPropertyEffect: Property ${this.property} not found (${this.status})`);
                 }
@@ -144,6 +172,7 @@ export class StaticPropertyEffect extends BaseEffect {
                 const prop = character.GetNamedProperty(this.property);
                 if (prop instanceof BaseProperty) {
                     prop.applyEffect(this);
+                    this.registerDescription(character);
                 } else {
                     character.parseWarnings.push(`StaticPropertyEffect: Property ${this.property} not found (${this.status})`);
                 }
@@ -189,11 +218,13 @@ export class PermanentPropertyEffect extends BaseEffect {
                     }
                 });
                 if (matchedAny) {
+                    this.registerDescription(character);
                     return;
                 }
                 const prop = character.GetNamedProperty(this.property);
                 if (prop instanceof BaseProperty) {
                     prop.applyPermanentEffect(this.value);
+                    this.registerDescription(character);
                 } else {
                     character.parseWarnings.push(`PermanentPropertyEffect: Property ${this.property} not found (${this.status})`);
                 }
@@ -205,6 +236,7 @@ export class PermanentPropertyEffect extends BaseEffect {
                 const prop = character.GetNamedProperty(this.property);
                 if (prop instanceof BaseProperty) {
                     prop.applyPermanentEffect(this.value);
+                    this.registerDescription(character);
                 } else {
                     character.parseWarnings.push(`PermanentPropertyEffect: Property ${this.property} not found (${this.status})`);
                 }
@@ -222,25 +254,100 @@ export class PermanentPropertyEffect extends BaseEffect {
 export class DynamicPropertyEffect extends BaseEffect {
     public property: EffectPropertyName;
     public valueResolver: EffectValueResolver;
+    public postAdditiveResolver?: PostAdditiveValueResolver;
     public modifierType: ModifierType;
+    public touchCategory?: TouchAcCategory;
 
     constructor(data: DynamicPropertyEffectData) {
         super(data.status, data.description);
         this.property = data.property;
-        this.valueResolver = data.valueResolver;
+        this.postAdditiveResolver = data.postAdditiveResolver;
+        this.valueResolver = data.valueResolver ?? ((char) => {
+            const prop = char.GetNamedProperty(data.property);
+            const cur = prop instanceof ModifiableProperty ? prop.currentScore : 0;
+            return data.postAdditiveResolver ? data.postAdditiveResolver(cur, char) : 0;
+        });
         this.modifierType = data.modifierType;
+        this.touchCategory = data.touchCategory;
     }
 
-    public ApplyEffect(character: ICharacter): void {
-        const resolvedValue = this.valueResolver(character);
-        const resolvedEffect = new StaticPropertyEffect({
+    public toStaticEffect(resolvedValue: number): StaticPropertyEffect {
+        return new StaticPropertyEffect({
             status: this.status,
             description: this.description,
             property: this.property,
             value: resolvedValue,
-            modifierType: this.modifierType
+            modifierType: this.modifierType,
+            touchCategory: this.touchCategory
         });
-        resolvedEffect.ApplyEffect(character);
+    }
+
+    public ApplyEffect(character: ICharacter): void {
+        const isSkillProperty = SkillsAbilities[this.property] !== undefined ||
+            ['Perform', 'Craft', 'Knowledge'].includes(this.property);
+
+        const hasInitMethod = typeof character.HasPropertyInitialized === 'function';
+        const isParsing = currentRegistry !== null;
+        const isSkillsInitialized = !isParsing || !hasInitMethod || character.HasPropertyInitialized('Skills');
+        const isPropInitialized = !isParsing || !hasInitMethod || character.HasPropertyInitialized(this.property);
+
+        // When a HookRegistry is active in BOOKING mode, book the dynamic resolver lazily onto the ModifiableProperty
+        const canBookLazily = Boolean(character.hooks && character.hooks.phase === 'BOOKING');
+
+        if (!canBookLazily) {
+            const resolvedValue = this.valueResolver(character);
+            const resolvedEffect = new StaticPropertyEffect({
+                status: this.status,
+                description: this.description,
+                property: this.property,
+                value: resolvedValue,
+                modifierType: this.modifierType,
+                touchCategory: this.touchCategory
+            });
+            resolvedEffect.ApplyEffect(character);
+            return;
+        }
+
+        if (isSkillProperty) {
+            if (isSkillsInitialized) {
+                let matchedAny = false;
+                character.skills.forEach((skill: any) => {
+                    if (skill.name === this.property ||
+                        skill.name.startsWith(this.property + ' ') ||
+                        skill.name.startsWith(this.property + '(')) {
+                        if (skill instanceof ModifiableProperty) {
+                            skill.bookDynamicEffect(this, character);
+                            matchedAny = true;
+                        }
+                    }
+                });
+                if (matchedAny) {
+                    this.registerDescription(character);
+                    return;
+                }
+                const prop = character.GetNamedProperty(this.property);
+                if (prop instanceof ModifiableProperty) {
+                    prop.bookDynamicEffect(this, character);
+                    this.registerDescription(character);
+                } else {
+                    character.parseWarnings.push(`DynamicPropertyEffect: Property ${this.property} not found (${this.status})`);
+                }
+            } else {
+                character.QueuePendingEffect(this.property, this);
+            }
+        } else {
+            if (isPropInitialized) {
+                const prop = character.GetNamedProperty(this.property);
+                if (prop instanceof ModifiableProperty) {
+                    prop.bookDynamicEffect(this, character);
+                    this.registerDescription(character);
+                } else {
+                    character.parseWarnings.push(`DynamicPropertyEffect: Property ${this.property} not found (${this.status})`);
+                }
+            } else {
+                character.QueuePendingEffect(this.property, this);
+            }
+        }
     }
 }
 
@@ -272,6 +379,7 @@ export class MutatingEffect extends BaseEffect {
             }
         }
         this.callback(character, this.args);
+        this.registerDescription(character);
     }
 }
 
@@ -290,21 +398,33 @@ export function EffectFactory(effect: BaseEffect | EffectData | any): BaseEffect
         return new MutatingEffect(effect as MutatingEffectData);
     }
 
-    // DynamicPropertyEffect: valueResolver is a function, or legacy value-as-function
-    if (typeof effect.valueResolver === 'function' || (effect.property && typeof effect.value === 'function')) {
+    // DynamicPropertyEffect: valueResolver / postAdditiveResolver is a function, or legacy value-as-function
+    if (
+        typeof effect.valueResolver === 'function' ||
+        typeof effect.postAdditiveResolver === 'function' ||
+        (effect.property && typeof effect.value === 'function')
+    ) {
         const data: DynamicPropertyEffectData = {
             status: effect.status,
             description: effect.description,
             property: effect.property,
-            valueResolver: effect.valueResolver ?? effect.value,
-            modifierType: effect.modifierType ?? effect.modifier ?? 'Generic'
+            valueResolver: effect.valueResolver ?? (typeof effect.value === 'function' ? effect.value : undefined),
+            postAdditiveResolver: effect.postAdditiveResolver,
+            modifierType: effect.modifierType ?? effect.modifier ?? 'Generic',
+            touchCategory: effect.touchCategory
         };
         return new DynamicPropertyEffect(data);
     }
 
     // DescriptionEffect: has a description but no numeric value — covers both
     // { description } and the legacy { property: 'Special', description } shapes.
-    if (effect.description && typeof effect.value !== 'number' && typeof effect.valueResolver !== 'function' && typeof effect.callback !== 'function') {
+    if (
+        effect.description &&
+        typeof effect.value !== 'number' &&
+        typeof effect.valueResolver !== 'function' &&
+        typeof effect.postAdditiveResolver !== 'function' &&
+        typeof effect.callback !== 'function'
+    ) {
         return new DescriptionEffect(effect as DescriptionEffectData);
     }
 

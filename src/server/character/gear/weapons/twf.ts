@@ -1,6 +1,53 @@
 import { ICharacter } from '@server/character/icharacter';
 import { Weapon, MeleeWeapon } from './weapons';
 import { BuildWeaponDamageVariants } from './weapon_extra_damage';
+import { HookTarget, HookRegistry, HookToken } from '../../hooks/hook_registry';
+
+export interface TwfBookingApi {
+  enableReducedPenalties(source: string, condition?: () => boolean): void;
+  grantOffHandIteratives(maxCount: number, source: string, condition?: () => boolean): void;
+}
+
+class TwfHookTarget implements HookTarget<TwfBookingApi> {
+  public readonly id = 'twf';
+  private _registry: HookRegistry;
+  private _bookedReducedRules: Array<(() => boolean) | undefined> = [];
+  private _bookedIterativeRules: Array<{ maxCount: number; condition?: () => boolean }> = [];
+
+  public hasReducedPenalties = false;
+  public maxOffHandIteratives = 1;
+
+  public readonly api: TwfBookingApi = {
+    enableReducedPenalties: (_source, condition) => {
+      this._bookedReducedRules.push(condition);
+    },
+    grantOffHandIteratives: (maxCount, _source, condition) => {
+      this._bookedIterativeRules.push({ maxCount, condition });
+    }
+  };
+
+  constructor(registry: HookRegistry) {
+    this._registry = registry;
+  }
+
+  public resolve(): void {
+    this._registry.resolveNode('twf:hooks', () => {
+      this.hasReducedPenalties = this._bookedReducedRules.some(cond => !cond || cond());
+      let maxIter = 1;
+      for (const entry of this._bookedIterativeRules) {
+        if ((!entry.condition || entry.condition()) && entry.maxCount > maxIter) {
+          maxIter = entry.maxCount;
+        }
+      }
+      this.maxOffHandIteratives = maxIter;
+    });
+  }
+}
+
+export const TWF_HOOKS: HookToken<TwfBookingApi> = {
+  id: 'twf',
+  createTarget: (registry) => new TwfHookTarget(registry)
+};
 
 /**
  * TWF penalty data for a specific (main-hand, off-hand) weapon combination.
@@ -88,10 +135,14 @@ function calculateOffHandDamageBonus(weapon: Weapon, strModifier: number): numbe
  * have the TWF feat or doesn't have enough melee weapons.
  */
 export function calculateTwf(character: ICharacter, weapons: Weapon[]): TwfData | null {
-  const hasTWF = character.HasFeat('Two-Weapon Fighting');
-
-  const hasImprovedTWF = character.HasFeat('Improved Two-Weapon Fighting');
-  const hasGreaterTWF = character.HasFeat('Greater Two-Weapon Fighting');
+  const twfTarget = character.hooks.getTarget(TWF_HOOKS) as TwfHookTarget | undefined;
+  if (twfTarget) {
+    twfTarget.resolve();
+  }
+  const hasTWF = Boolean(twfTarget?.hasReducedPenalties);
+  const maxOffIteratives = twfTarget?.maxOffHandIteratives ?? 1;
+  const hasImprovedTWF = maxOffIteratives >= 2;
+  const hasGreaterTWF = maxOffIteratives >= 3;
 
   // Find melee weapons eligible for TWF
   const meleeWeapons = weapons
@@ -118,7 +169,7 @@ export function calculateTwf(character: ICharacter, weapons: Weapon[]): TwfData 
     for (const off of meleeWeapons) {
       if (main.index === off.index) continue;
 
-      const offHandIsLight = off.weapon.encumbrance === 'Light';
+      const offHandIsLight = off.weapon.isEffectiveLight;
       const { mainPenalty, offPenalty } = getTwfPenalties(hasTWF, offHandIsLight);
 
       const mainAttackBonus = main.weapon.attackBonus.bonus + mainPenalty;

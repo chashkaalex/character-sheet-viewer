@@ -1,10 +1,11 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
-import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../character/state/effects';
+import { DescriptionEffect, EffectFactory } from '../character/state/effects';
 import { ParsePreparedSlotsDivine } from '../character/parsers/prepared_spells';
 import { ExtractAndValidateSpell } from '../character/spells';
 import { KnownSpellEntry } from '../character/common_types';
+import { registerActions } from '../character/actions/actions_effects';
 
 export const Druid: ClassData = createClassData({
   name: 'Druid',
@@ -78,20 +79,15 @@ export const Druid: ClassData = createClassData({
     }));
     EffectFactory({
       status: 'Nature Sense',
-      property: 'Skills',
-      callback: (char: ICharacter) => {
-        char.skills.forEach((skill: any) => {
-          const lower = skill.name.toLowerCase();
-          if (lower === 'knowledge (nature)' || lower === 'survival') {
-            skill.applyEffect(new StaticPropertyEffect({
-              status: 'Nature Sense',
-              property: skill.name,
-              modifierType: 'Generic',
-              value: 2
-            }));
-          }
-        });
-      }
+      property: 'Knowledge (nature)',
+      modifierType: 'Generic',
+      value: 2
+    }).ApplyEffect(character);
+    EffectFactory({
+      status: 'Nature Sense',
+      property: 'Survival',
+      modifierType: 'Generic',
+      value: 2
     }).ApplyEffect(character);
 
     character.Special.applyEffect(new DescriptionEffect({
@@ -271,6 +267,33 @@ export const Druid: ClassData = createClassData({
     ReplenishSpellSlots: (docId: string, adapter: any) => {
       return adapter.ReplenishPreparedSpells(docId, 'Druid');
     }
+  }
+});
+
+registerActions({
+  'Wild Shape': {
+    statusName: 'Wild Shape',
+    category: 'class',
+    actionType: 'standard',
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const lvl = character.GetClassLevel('Druid');
+      if (lvl >= 18) return 6;
+      if (lvl >= 14) return 5;
+      if (lvl >= 10) return 4;
+      if (lvl >= 7) return 3;
+      if (lvl >= 6) return 2;
+      return 1;
+    },
+    calculateDuration: (character: ICharacter) => {
+      const lvl = Math.max(1, character.GetClassLevel('Druid'));
+      return lvl * 600;
+    },
+    effects: [
+      {
+        status: 'Wild Shape',
+        description: 'Transformed into an animal, plant, or elemental form (1 hour/Druid level; heals as if rested for a night on transformation).'
+      }
+    ]
   }
 });
 

@@ -1,17 +1,17 @@
 import { ICharacter } from '../../server/character/icharacter';
-import { ModifiableProperty, CreatureSize, BaseProperty, setPropertyRegistry } from '../../server/character/property';
+import { ModifiableProperty, CreatureSize, setPropertyRegistry } from '../../server/character/property';
+import { HookRegistry } from '../../server/character/hooks/hook_registry';
 import { Sizes } from '../../server/character/constants';
 import { Weapon } from '../../server/character/gear/weapons/weapons';
 import { FeatEffects } from '../../server/character/properties/feats/feats_effects';
-import { EffectFactory, StaticPropertyEffect } from '../../server/character/state/effects';
 
 describe('Weapon Specialization and Focus Feats', () => {
     test('should apply attack and damage bonuses to matching weapons', () => {
-        const registeredItems: any[] = [];
-        const gearEffects: any[] = [];
+        const hooks = new HookRegistry();
 
         // Mock a character with parsed weapon feats using the real callbacks from FeatEffects
         const mockCharacter = {
+            hooks,
             bab: new ModifiableProperty(5),
             size: new CreatureSize(Sizes['Medium']),
             abilities: {
@@ -19,7 +19,7 @@ describe('Weapon Specialization and Focus Feats', () => {
                 Dex: { modifier: 4, ModifierString: '4 Dex modifier' }
             },
             damageBonus: new ModifiableProperty(0),
-            HasFeat: (feat: string) => false,
+            HasFeat: (_feat: string) => false,
             weapons: [],
             // Feats structure returned by feats_parser: list of lists of EffectData
             feats: [
@@ -38,37 +38,9 @@ describe('Weapon Specialization and Focus Feats', () => {
                     }
                 ]
             ],
-            registerItem(item: any) {
-                if (registeredItems.includes(item)) return;
-                registeredItems.push(item);
-                gearEffects.forEach(ge => {
-                    if (item.matchesPattern(ge.pattern)) {
-                        const effInstance = EffectFactory(ge.effect);
-                        if ('property' in effInstance) {
-                            const propName = (effInstance as any).property;
-                            const targetProp = (item as any)[propName];
-                            if (targetProp instanceof BaseProperty && effInstance instanceof StaticPropertyEffect) {
-                                targetProp.applyEffect(effInstance);
-                            }
-                        }
-                    }
-                });
-            },
-            addGearEffect(statusName: string, pattern: string, effect: any) {
-                gearEffects.push({ statusName, pattern, effect });
-                registeredItems.forEach(item => {
-                    if (item.matchesPattern(pattern)) {
-                        const effInstance = EffectFactory(effect);
-                        if ('property' in effInstance) {
-                            const propName = (effInstance as any).property;
-                            const targetProp = (item as any)[propName];
-                            if (targetProp instanceof BaseProperty && effInstance instanceof StaticPropertyEffect) {
-                                targetProp.applyEffect(effInstance);
-                            }
-                        }
-                    }
-                });
-            }
+            registerProperty() {},
+            registerItem() {},
+            addGearEffect() {}
         } as unknown as ICharacter;
 
         // Construct a matching weapon (Waraxe) and a non-matching weapon (Dagger)
@@ -91,7 +63,8 @@ describe('Weapon Specialization and Focus Feats', () => {
             });
         });
 
-        // Recalculate weapon bonuses
+        // Resolve booked weapon hooks and recalculate weapon bonuses
+        hooks.resolveAll();
         waraxe.calculateBonuses(mockCharacter);
         dagger.calculateBonuses(mockCharacter);
 

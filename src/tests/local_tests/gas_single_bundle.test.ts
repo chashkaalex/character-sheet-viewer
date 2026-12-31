@@ -50,6 +50,8 @@ describe('Step 1.1b: Single-File GAS Server Bundle & Prefix Cleanup', () => {
     // LocalAdapter and Node fs/child_process must be completely tree-shaken out of the GAS bundle
     expect(bundleCode).not.toContain('LocalAdapter');
     expect(bundleCode).not.toContain('child_process');
+    // Google Apps Script's clasp push parser rejects ES2021 logical assignment operators (??=, ||=, &&=)
+    expect(bundleCode).not.toMatch(/(\?\?=|\|\|=|&&=)/);
 
     // Execute inside an isolated V8 VM context simulating Google Apps Script global scope
     const gasContext: Record<string, any> = {

@@ -5,6 +5,8 @@ import { GetLineThatContainsOneOfTheseTokens, GetParenthesesContent } from '../c
 import { ICharacter } from '../character/icharacter';
 import { ExtractAndValidateSpell } from '../character/spells';
 import { KnownSpellEntry } from '../character/common_types';
+import { EffectFactory } from '../character/state/effects';
+import { registerActions } from '../character/actions/actions_effects';
 
 export type DomainNames =
   | 'Air'
@@ -375,6 +377,17 @@ export const Cleric: ClassData = createClassData({
     /*level: 20*/{ bab: 15, Fort: 12, Ref: 6, Will: 12 }
   ],
   domainsData: clericDomainsData,
+  AddSpecialProps(character: ICharacter) {
+    const clericLevel = character.GetClassLevel('Cleric');
+    if (clericLevel > 0) {
+      EffectFactory({
+        status: 'Cleric',
+        property: 'effectiveClericDomainLevel',
+        modifierType: 'Generic',
+        value: clericLevel
+      }).ApplyEffect(character);
+    }
+  },
   spellCastingData: {
     casterClass: 'Cleric',
     type: 'Divine',
@@ -410,6 +423,14 @@ export const Cleric: ClassData = createClassData({
             if (!character.actions.includes(domainInfo.action)) {
               character.actions.push(domainInfo.action);
             }
+          }
+          if (domain === 'Healing') {
+            EffectFactory({
+              status: 'Healing Domain',
+              property: 'healingSpellCasterLevelBonus',
+              modifierType: 'Generic',
+              value: 1
+            }).ApplyEffect(character);
           }
         });
       }
@@ -724,6 +745,67 @@ export const Cleric: ClassData = createClassData({
     ReplenishSpellSlots: (docId: string, adapter: any) => {
       return adapter.ReplenishPreparedSpells(docId, 'Cleric');
     }
+  }
+});
+
+registerActions({
+  'Turn Undead': {
+    statusName: 'Turn Undead',
+    category: 'class',
+    actionType: 'standard',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const chaMod = character.abilities?.Cha?.modifier || 0;
+      const extraTurningBonus = character.GetModifiableProperty('extraTurningDailyUses').currentScore;
+      return Math.max(1, 3 + chaMod + extraTurningBonus);
+    }
+  },
+  'Feat of Strength': {
+    statusName: 'Feat of Strength',
+    category: 'class',
+    actionType: 'free',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (_character) => 1,
+    effects: [
+      {
+        status: 'Feat of Strength',
+        property: 'Str',
+        modifierType: 'Enhancement',
+        valueResolver: (character: Readonly<ICharacter>) =>
+          character.GetModifiableProperty('effectiveClericDomainLevel').currentScore
+      }
+    ]
+  },
+  'Protective Ward': {
+    statusName: 'Protective Ward',
+    category: 'class',
+    actionType: 'standard',
+    target: 'OneCreature',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (_character) => 1,
+    effects: [
+      {
+        status: 'Protective Ward',
+        property: 'Fort',
+        modifierType: 'Resistance',
+        valueResolver: (character: Readonly<ICharacter>) =>
+          character.GetModifiableProperty('effectiveClericDomainLevel').currentScore
+      },
+      {
+        status: 'Protective Ward',
+        property: 'Ref',
+        modifierType: 'Resistance',
+        valueResolver: (character: Readonly<ICharacter>) =>
+          character.GetModifiableProperty('effectiveClericDomainLevel').currentScore
+      },
+      {
+        status: 'Protective Ward',
+        property: 'Will',
+        modifierType: 'Resistance',
+        valueResolver: (character: Readonly<ICharacter>) =>
+          character.GetModifiableProperty('effectiveClericDomainLevel').currentScore
+      }
+    ]
   }
 });
 

@@ -3,6 +3,9 @@ import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
 import { EffectFactory } from '../character/state/effects';
 import { FeatEffects } from '../character/properties/feats/feats_effects';
+import { UNARMED_HOOKS } from '../character/gear/weapons/weapons';
+import { FULL_ATTACK_HOOKS } from '../character/gear/weapons/full_attack';
+import { LIFECYCLE_HOOKS } from '../character/state/state';
 import {
   getMonkFightingStyleBonusFeats,
   getMonkFightingStyleEffects,
@@ -101,6 +104,33 @@ export const Monk: ClassData = createClassData({
   AddSpecialProps(character: ICharacter) {
     const monkLevel = character.GetClassLevel('Monk');
     if (monkLevel <= 0) return;
+
+    character.hooks.acquire(UNARMED_HOOKS).addEffectiveMonkLevels(monkLevel, 'Monk');
+    character.hooks.acquire(LIFECYCLE_HOOKS).markUnarmedCombatant('Monk');
+    character.hooks.acquire(FULL_ATTACK_HOOKS).bookExtraAttack({
+      id: 'flurry',
+      penaltyLabel: 'flurry',
+      extraAttackTooltip: 'Flurry extra attack',
+      rolzTag: 'Flurry Attack',
+      count: () => (monkLevel >= 11 ? 2 : 1),
+      attackPenalty: () => (monkLevel <= 4 ? -2 : monkLevel <= 8 ? -1 : 0),
+      exclusiveGroup: 'flurry_or_rapid',
+      priority: 10,
+      weaponPredicate: w => w.isMonkWeapon()
+    });
+
+    EffectFactory({
+      status: 'Monk',
+      property: 'monkAcProgressionLevel',
+      modifierType: 'Generic',
+      value: monkLevel
+    }).ApplyEffect(character);
+    EffectFactory({
+      status: 'Monk',
+      property: 'stunningFistMonkLevels',
+      modifierType: 'Generic',
+      value: monkLevel
+    }).ApplyEffect(character);
 
     const styleName = parseMonkFightingStyle(character);
     if (!styleName) return;

@@ -1,7 +1,7 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
-import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../character/state/effects';
+import { DescriptionEffect, EffectFactory } from '../character/state/effects';
 import { Armor } from '../character/gear/items/items';
 
 export const Swordsage: ClassData = createClassData({
@@ -99,22 +99,13 @@ export const Swordsage: ClassData = createClassData({
       }));
       EffectFactory({
         status: 'Swordsage AC Bonus',
-        property: 'Battle Gear',
-        callback: (char: ICharacter) => {
+        property: 'ac',
+        modifierType: 'Generic',
+        valueResolver: (char: Readonly<ICharacter>) => {
           const wearsDisqualifyingArmor = (char.battleGear || []).some(
-            item => item instanceof Armor && item.isEquipped !== false && (item.armorType === 'Medium' || item.armorType === 'Heavy' || item.armorType === 'Shield')
+            item => item instanceof Armor && item.isEquipped && (item.armorType === 'Medium' || item.armorType === 'Heavy' || item.armorType === 'Shield')
           );
-          if (!wearsDisqualifyingArmor) {
-            const wisMod = Math.max(0, char.abilities.Wis?.modifier || 0);
-            if (wisMod > 0) {
-              char.ac.applyEffect(new StaticPropertyEffect({
-                status: 'Swordsage AC Bonus',
-                property: 'ac',
-                modifierType: 'Generic',
-                value: wisMod
-              }));
-            }
-          }
+          return wearsDisqualifyingArmor ? 0 : Math.max(0, char.abilities.Wis?.modifier || 0);
         }
       }).ApplyEffect(character);
     }

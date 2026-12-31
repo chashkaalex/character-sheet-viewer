@@ -1,5 +1,7 @@
 import { CreatureSize } from '../character/property';
 import { Sizes } from '../character/constants';
+import { MOVEMENT_HOOKS } from '../character/properties/encumbrance';
+import { ICharacter } from '../character/icharacter';
 import { RacesData } from './races_general_data';
 import { RaceData } from './race_types';
 
@@ -7,6 +9,13 @@ export const Dwarf: RaceData = {
     size: new CreatureSize(Sizes['Medium']),
     speed: 20,
     effects: [
+        {
+            callback: (character: ICharacter) => {
+                const movement = character.hooks.acquire(MOVEMENT_HOOKS);
+                movement?.ignoreArmorSpeedReduction('Dwarf');
+                movement?.ignoreLoadSpeedReduction('Dwarf');
+            }
+        },
         { property: 'Special', description: 'Darkvision out to 60 feet.' },
         { property: 'Special', description: 'Stonecunning: +2 racial bonus on Search checks to notice unusual stonework.' },
         { property: 'Special', description: 'Weapon Familiarity: Dwarven waraxes and dwarven urgroshes are treated as martial weapons, rather than exotic weapons.' },

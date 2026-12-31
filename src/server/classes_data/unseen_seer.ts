@@ -1,7 +1,7 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
-import { StaticPropertyEffect } from '../character/state/effects';
+import { EffectFactory } from '../character/state/effects';
 
 export const UnseenSeer: ClassData = createClassData({
   name: 'Unseen Seer',
@@ -68,18 +68,30 @@ export const UnseenSeer: ClassData = createClassData({
 
   AddSpecialProps(character: ICharacter) {
     const level = character.GetClassLevel('Unseen Seer');
-    if (level > 0 && (character.HasClass('Rogue') || character.GetModifiableProperty('sneakAttackDice').currentScore > 0)) {
-      const bonusDice = Math.floor((level + 2) / 3); // +1d6 at 1st, 4th, 7th, 10th level
-      if (bonusDice > 0) {
-        character.GetModifiableProperty('sneakAttackDice').applyEffect(
-          new StaticPropertyEffect({
-            status: 'Unseen Seer',
-            property: 'sneakAttackDice',
-            modifierType: 'Generic',
-            value: bonusDice
-          })
-        );
+    if (level <= 0) return;
+
+    if (level >= 3) {
+      EffectFactory({
+        status: 'Unseen Seer',
+        property: 'schoolSpellPowerDefaultTier',
+        modifierType: 'Generic',
+        value: Math.floor(level / 3)
+      }).ApplyEffect(character);
+    }
+
+    const bonusDice = Math.floor((level + 2) / 3); // +1d6 at 1st, 4th, 7th, 10th level
+    if (bonusDice > 0) {
+      const sneakProp = character.GetModifiableProperty('sneakAttackDice');
+      if (!character.HasPropertyInitialized('sneakAttackDice')) {
+        character.registerProperty('sneakAttackDice', sneakProp);
       }
+      EffectFactory({
+        status: 'Unseen Seer',
+        property: 'sneakAttackDice',
+        modifierType: 'Generic',
+        valueResolver: (char: Readonly<ICharacter>) =>
+          char.GetModifiableProperty('hasBasePrecisionDamage').currentScore > 0 ? bonusDice : 0
+      }).ApplyEffect(character);
     }
   }
 });

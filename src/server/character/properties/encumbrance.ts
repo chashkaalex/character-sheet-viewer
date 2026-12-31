@@ -1,5 +1,61 @@
 import { ICharacter } from '../icharacter';
 import { StaticPropertyEffect } from '../state/effects';
+import { HookTarget, HookRegistry, HookToken } from '../hooks/hook_registry';
+import { ARMOR_CLASS_HOOKS } from './armorClass';
+
+export interface MovementBookingApi {
+  ignoreArmorSpeedReduction(source: string): void;
+  ignoreLoadSpeedReduction(source: string): void;
+}
+
+class MovementHookTarget implements HookTarget<MovementBookingApi> {
+  public readonly id = 'movement';
+  private _registry: HookRegistry;
+  private _bookedIgnoreArmor = false;
+  private _bookedIgnoreLoad = false;
+
+  public ignoresArmorSpeedReduction = false;
+  public ignoresLoadSpeedReduction = false;
+
+  public readonly api: MovementBookingApi = {
+    ignoreArmorSpeedReduction: () => {
+      this._bookedIgnoreArmor = true;
+    },
+    ignoreLoadSpeedReduction: () => {
+      this._bookedIgnoreLoad = true;
+    }
+  };
+
+  constructor(registry: HookRegistry) {
+    this._registry = registry;
+  }
+
+  public resolve(): void {
+    this._registry.resolveNode('movement:hooks', () => {
+      this.ignoresArmorSpeedReduction = this._bookedIgnoreArmor;
+      this.ignoresLoadSpeedReduction = this._bookedIgnoreLoad;
+    });
+  }
+}
+
+export const MOVEMENT_HOOKS: HookToken<MovementBookingApi> = {
+  id: 'movement',
+  createTarget: (registry) => new MovementHookTarget(registry)
+};
+
+export function ignoresArmorSpeedPenalty(character: Readonly<ICharacter>): boolean {
+  const target = character.hooks.getTarget(MOVEMENT_HOOKS) as MovementHookTarget | undefined;
+  if (!target) return false;
+  target.resolve();
+  return target.ignoresArmorSpeedReduction;
+}
+
+export function ignoresLoadSpeedPenalty(character: Readonly<ICharacter>): boolean {
+  const target = character.hooks.getTarget(MOVEMENT_HOOKS) as MovementHookTarget | undefined;
+  if (!target) return false;
+  target.resolve();
+  return target.ignoresLoadSpeedReduction;
+}
 
 export type LoadCategory = 'Light' | 'Medium' | 'Heavy' | 'Overloaded';
 
@@ -108,7 +164,7 @@ export function CalculateCharacterEncumbrance(character: Readonly<ICharacter>): 
 
   const totalWeight = Number(
     (character.battleGear || [])
-      .filter(item => item.isEquipped !== false)
+      .filter(item => item.isEquipped)
       .reduce((sum, item) => sum + (Number(item.weight) || 0) * (Number(item.amount) || 1), 0)
       .toFixed(2)
   );
@@ -169,8 +225,8 @@ export function ApplyEncumbranceEffects(character: ICharacter): EncumbranceState
   const statusLabel = `${enc.loadCategory} Load`;
 
   // 1. Max Dexterity Cap (PHB Table 9-2: Medium Load +3, Heavy Load +1, Overloaded +0; uses worse of armor or load)
-  if (enc.maxDexCap !== null && character.ac && typeof character.ac.applyMaxDexCap === 'function') {
-    character.ac.applyMaxDexCap(enc.maxDexCap, statusLabel);
+  if (enc.maxDexCap !== null) {
+    character.hooks.acquire(ARMOR_CLASS_HOOKS).bookMaxDexCap(enc.maxDexCap, statusLabel);
   }
 
   // 2. Check Penalty (PHB p. 162: "If your character is wearing armor, use the worse figure (from armor or from load), not both.")
@@ -190,8 +246,8 @@ export function ApplyEncumbranceEffects(character: ICharacter): EncumbranceState
   }
 
   // 3. Speed Reduction (PHB p. 162: "If your character is wearing armor, use the worse figure (from armor or from load), not both.")
-  // Dwarves ignore speed reduction from medium or heavy load.
-  if (enc.reducesSpeed && character.race !== 'Dwarf' && character.speed) {
+  // Races/abilities that ignore medium/heavy load speed reduction book via MOVEMENT_HOOKS.
+  if (enc.reducesSpeed && !ignoresLoadSpeedPenalty(character) && character.speed) {
     const alreadyHasSpeedReduction = character.speed.activeEffects.some(e => e.value < 0);
     if (!alreadyHasSpeedReduction) {
       const penalty = character.speed.score <= 20 ? -5 : -10;

@@ -6,6 +6,9 @@ import { ParsePreparedSlotsDivine } from '../character/parsers/prepared_spells';
 import { ExtractAndValidateSpell } from '../character/spells';
 import { KnownSpellEntry } from '../character/common_types';
 import { Armor } from '../character/gear/items/items';
+import { TWF_HOOKS } from '../character/gear/weapons/twf';
+import { FULL_ATTACK_HOOKS } from '../character/gear/weapons/full_attack';
+import { registerActions } from '../character/actions/actions_effects';
 
 export const Ranger: ClassData = createClassData({
   name: 'Ranger',
@@ -95,10 +98,45 @@ export const Ranger: ClassData = createClassData({
       description: `Improve the attitude of an animal (1d20 + ${level} + Cha modifier).`
     }));
 
-    // Grant virtual bonus feats after ParseFeats (and ParseItems) runs, before ParseWeapons/TWF
+    const isRangerLightOrNoArmor = () =>
+      !(character.battleGear || []).some(
+        item => item instanceof Armor && item.isEquipped && (item.armorType === 'Medium' || item.armorType === 'Heavy')
+      );
+
+    if (level >= 2) {
+      const specialLines = (character.sectionLines?.['Special Abilities'] || []).join(' ').toLowerCase();
+      const isArchery = specialLines.includes('archery');
+      if (isArchery) {
+        character.hooks.acquire(FULL_ATTACK_HOOKS).bookExtraAttack({
+          id: 'rapid_shot',
+          penaltyLabel: 'Rapid Shot',
+          extraAttackTooltip: 'Rapid Shot extra attack',
+          rolzTag: 'Rapid Shot Attack',
+          count: () => (isRangerLightOrNoArmor() ? 1 : 0),
+          attackPenalty: () => (isRangerLightOrNoArmor() ? -2 : 0),
+          exclusiveGroup: 'flurry_or_rapid',
+          priority: 5,
+          weaponPredicate: w => w.rangeType === 'Ranged'
+        });
+        if (level >= 6 && !character.actions.includes('Manyshot')) {
+          character.actions.push('Manyshot');
+        }
+      } else {
+        const twf = character.hooks.acquire(TWF_HOOKS);
+        twf?.enableReducedPenalties('Ranger Combat Style', isRangerLightOrNoArmor);
+        if (level >= 6) {
+          twf?.grantOffHandIteratives(2, 'Ranger Improved Combat Style', isRangerLightOrNoArmor);
+        }
+        if (level >= 11) {
+          twf?.grantOffHandIteratives(3, 'Ranger Combat Style Mastery', isRangerLightOrNoArmor);
+        }
+      }
+    }
+
+    // Grant virtual bonus feats onto character.feats list once both Feats and Items are booked
     EffectFactory({
       status: 'Ranger Bonus Feats',
-      property: 'Feats',
+      property: 'FeatsAndItems',
       callback: (char: ICharacter) => {
         const grantVirtualFeat = (featName: string, desc: string) => {
           if (!char.HasFeat(featName)) {
@@ -115,10 +153,7 @@ export const Ranger: ClassData = createClassData({
         }
 
         // Combat Style (PHB p. 47): active only when wearing Light armor or no armor
-        const wearsHeavyOrMediumArmor = (char.battleGear || []).some(
-          item => item instanceof Armor && item.isEquipped !== false && (item.armorType === 'Medium' || item.armorType === 'Heavy')
-        );
-        if (!wearsHeavyOrMediumArmor && level >= 2) {
+        if (isRangerLightOrNoArmor() && level >= 2) {
           const specialLines = (char.sectionLines?.['Special Abilities'] || []).join(' ').toLowerCase();
           const isArchery = specialLines.includes('archery');
           if (isArchery) {
@@ -250,6 +285,53 @@ export const Ranger: ClassData = createClassData({
     ReplenishSpellSlots: (docId: string, adapter: any) => {
       return adapter.ReplenishPreparedSpells(docId, 'Ranger');
     }
+  }
+});
+
+registerActions({
+  'Favored Enemy': {
+    statusName: 'Favored Enemy',
+    category: 'class',
+    actionType: 'free',
+    calculateDuration: (_character) => -1,
+    effects: [
+      {
+        status: 'Favored Enemy',
+        property: 'damageBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Bluff',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Listen',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Sense Motive',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Spot',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      },
+      {
+        status: 'Favored Enemy',
+        property: 'Survival',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => 2 * (1 + Math.floor(character.GetClassLevel('Ranger') / 5))
+      }
+    ]
   }
 });
 

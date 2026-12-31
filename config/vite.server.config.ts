@@ -6,6 +6,7 @@ export default defineConfig({
     __IS_GAS_BUILD__: 'true'
   },
   build: {
+    target: 'es2020',
     outDir: path.resolve(__dirname, '../dist/server'),
     emptyOutDir: true,
     minify: false,

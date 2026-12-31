@@ -80,6 +80,14 @@ export const Rogue: ClassData = createClassData({
     const level = character.GetClassLevel('Rogue');
     if (level > 0) {
       const sneakDice = Math.ceil(level / 2);
+      character.GetModifiableProperty('hasBasePrecisionDamage').applyEffect(
+        new StaticPropertyEffect({
+          status: 'Rogue',
+          property: 'hasBasePrecisionDamage',
+          modifierType: 'Generic',
+          value: 1
+        })
+      );
       character.GetModifiableProperty('sneakAttackDice').applyEffect(
         new StaticPropertyEffect({
           status: 'Rogue',

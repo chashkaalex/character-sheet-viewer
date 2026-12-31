@@ -1,10 +1,255 @@
 import { ICharacter } from '@server/character/icharacter';
 import { WeaponAttackBonus, WeaponDamageBonus, ModifiableProperty, currentRegistry } from '../../property';
-import { CharacterClass } from '@server/character/properties/race_and_classes';
 import { ClassesData } from '../../../classes_data/classes_general_data';
 import { Item } from '@server/character/gear/items/items';
-import { EffectData } from '@server/character/state/effects';
+import { StaticPropertyEffect } from '../../state/effects';
+import { ModifierType } from '../../constants';
+import type { Ability } from '../../properties/abilities/ability';
 import { AdditionalDamageComponent, ParseWeaponExtraDamage, BuildRolzDamageMessage } from './weapon_extra_damage';
+import { HookTarget, HookRegistry, HookToken } from '../../hooks/hook_registry';
+
+export type WeaponMatcher = string | ((weapon: Readonly<Weapon>) => boolean);
+
+export interface WeaponBonusBooking {
+  status: string;
+  modifierType?: ModifierType;
+  value?: number;
+  valueResolver?: (weapon: Readonly<Weapon>) => number;
+}
+
+export interface WeaponBookingApi {
+  treatAsLight(matcher: WeaponMatcher, source: string, condition?: () => boolean): void;
+  markAsMonkWeapon(matcher: WeaponMatcher, source: string, condition?: () => boolean): void;
+  allowAttackAbility(
+    matcher: WeaponMatcher,
+    abilityResolver: () => Ability | undefined,
+    source: string,
+    condition?: (weapon: Readonly<Weapon>) => boolean
+  ): void;
+  bookAttackBonus(matcher: WeaponMatcher, bonus: WeaponBonusBooking): void;
+  bookDamageBonus(matcher: WeaponMatcher, bonus: WeaponBonusBooking): void;
+  bookImprovedCritical(matcher: WeaponMatcher, source: string): void;
+  bookKeen(matcher: WeaponMatcher, source: string): void;
+  bookWeaponMutation(matcher: WeaponMatcher, mutator: (weapon: Weapon) => void, source: string): void;
+}
+
+export interface UnarmedBookingApi {
+  addEffectiveMonkLevels(levels: number | (() => number), source: string): void;
+  addBonusMonkLevels(levels: number | (() => number), source: string): void;
+  enableSuperiorNonMonkProgression(hdResolver: () => number, bonusMonkLevelsIfMonk: number, source: string): void;
+  addDamageDieSteps(steps: number, source: string): void;
+}
+
+function matchesWeaponMatcher(weapon: Readonly<Weapon>, matcher: WeaponMatcher): boolean {
+  if (typeof matcher === 'function') {
+    return matcher(weapon);
+  }
+  return weapon.matchesPattern(matcher);
+}
+
+class WeaponHookTarget implements HookTarget<WeaponBookingApi> {
+  public readonly id = 'weapons';
+  private _registry: HookRegistry;
+  private _instances: Array<{ weapon: Weapon; character: ICharacter }> = [];
+  private _lightRules: Array<{ matcher: WeaponMatcher; source: string; condition?: () => boolean }> = [];
+  private _monkWeaponRules: Array<{ matcher: WeaponMatcher; source: string; condition?: () => boolean }> = [];
+  private _improvedCritRules: Array<{ matcher: WeaponMatcher; source: string }> = [];
+  private _keenRules: Array<{ matcher: WeaponMatcher; source: string }> = [];
+  private _mutationRules: Array<{ matcher: WeaponMatcher; mutator: (weapon: Weapon) => void; source: string }> = [];
+  private _abilityRules: Array<{
+    matcher: WeaponMatcher;
+    abilityResolver: () => Ability | undefined;
+    source: string;
+    condition?: (weapon: Readonly<Weapon>) => boolean;
+  }> = [];
+  private _attackBonusRules: Array<{ matcher: WeaponMatcher; bonus: WeaponBonusBooking }> = [];
+  private _damageBonusRules: Array<{ matcher: WeaponMatcher; bonus: WeaponBonusBooking }> = [];
+
+  public readonly api: WeaponBookingApi = {
+    treatAsLight: (matcher, source, condition) => {
+      this._lightRules.push({ matcher, source, condition });
+    },
+    markAsMonkWeapon: (matcher, source, condition) => {
+      this._monkWeaponRules.push({ matcher, source, condition });
+    },
+    allowAttackAbility: (matcher, abilityResolver, source, condition) => {
+      this._abilityRules.push({ matcher, abilityResolver, source, condition });
+    },
+    bookAttackBonus: (matcher, bonus) => {
+      this._attackBonusRules.push({ matcher, bonus });
+    },
+    bookDamageBonus: (matcher, bonus) => {
+      this._damageBonusRules.push({ matcher, bonus });
+    },
+    bookImprovedCritical: (matcher, source) => {
+      this._improvedCritRules.push({ matcher, source });
+    },
+    bookKeen: (matcher, source) => {
+      this._keenRules.push({ matcher, source });
+    },
+    bookWeaponMutation: (matcher, mutator, source) => {
+      this._mutationRules.push({ matcher, mutator, source });
+    }
+  };
+
+  constructor(registry: HookRegistry) {
+    this._registry = registry;
+  }
+
+  public attachWeapon(weapon: Weapon, character: ICharacter): void {
+    if (!this._instances.some(entry => entry.weapon === weapon)) {
+      this._instances.push({ weapon, character });
+    }
+  }
+
+  public resolve(): void {
+    // Stage 1: Classification facet (light overrides, monk-weapon tags, improved critical)
+    this._registry.resolveNode('weapons:classification', () => {
+      for (const { weapon } of this._instances) {
+        weapon.resetBookedFacets();
+        for (const rule of this._lightRules) {
+          if ((!rule.condition || rule.condition()) && matchesWeaponMatcher(weapon, rule.matcher)) {
+            weapon.isTreatedAsLight = true;
+          }
+        }
+        for (const rule of this._monkWeaponRules) {
+          if ((!rule.condition || rule.condition()) && matchesWeaponMatcher(weapon, rule.matcher)) {
+            weapon.isExtraMonkWeapon = true;
+          }
+        }
+        for (const rule of this._improvedCritRules) {
+          if (matchesWeaponMatcher(weapon, rule.matcher)) {
+            weapon.hasImprovedCritical = true;
+          }
+        }
+        for (const rule of this._keenRules) {
+          if (matchesWeaponMatcher(weapon, rule.matcher)) {
+            weapon.isKeen = true;
+          }
+        }
+        for (const rule of this._mutationRules) {
+          if (matchesWeaponMatcher(weapon, rule.matcher)) {
+            rule.mutator(weapon);
+          }
+        }
+      }
+    });
+
+    // Stage 2: Base Damage Progression & Size Scaling facet
+    this._registry.resolveNode('weapons:progression', () => {
+      for (const { weapon, character } of this._instances) {
+        weapon.calculateWeaponStats(character);
+      }
+    });
+
+    // Stage 3: Attack Ability & Bonus Modifiers facet
+    this._registry.resolveNode('weapons:bonuses', () => {
+      for (const { weapon, character } of this._instances) {
+        for (const rule of this._abilityRules) {
+          if ((!rule.condition || rule.condition(weapon)) && matchesWeaponMatcher(weapon, rule.matcher)) {
+            const candidate = rule.abilityResolver();
+            if (candidate) {
+              weapon.allowAttackAbility(candidate);
+            }
+          }
+        }
+        for (const rule of this._attackBonusRules) {
+          if (matchesWeaponMatcher(weapon, rule.matcher)) {
+            const val = rule.bonus.valueResolver ? rule.bonus.valueResolver(weapon) : (rule.bonus.value ?? 0);
+            if (val !== 0) {
+              weapon.featAttackBonus.applyEffect(
+                new StaticPropertyEffect({
+                  status: rule.bonus.status,
+                  property: 'featAttackBonus',
+                  modifierType: rule.bonus.modifierType ?? 'Generic',
+                  value: val
+                })
+              );
+            }
+          }
+        }
+        for (const rule of this._damageBonusRules) {
+          if (matchesWeaponMatcher(weapon, rule.matcher)) {
+            const val = rule.bonus.valueResolver ? rule.bonus.valueResolver(weapon) : (rule.bonus.value ?? 0);
+            if (val !== 0) {
+              weapon.featDamageBonus.applyEffect(
+                new StaticPropertyEffect({
+                  status: rule.bonus.status,
+                  property: 'featDamageBonus',
+                  modifierType: rule.bonus.modifierType ?? 'Generic',
+                  value: val
+                })
+              );
+            }
+          }
+        }
+        weapon.calculateBonuses(character);
+      }
+    });
+  }
+}
+
+class UnarmedHookTarget implements HookTarget<UnarmedBookingApi> {
+  public readonly id = 'unarmed';
+  private _registry: HookRegistry;
+  private _monkLevelEntries: Array<number | (() => number)> = [];
+  private _bonusMonkLevelEntries: Array<number | (() => number)> = [];
+  private _superiorNonMonk: { hdResolver: () => number; bonusMonkLevelsIfMonk: number } | null = null;
+  private _dieSteps = 0;
+
+  public resolvedMonkLevels = 0;
+  public resolvedBonusMonkLevels = 0;
+  public hasSuperiorProgression = false;
+  public superiorNonMonkHd = 1;
+  public superiorMonkBonusLevels = 0;
+  public extraDieSteps = 0;
+
+  public readonly api: UnarmedBookingApi = {
+    addEffectiveMonkLevels: (levels) => {
+      this._monkLevelEntries.push(levels);
+    },
+    addBonusMonkLevels: (levels) => {
+      this._bonusMonkLevelEntries.push(levels);
+    },
+    enableSuperiorNonMonkProgression: (hdResolver, bonusMonkLevelsIfMonk) => {
+      this._superiorNonMonk = { hdResolver, bonusMonkLevelsIfMonk };
+    },
+    addDamageDieSteps: (steps) => {
+      this._dieSteps += steps;
+    }
+  };
+
+  constructor(registry: HookRegistry) {
+    this._registry = registry;
+  }
+
+  public resolve(): void {
+    this._registry.resolveNode('unarmed:profile', () => {
+      this.resolvedMonkLevels = this._monkLevelEntries.reduce<number>(
+        (sum, entry) => sum + (typeof entry === 'function' ? entry() : entry),
+        0
+      );
+      this.resolvedBonusMonkLevels = this._bonusMonkLevelEntries.reduce<number>(
+        (sum, entry) => sum + (typeof entry === 'function' ? entry() : entry),
+        0
+      );
+      this.hasSuperiorProgression = this._superiorNonMonk !== null;
+      this.superiorNonMonkHd = this._superiorNonMonk ? this._superiorNonMonk.hdResolver() : 1;
+      this.superiorMonkBonusLevels = this._superiorNonMonk ? this._superiorNonMonk.bonusMonkLevelsIfMonk : 0;
+      this.extraDieSteps = this._dieSteps;
+    });
+  }
+}
+
+export const WEAPON_HOOKS: HookToken<WeaponBookingApi> = {
+  id: 'weapons',
+  createTarget: (registry) => new WeaponHookTarget(registry)
+};
+
+export const UNARMED_HOOKS: HookToken<UnarmedBookingApi> = {
+  id: 'unarmed',
+  createTarget: (registry) => new UnarmedHookTarget(registry)
+};
 
 export interface WeaponData {
   range: 'Melee' | 'Ranged';
@@ -95,6 +340,9 @@ WeaponsData.set('Siangham', { range: 'Melee', encumbrance: 'Light', damage: '1d6
 WeaponsData.set('Bastard Sword', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d10', critical: '19-20/x2', weight: 6 });
 WeaponsData.set('Dwarven Waraxe', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d10', critical: 'x3', weight: 8 });
 WeaponsData.set('Waraxe', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d10', critical: 'x3', weight: 8 });
+WeaponsData.set('Great Scimitar', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d8', critical: '18-20/x2', weight: 8 });
+WeaponsData.set('Eagle\'s Claw', { range: 'Melee', encumbrance: 'Light', damage: '1d6', critical: '18-20/x2', weight: 2 });
+WeaponsData.set('Fingerblade', { range: 'Melee', encumbrance: 'Light', damage: '1d6', critical: 'x3', weight: 0.5 });
 WeaponsData.set('Thinblade', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d8', critical: '18-20/x2', weight: 3 });
 WeaponsData.set('Elven Thinblade', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d8', critical: '18-20/x2', weight: 3 });
 WeaponsData.set('Whip', { range: 'Melee', encumbrance: 'One-Handed', damage: '1d3', critical: 'x2', weight: 2 });
@@ -112,6 +360,8 @@ WeaponsData.set('Repeating Heavy Crossbow', { range: 'Ranged', encumbrance: 'ran
 WeaponsData.set('Repeating Light Crossbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d8', critical: '19-20/x2', rangeIncrement: 80, weight: 6 });
 WeaponsData.set('Net', { range: 'Ranged', encumbrance: 'ranged', damage: '—', critical: '—', rangeIncrement: 10, weight: 6 });
 WeaponsData.set('Shuriken', { range: 'Ranged', encumbrance: 'ranged', damage: '1d2', critical: 'x2', rangeIncrement: 10, weight: 0.1 });
+WeaponsData.set('Desert Throwing Knife', { range: 'Ranged', encumbrance: 'ranged', damage: '1d6', critical: '19-20/x2', rangeIncrement: 15, weight: 1 });
+WeaponsData.set('Throwing Knife', { range: 'Ranged', encumbrance: 'ranged', damage: '1d6', critical: '19-20/x2', rangeIncrement: 15, weight: 1 });
 
 export interface CustomWeaponData {
   damage?: string;
@@ -232,6 +482,9 @@ export class Weapon {
   public isKeen: boolean = false;
   public hasImprovedCritical: boolean = false;
   public isTwoHandedWield: boolean = false;
+  public isTreatedAsLight: boolean = false;
+  public isExtraMonkWeapon: boolean = false;
+  protected _allowedAttackAbilities: Ability[] = [];
   public bonusMonkLevels: number = 0;
   public baseDamage: string = '1d3';
   public damage: string = '1d3';
@@ -247,6 +500,29 @@ export class Weapon {
   public additionalDamages: AdditionalDamageComponent[] = [];
   public additionalDamageFormula: string = '';
   public additionalDamageWarning: string | null = null;
+
+  public get isEffectiveLight(): boolean {
+    return this.encumbrance === 'Light' || this.isTreatedAsLight;
+  }
+
+  public get isFinessable(): boolean {
+    const finesseBaseNames = ['Rapier', 'Whip', 'Spiked Chain', 'Unarmed', 'Thinblade', 'Elven Thinblade'];
+    return this.isEffectiveLight || Boolean(this.baseName && finesseBaseNames.includes(this.baseName));
+  }
+
+  public allowAttackAbility(ability: Ability): void {
+    if (!this._allowedAttackAbilities.includes(ability)) {
+      this._allowedAttackAbilities.push(ability);
+    }
+  }
+
+  public resetBookedFacets(): void {
+    this.isTreatedAsLight = false;
+    this.isExtraMonkWeapon = false;
+    this._allowedAttackAbilities = [];
+    this.featAttackBonus = new ModifiableProperty(0);
+    this.featDamageBonus = new ModifiableProperty(0);
+  }
 
   public get atkValue(): string {
     return this.attackBonus ? `${this.attackBonus.bonus}` : '';
@@ -408,8 +684,18 @@ export class Weapon {
     }
 
     this.parseDescription(description);
-    this.calculateWeaponStats(character);
-    this.calculateBonuses(character);
+
+    if (character && character.hooks) {
+      const target = character.hooks.ensureTarget(WEAPON_HOOKS) as WeaponHookTarget;
+      target.attachWeapon(this, character);
+      if (character.hooks.phase !== 'BOOKING') {
+        this.calculateWeaponStats(character);
+        this.calculateBonuses(character);
+      }
+    } else {
+      this.calculateWeaponStats(character);
+      this.calculateBonuses(character);
+    }
 
     if (currentRegistry) {
       currentRegistry.registerItem(this);
@@ -417,9 +703,17 @@ export class Weapon {
   }
 
   public matchesPattern(pattern: string): boolean {
-    const patternLower = pattern.toLowerCase();
-    return this.name.toLowerCase().includes(patternLower) ||
-      (this.baseName !== null && this.baseName.toLowerCase().includes(patternLower));
+    const patternLower = pattern.trim().toLowerCase();
+    if (!patternLower) return true;
+    const singularPattern = patternLower.endsWith('s') && patternLower.length > 3
+      ? patternLower.slice(0, -1)
+      : patternLower;
+    const nameLower = this.name.toLowerCase();
+    const baseLower = this.baseName ? this.baseName.toLowerCase() : '';
+    return nameLower.includes(patternLower) ||
+      (baseLower !== '' && baseLower.includes(patternLower)) ||
+      nameLower.includes(singularPattern) ||
+      (baseLower !== '' && baseLower.includes(singularPattern));
   }
 
   parseDescription(description: string): void {
@@ -475,6 +769,7 @@ export class Weapon {
   }
 
   public isMonkWeapon(): boolean {
+    if (this.isExtraMonkWeapon) return true;
     const monkWeapons = ['unarmed', 'kama', 'nunchaku', 'sai', 'siangham', 'quarterstaff', 'kusarigama'];
     const nameLower = this.name.toLowerCase();
     const baseLower = this.baseName ? this.baseName.toLowerCase() : '';
@@ -488,28 +783,22 @@ export class MeleeWeapon extends Weapon {
   constructor(name: string, description: string, weight: number, character: ICharacter) {
     super(name, description, weight, character);
     this.rangeType = 'Melee';
-    this.calculateBonuses(character);
+    if (!character?.hooks || character.hooks.phase !== 'BOOKING') {
+      this.calculateBonuses(character);
+    }
   }
 
   public override calculateBonuses(character: ICharacter): void {
     if (!character || !character.abilities) return;
-    let weaponAttackAbilityName: 'Str' | 'Dex' = 'Str';
-
-    // Weapon Finesse check for melee weapons
-    if (character.HasFeat && character.HasFeat('Weapon Finesse')) {
-      const finesseBaseNames = ['Rapier', 'Whip', 'Spiked Chain', 'Unarmed', 'Thinblade', 'Elven Thinblade'];
-      if (this.encumbrance === 'Light' || (this.baseName && finesseBaseNames.includes(this.baseName))) {
-        if (character.abilities.Dex.modifier > character.abilities.Str.modifier) {
-          weaponAttackAbilityName = 'Dex';
-        }
+    let weaponAttackAbility = character.abilities['Str'];
+    for (const candidate of this._allowedAttackAbilities) {
+      if (candidate && weaponAttackAbility && candidate.modifier > weaponAttackAbility.modifier) {
+        weaponAttackAbility = candidate;
       }
     }
 
-    const weaponAttackAbility = character.abilities[weaponAttackAbilityName];
     const weaponDamageAbility = character.abilities['Str'];
     const attackEnhancement = this.enhancement > 0 ? this.enhancement : (this.isMasterwork ? 1 : 0);
-    // Two-handed melee weapons (except Quarterstaff when used as double weapon, though standard 2H strike is 1.5x; Quarterstaff in 3.5 is a double weapon / 2H)
-    // Wait: let's check if Quarterstaff or double weapons in existing tests expect 1x Str!
     const isDoubleOrQuarterstaff = this.baseName === 'Quarterstaff' || this.baseDamage.includes('/');
     const usesTwoHandedStr = (this.encumbrance === 'Two-Handed' && !isDoubleOrQuarterstaff) || this.isTwoHandedWield;
     const strMultiplier = usesTwoHandedStr ? 1.5 : 1;
@@ -544,7 +833,9 @@ export class RangedWeapon extends Weapon {
   constructor(name: string, description: string, weight: number, character: ICharacter) {
     super(name, description, weight, character);
     this.rangeType = 'Ranged';
-    this.calculateBonuses(character);
+    if (!character?.hooks || character.hooks.phase !== 'BOOKING') {
+      this.calculateBonuses(character);
+    }
   }
 
   public override calculateBonuses(character: ICharacter): void {
@@ -647,23 +938,25 @@ export class UnarmedWeapon extends MeleeWeapon {
   }
 
   calculateWeaponStats(character: ICharacter): void {
-    const hasSUS = character.HasFeat('Superior Unarmed Strike');
-    const hasINA = character.HasFeat('Improved Natural Attack');
-    const monkUnarmedLevel =
-      character.GetClassLevel('Monk') +
-      character.GetClassLevel('Sacred Fist') +
-      (this.bonusMonkLevels || 0);
+    const unarmedTarget = character.hooks.getTarget(UNARMED_HOOKS) as UnarmedHookTarget | undefined;
+    if (unarmedTarget) {
+      unarmedTarget.resolve();
+      if (unarmedTarget.resolvedBonusMonkLevels > 0) {
+        this.bonusMonkLevels = unarmedTarget.resolvedBonusMonkLevels;
+      }
+    }
+
+    const monkUnarmedLevel = (unarmedTarget?.resolvedMonkLevels ?? 0) + (this.bonusMonkLevels || 0);
+    const hasSUS = Boolean(unarmedTarget?.hasSuperiorProgression);
+    const extraDieSteps = unarmedTarget?.extraDieSteps ?? 0;
 
     // 1. Calculate base damage from classes
     let bestDamage = '1';
-    let isMonkOrSimilar = monkUnarmedLevel > 0;
+    const isMonkOrSimilar = monkUnarmedLevel > 0;
 
-    for (const charClass of character.classes) {
+    for (const charClass of character.classes || []) {
       const classData = ClassesData.get(charClass.name);
       if (classData) {
-        if (charClass.name === 'Monk') {
-          isMonkOrSimilar = true;
-        }
         const damage = classData.GetUnarmedDamage(character, charClass.level);
         if (this.compareDamage(damage, bestDamage) > 0) {
           bestDamage = damage;
@@ -671,11 +964,10 @@ export class UnarmedWeapon extends MeleeWeapon {
       }
     }
 
-    // 2. Handle Special Feats logic (SUS and INA)
+    // 2. Resolve unarmed progression from booked UNARMED_HOOKS
     if (isMonkOrSimilar) {
-      // For Monks, SUS gives +4 effective levels
       const baseProgression = ['1d6', '1d8', '1d10', '2d6', '2d8', '2d10', '4d8'];
-      const susBonus = hasSUS ? 4 : 0;
+      const susBonus = hasSUS ? (unarmedTarget?.superiorMonkBonusLevels ?? 4) : 0;
       const calculatedLevel = monkUnarmedLevel + susBonus;
 
       let baseKey = 0;
@@ -686,13 +978,12 @@ export class UnarmedWeapon extends MeleeWeapon {
       else if (calculatedLevel < 20) baseKey = 4;
       else baseKey = 5;
 
-      if (hasINA) baseKey += 1;
+      baseKey += extraDieSteps;
       const finalKey = Math.min(baseKey, baseProgression.length - 1);
       this.baseDamage = baseProgression[finalKey];
     } else if (hasSUS) {
-      // For non-monks, SUS provides a specific progression based on HD
       const susProgression = ['1d4', '1d6', '1d8', '1d10', '2d6', '2d8'];
-      const calculatedLevel = character.HD || 1;
+      const calculatedLevel = unarmedTarget?.superiorNonMonkHd ?? (character.HD || 1);
 
       let baseKey = 0;
       if (calculatedLevel < 8) baseKey = 0;
@@ -701,18 +992,16 @@ export class UnarmedWeapon extends MeleeWeapon {
       else if (calculatedLevel < 20) baseKey = 3;
       else baseKey = 4;
 
-      if (hasINA) baseKey += 1;
+      baseKey += extraDieSteps;
       const finalKey = Math.min(baseKey, susProgression.length - 1);
       this.baseDamage = susProgression[finalKey];
     } else {
-      // Regular progression
       this.baseDamage = bestDamage;
-      if (hasINA) {
-        // Improve damage by one step if they have INA
+      if (extraDieSteps > 0) {
         const regularProgression = ['1d2', '1d3', '1d4', '1d6', '1d8', '2d6'];
         const index = regularProgression.indexOf(this.baseDamage);
-        if (index !== -1 && index < regularProgression.length - 1) {
-          this.baseDamage = regularProgression[index + 1];
+        if (index !== -1) {
+          this.baseDamage = regularProgression[Math.min(index + extraDieSteps, regularProgression.length - 1)];
         }
       }
     }

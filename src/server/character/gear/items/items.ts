@@ -6,6 +6,8 @@ import { IsAWeapon, GetSpecialWeaponMaterial } from '../weapons/weapons';
 import { ICharacter } from '@server/character/icharacter';
 import { ResolveStandardWondrousItemEffects, StandardWondrousItems } from './wondrous_items';
 import { UniqueItemEffects } from './unique_items';
+import { ARMOR_CLASS_HOOKS } from '../../properties/armorClass';
+import { ignoresArmorSpeedPenalty } from '../../properties/encumbrance';
 import {
   FindArmorBaseName,
   IsAnArmor,
@@ -171,6 +173,8 @@ ArmorsData.set('Hide', { type: 'Medium', acBonus: 3, acp: -3, maxDex: 4, weight:
 ArmorsData.set('Scale Mail', { type: 'Medium', acBonus: 4, acp: -4, maxDex: 3, weight: 30 });
 ArmorsData.set('Chainmail', { type: 'Medium', acBonus: 5, acp: -5, maxDex: 2, weight: 40 });
 ArmorsData.set('Breastplate', { type: 'Medium', acBonus: 5, acp: -4, maxDex: 3, weight: 30 });
+ArmorsData.set('Dragon Scale Breastplate', { type: 'Light', acBonus: 7, acp: -1, maxDex: 4, weight: 23.5 });
+ArmorsData.set('Dragon Scale Lamellar', { type: 'Light', acBonus: 7, acp: -1, maxDex: 4, weight: 23.5 });
 ArmorsData.set('Splint Mail', { type: 'Heavy', acBonus: 6, acp: -7, maxDex: 0, weight: 45 });
 ArmorsData.set('Banded Mail', { type: 'Heavy', acBonus: 6, acp: -5, maxDex: 1, weight: 35 });
 ArmorsData.set('Half-Plate', { type: 'Heavy', acBonus: 7, acp: -7, maxDex: 0, weight: 50 });
@@ -275,7 +279,9 @@ export class Armor extends Item {
       this.effects.push({
         status: armorName,
         callback: (character: ICharacter) => {
-          if (character.ac && typeof character.ac.applyMaxDexCap === 'function') {
+          if (character.hooks && character.hooks.phase === 'BOOKING') {
+            character.hooks.acquire(ARMOR_CLASS_HOOKS).bookMaxDexCap(cap, armorName);
+          } else if (character.ac && typeof character.ac.applyMaxDexCap === 'function') {
             character.ac.applyMaxDexCap(cap, armorName);
           }
         }
@@ -301,7 +307,7 @@ export class Armor extends Item {
     }
 
     // PHB p. 123 Table 7-6: Medium and Heavy armors (after Mithral category reduction)
-    // reduce speed (30 -> 20 ft, 20 -> 15 ft), except for Dwarves.
+    // reduce speed (30 -> 20 ft, 20 -> 15 ft), unless exempted via MOVEMENT_HOOKS.
     if (
       (this.armorType === 'Medium' || this.armorType === 'Heavy') &&
       !this.effects.some(e => 'property' in e && e.property === 'speed') &&
@@ -312,7 +318,7 @@ export class Armor extends Item {
         property: 'speed',
         modifierType: 'Generic',
         valueResolver: (character: ICharacter) => {
-          if (character.race === 'Dwarf') return 0;
+          if (ignoresArmorSpeedPenalty(character)) return 0;
           return character.speed.score <= 20 ? -5 : -10;
         }
       });

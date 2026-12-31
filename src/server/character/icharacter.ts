@@ -20,9 +20,11 @@ import {
 import { EncumbranceState } from './properties/encumbrance';
 import type { CharacterAdvancementState } from './properties/advancement';
 import type { ManeuverEntry, ManeuverLimits } from './maneuvers';
+import type { HookRegistry } from './hooks/hook_registry';
 
 export interface ICharacter {
     docId: string;
+    hooks: HookRegistry;
     lines: string[];
     sectionLines: Record<string, string[]>;
     parseSuccess: boolean;

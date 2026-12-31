@@ -2,6 +2,116 @@ import { ICharacter } from '@server/character/icharacter';
 import { Weapon } from './weapons';
 import { ClassesData } from '../../../classes_data/classes_general_data';
 import { BuildRolzDamageMessage } from './weapon_extra_damage';
+import { HookTarget, HookRegistry, HookToken } from '../../hooks/hook_registry';
+
+export interface ExtraAttackBooking {
+  id: string;
+  /** Short label used in primary tooltip penalty note (e.g. 'flurry' or 'Rapid Shot') */
+  penaltyLabel?: string;
+  /** Tooltip description for the extra attack entry (e.g. 'Flurry extra attack', 'Rapid Shot extra attack', 'Haste extra attack') */
+  extraAttackTooltip: string;
+  /** Tooltip description for TWF main-hand extra attack (e.g. 'Haste extra attack (main hand)') */
+  twfExtraAttackTooltip?: string;
+  /** Rolz tag appended to weapon name (e.g. 'Flurry Attack', 'Rapid Shot Attack', 'Haste Attack') */
+  rolzTag: string;
+  count: number | (() => number);
+  attackPenalty: number | (() => number);
+  appliesToTwf?: boolean;
+  exclusiveGroup?: string;
+  priority?: number;
+  weaponPredicate?: (weapon: Readonly<Weapon>) => boolean;
+}
+
+export interface FullAttackBookingApi {
+  bookExtraAttack(rule: ExtraAttackBooking): void;
+}
+
+interface ResolvedExtraAttackRule {
+  id: string;
+  penaltyLabel?: string;
+  extraAttackTooltip: string;
+  twfExtraAttackTooltip?: string;
+  rolzTag: string;
+  count: number;
+  attackPenalty: number;
+  appliesToTwf: boolean;
+  exclusiveGroup?: string;
+  priority: number;
+  weaponPredicate?: (weapon: Readonly<Weapon>) => boolean;
+}
+
+class FullAttackHookTarget implements HookTarget<FullAttackBookingApi> {
+  public readonly id = 'fullAttack';
+  private _registry: HookRegistry;
+  private _bookedRules: ExtraAttackBooking[] = [];
+  public resolvedRules: ResolvedExtraAttackRule[] = [];
+
+  public readonly api: FullAttackBookingApi = {
+    bookExtraAttack: (rule) => {
+      this._bookedRules.push(rule);
+    }
+  };
+
+  constructor(registry: HookRegistry) {
+    this._registry = registry;
+  }
+
+  public resolve(): void {
+    this._registry.resolveNode('fullAttack:rules', () => {
+      this.resolvedRules = this._bookedRules.map(r => ({
+        id: r.id,
+        penaltyLabel: r.penaltyLabel,
+        extraAttackTooltip: r.extraAttackTooltip,
+        twfExtraAttackTooltip: r.twfExtraAttackTooltip,
+        rolzTag: r.rolzTag,
+        count: typeof r.count === 'function' ? r.count() : r.count,
+        attackPenalty: typeof r.attackPenalty === 'function' ? r.attackPenalty() : r.attackPenalty,
+        appliesToTwf: Boolean(r.appliesToTwf),
+        exclusiveGroup: r.exclusiveGroup,
+        priority: r.priority ?? 0,
+        weaponPredicate: r.weaponPredicate
+      }));
+    });
+  }
+}
+
+export const FULL_ATTACK_HOOKS: HookToken<FullAttackBookingApi> = {
+  id: 'fullAttack',
+  createTarget: (registry) => new FullAttackHookTarget(registry)
+};
+
+function selectActiveExtraAttackRules(
+  character: ICharacter,
+  weapon: Readonly<Weapon>,
+  forTwf: boolean
+): ResolvedExtraAttackRule[] {
+  const target = character.hooks.getTarget(FULL_ATTACK_HOOKS) as FullAttackHookTarget | undefined;
+  if (!target) return [];
+  target.resolve();
+
+  const matching = target.resolvedRules.filter(r => {
+    if (r.count <= 0) return false;
+    if (forTwf && !r.appliesToTwf) return false;
+    if (r.weaponPredicate && !r.weaponPredicate(weapon)) return false;
+    return true;
+  });
+
+  const winningByGroup = new Map<string, ResolvedExtraAttackRule>();
+  const ungrouped: ResolvedExtraAttackRule[] = [];
+
+  for (const r of matching) {
+    if (!r.exclusiveGroup) {
+      ungrouped.push(r);
+    } else {
+      const prev = winningByGroup.get(r.exclusiveGroup);
+      if (!prev || r.priority > prev.priority) {
+        winningByGroup.set(r.exclusiveGroup, r);
+      }
+    }
+  }
+
+  return [...Array.from(winningByGroup.values()), ...ungrouped];
+}
 
 function formatOrdinal(n: number): string {
   const mod100 = n % 100;
@@ -87,27 +197,9 @@ function getFullDmgValue(weapon: Weapon, baseDmg: string): string {
  */
 export function calculateNormalFullAttack(weapon: Weapon, character: ICharacter): FullAttackSequence {
   const baseBab = getBaseBab(character);
-  const isRanged = weapon.rangeType === 'Ranged';
-  const hasHaste = character.HasStatus('Haste');
-  const hasRapidShot = character.HasFeat('Rapid Shot') && isRanged;
+  const activeExtraRules = selectActiveExtraAttackRules(character, weapon, false);
 
-  // Monk Flurry of Blows check
-  const monkLevel = character.GetClassLevel('Monk');
-  const isMonkWeapon = weapon.isMonkWeapon();
-  const flurrying = monkLevel > 0 && isMonkWeapon;
-
-  let flurryPenalty = 0;
-  let flurryExtraAttacks = 0;
-
-  if (flurrying) {
-    // Flurry penalty
-    if (monkLevel >= 1 && monkLevel <= 4) flurryPenalty = -2;
-    else if (monkLevel >= 5 && monkLevel <= 8) flurryPenalty = -1;
-    else flurryPenalty = 0;
-
-    // Flurry extra attacks
-    flurryExtraAttacks = monkLevel >= 11 ? 2 : 1;
-  }
+  const totalExtraPenalty = activeExtraRules.reduce((sum, r) => sum + r.attackPenalty, 0);
 
   // Iterative attacks from BAB
   const numIteratives = getNumIterativeAttacks(baseBab);
@@ -119,52 +211,31 @@ export function calculateNormalFullAttack(weapon: Weapon, character: ICharacter)
   const fullDmgValue = getFullDmgValue(weapon, formatDmgValue(dice, weaponDmgBonus));
   const dmgRoll = weapon.rolzDmgRollMessage || BuildRolzDamageMessage(weapon.name, dice, weaponDmgBonus, weapon.additionalDamages || []);
 
-  // 1. Primary attack and extra attacks (Flurry, Rapid Shot, Haste)
-  // All extra attacks are made at the highest attack bonus.
-  const highestBonus = weaponBaseAtk + (flurrying ? flurryPenalty : (hasRapidShot ? -2 : 0));
+  // 1. Primary attack and extra attacks (booked via FULL_ATTACK_HOOKS)
+  const highestBonus = weaponBaseAtk + totalExtraPenalty;
+  const penaltyNotes = activeExtraRules
+    .filter(r => r.attackPenalty !== 0 && r.penaltyLabel)
+    .map(r => ` - ${Math.abs(r.attackPenalty)} ${r.penaltyLabel} penalty`)
+    .join('');
 
-  // We add the primary attack
   attacks.push({
     atkValue: formatAtkBonus(highestBonus),
     dmgValue: fullDmgValue,
-    tooltip: `${highestBonus}: ${weaponBaseAtk} normal` +
-      (flurrying && flurryPenalty !== 0 ? ` - ${Math.abs(flurryPenalty)} flurry penalty` : '') +
-      (!flurrying && hasRapidShot ? ' - 2 Rapid Shot penalty' : ''),
+    tooltip: `${highestBonus}: ${weaponBaseAtk} normal${penaltyNotes}`,
     rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} Attack`,
     rolzDmgRollMessage: dmgRoll
   });
 
-  // Add extra flurry attacks
-  for (let i = 0; i < flurryExtraAttacks; i++) {
-    attacks.push({
-      atkValue: formatAtkBonus(highestBonus),
-      dmgValue: fullDmgValue,
-      tooltip: `${highestBonus}: Flurry extra attack`,
-      rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} Flurry Attack`,
-      rolzDmgRollMessage: dmgRoll
-    });
-  }
-
-  // Add Rapid Shot extra attack
-  if (hasRapidShot) {
-    attacks.push({
-      atkValue: formatAtkBonus(highestBonus),
-      dmgValue: fullDmgValue,
-      tooltip: `${highestBonus}: Rapid Shot extra attack`,
-      rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} Rapid Shot Attack`,
-      rolzDmgRollMessage: dmgRoll
-    });
-  }
-
-  // Add Haste extra attack (made at highest bonus)
-  if (hasHaste) {
-    attacks.push({
-      atkValue: formatAtkBonus(highestBonus),
-      dmgValue: fullDmgValue,
-      tooltip: `${highestBonus}: Haste extra attack`,
-      rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} Haste Attack`,
-      rolzDmgRollMessage: dmgRoll
-    });
+  for (const extraRule of activeExtraRules) {
+    for (let i = 0; i < extraRule.count; i++) {
+      attacks.push({
+        atkValue: formatAtkBonus(highestBonus),
+        dmgValue: fullDmgValue,
+        tooltip: `${highestBonus}: ${extraRule.extraAttackTooltip}`,
+        rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} ${extraRule.rolzTag}`,
+        rolzDmgRollMessage: dmgRoll
+      });
+    }
   }
 
   // 2. Iterative attacks (2nd, 3rd, 4th at -5, -10, -15 penalties)
@@ -205,11 +276,11 @@ export function calculateTwfFullAttack(
 
   const baseBab = getBaseBab(character);
   const numIteratives = getNumIterativeAttacks(baseBab);
-  const hasHaste = character.HasStatus('Haste');
 
   twfData.combinations.forEach((combo: any) => {
     const mainWeapon = weapons[combo.mainWeaponIndex];
     const offWeapon = weapons[combo.offWeaponIndex];
+    const activeTwfExtraRules = selectActiveExtraAttackRules(character, mainWeapon, true);
 
     // Compute main-hand sequence
     const mainAttacks: FullAttackEntry[] = [];
@@ -229,15 +300,17 @@ export function calculateTwfFullAttack(
       rolzDmgRollMessage: mainDmgRoll
     });
 
-    // Haste extra attack (if any)
-    if (hasHaste) {
-      mainAttacks.push({
-        atkValue: formatAtkBonus(mainHighestBonus),
-        dmgValue: mainFullDmgVal,
-        tooltip: `${mainHighestBonus}: Haste extra attack (main hand)`,
-        rolzAtkRollMessage: `#d20${mainHighestBonus >= 0 ? '+' : ''}${mainHighestBonus} #${mainWeapon.name} Haste Attack (MH)`,
-        rolzDmgRollMessage: mainDmgRoll
-      });
+    // Extra attacks applicable to TWF (e.g. Haste booked via FULL_ATTACK_HOOKS)
+    for (const extraRule of activeTwfExtraRules) {
+      for (let i = 0; i < extraRule.count; i++) {
+        mainAttacks.push({
+          atkValue: formatAtkBonus(mainHighestBonus),
+          dmgValue: mainFullDmgVal,
+          tooltip: `${mainHighestBonus}: ${extraRule.twfExtraAttackTooltip || extraRule.extraAttackTooltip}`,
+          rolzAtkRollMessage: `#d20${mainHighestBonus >= 0 ? '+' : ''}${mainHighestBonus} #${mainWeapon.name} ${extraRule.rolzTag} (MH)`,
+          rolzDmgRollMessage: mainDmgRoll
+        });
+      }
     }
 
     // MH Iterative attacks

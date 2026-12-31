@@ -2,6 +2,7 @@ import { ParseDocLines, MUST_HAVE_SECTION_NAMES, SECTION_NAMES } from '../../ser
 import { NON_STANDARD_LINE_BREAKS } from '../../server/character/parser_utils';
 import { ParseGDocToRawLines, ReplaceSoftWithHardReturns, ResetDocSession } from '../../server/services/gdoc_utilities';
 import { CharacterSession } from '../../server/character/character_session';
+import { Character } from '../../server/character/character';
 
 function buildMinimalValidLines(extraLines: string[] = []): string[] {
   return [
@@ -281,5 +282,50 @@ describe('ParseGDocToRawLines soft-return (\\r and \\u000b) handling', () => {
     expect(lines).toEqual(['Line1', 'Line2', 'Line3']);
     expect(batchUpdateMock).toHaveBeenCalledTimes(1);
     expect(openByIdMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Sheet Settings section parsing', () => {
+  test('Sheet Settings is in SECTION_NAMES alongside legacy Parties Membership alias', () => {
+    expect(SECTION_NAMES).toContain('Sheet Settings');
+    expect(SECTION_NAMES).toContain('Parties Membership');
+  });
+
+  test('Character parses partyName and rolzRoomId from Sheet Settings regardless of line order or app link', () => {
+    const lines = buildMinimalValidLines([
+      'Sheet Settings',
+      'https://script.google.com/macros/s/example/exec?docId=123',
+      'Rolz Room ID: 1jgtoswkc0',
+      'TeamD20_T&E'
+    ]);
+    const character = new Character(lines);
+    character.ParseCharacter();
+    expect(character.partyName).toBe('TeamD20_T&E');
+    expect(character.rolzRoomId).toBe('1jgtoswkc0');
+  });
+
+  test('Character parses explicit Party: label inside Sheet Settings', () => {
+    const lines = buildMinimalValidLines([
+      'Sheet Settings:',
+      'App Link: https://script.google.com/macros/s/example/exec?docId=123',
+      'Party: TeamD20_T&E',
+      'Rolz Room ID: abc123'
+    ]);
+    const character = new Character(lines);
+    character.ParseCharacter();
+    expect(character.partyName).toBe('TeamD20_T&E');
+    expect(character.rolzRoomId).toBe('abc123');
+  });
+
+  test('Character remains backwards-compatible with legacy Parties Membership section', () => {
+    const lines = buildMinimalValidLines([
+      'Parties Membership',
+      'TeamD20_T&E',
+      'Rolz Room ID: legacy123'
+    ]);
+    const character = new Character(lines);
+    character.ParseCharacter();
+    expect(character.partyName).toBe('TeamD20_T&E');
+    expect(character.rolzRoomId).toBe('legacy123');
   });
 });

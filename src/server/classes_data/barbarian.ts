@@ -3,6 +3,8 @@ import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
 import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../character/state/effects';
 import { Armor } from '../character/gear/items/items';
+import { LIFECYCLE_HOOKS } from '../character/state/state';
+import { registerActions } from '../character/actions/actions_effects';
 
 export const Barbarian: ClassData = createClassData({
   name: 'Barbarian',
@@ -73,21 +75,27 @@ export const Barbarian: ClassData = createClassData({
     }));
     EffectFactory({
       status: 'Fast Movement',
-      property: 'Battle Gear',
-      callback: (char: ICharacter) => {
+      property: 'speed',
+      modifierType: 'Generic',
+      valueResolver: (char: Readonly<ICharacter>) => {
         const wearsHeavyArmor = (char.battleGear || []).some(
-          item => item instanceof Armor && item.isEquipped !== false && item.armorType === 'Heavy'
+          item => item instanceof Armor && item.isEquipped && item.armorType === 'Heavy'
         );
-        if (!wearsHeavyArmor) {
-          char.speed.applyEffect(new StaticPropertyEffect({
-            status: 'Fast Movement',
-            property: 'speed',
-            modifierType: 'Generic',
-            value: 10
-          }));
-        }
+        return wearsHeavyArmor ? 0 : 10;
       }
     }).ApplyEffect(character);
+
+    if (level < 17) {
+      character.hooks.acquire(LIFECYCLE_HOOKS).onStatusRemoved((removedName, char, helpers) => {
+        if (removedName !== 'Rage') return;
+        const alreadyFatigued = helpers.hasActiveStatus
+          ? (helpers.hasActiveStatus('Fatigued') || helpers.hasActiveStatus('Exhausted'))
+          : (char.HasStatus('Fatigued') || char.HasStatus('Exhausted'));
+        if (!alreadyFatigued) {
+          helpers.addStatus('Fatigued', -1);
+        }
+      });
+    }
 
     // Rage / Greater Rage / Mighty Rage action
     const rageUses = 1 + Math.floor(level / 4);
@@ -150,6 +158,71 @@ export const Barbarian: ClassData = createClassData({
         description: 'No longer become fatigued at the end of a rage.'
       }));
     }
+  }
+});
+
+registerActions({
+  'Rage': {
+    statusName: 'Rage',
+    category: 'class',
+    actionType: 'free',
+    maxDailyUsesResolver: (character: ICharacter) => {
+      const barbLevel = character.GetClassLevel('Barbarian');
+      return Math.max(1, 1 + Math.floor(barbLevel / 4));
+    },
+    calculateDuration: (character: ICharacter) => {
+      const barbLevel = character.GetClassLevel('Barbarian');
+      const conBonus = barbLevel >= 20 ? 8 : barbLevel >= 11 ? 6 : 4;
+      const baseConScore = character.abilities.Con?.currentScore ?? 10;
+      const improvedConMod = Math.floor((baseConScore + conBonus - 10) / 2);
+      return Math.max(1, 3 + improvedConMod);
+    },
+    effects: [
+      {
+        status: 'Rage',
+        property: 'Str',
+        modifierType: 'Morale',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          return lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
+        }
+      },
+      {
+        status: 'Rage',
+        property: 'Con',
+        modifierType: 'Morale',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          return lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
+        }
+      },
+      {
+        status: 'Rage',
+        property: 'Will',
+        modifierType: 'Morale',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          return lvl >= 20 ? 4 : lvl >= 11 ? 3 : 2;
+        }
+      },
+      {
+        status: 'Rage',
+        property: 'ac',
+        modifierType: 'Generic',
+        value: -2
+      },
+      {
+        status: 'Rage',
+        property: 'currentHpBonus',
+        modifierType: 'Generic',
+        description: 'Temporary Constitution increase grants +2/+3/+4 HP per Hit Die while raging.',
+        valueResolver: (character: Readonly<ICharacter>) => {
+          const lvl = character.GetClassLevel('Barbarian');
+          const conBonus = lvl >= 20 ? 8 : lvl >= 11 ? 6 : 4;
+          return Math.floor(conBonus / 2) * Math.max(1, character.HD || 1);
+        }
+      }
+    ]
   }
 });
 

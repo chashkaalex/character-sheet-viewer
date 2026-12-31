@@ -7,8 +7,7 @@ export const Human: RaceData = {
     size: new CreatureSize(Sizes['Medium']),
     speed: 30,
     effects: [
-        // Example structure for reference:
-        // { status: 'Human', property: 'BonusFeat', modifierType: 'Generic', value: 1 }
+        { status: 'Human', property: 'bonusSkillPointsPerLevel', modifierType: 'Generic', value: 1 }
     ]
 };
 

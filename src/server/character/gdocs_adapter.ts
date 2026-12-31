@@ -6,6 +6,7 @@ import type { ApplyLevelUpPayload } from './level_up';
 import { ExtractManeuverFromLine, ComputeManeuverPrefixEdit, ManeuverStateUpdate } from './maneuvers';
 import { IsSectionLine } from './parsers/doc_parser';
 import { normalizeQuotes, sanitizeDbLink } from './parser_utils';
+import { resolveSpontaneousPoolMarker } from './spells';
 
 import {
     ParseGDocToRawLines,
@@ -121,10 +122,7 @@ export class GDocsAdapter extends DocumentAdapter {
                 );
             case 'DecrementSpontaneousSlots': {
                 const sectionName = 'Prepared Spells';
-                let marker = `Level ${op.spellLevel}:`;
-                if (op.casterClass === 'Bard' && op.spellLevel === 'songs') {
-                    marker = 'songs:';
-                }
+                const marker = resolveSpontaneousPoolMarker(op.casterClass, op.spellLevel);
                 return DecrementSpontaneousSlotsInGDoc(docId, sectionName, marker);
             }
             case 'SetPreparedSpell':

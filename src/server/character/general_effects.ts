@@ -1,9 +1,11 @@
 import { SaveNames } from './properties/saves';
 import { SkillsAbilities } from './properties/skills';
 import { AbilityName, AbilityNames } from './properties/abilities/ability_types';
-import { StaticPropertyEffect, type EffectData } from './state/effects';
+import { type EffectData } from './state/effects';
 import type { ICharacter } from './icharacter';
 import { registerConditions } from './state/conditions';
+import { WEAPON_HOOKS } from './gear/weapons/weapons';
+import { SPELLCASTING_HOOKS } from './hooks/spellcasting_hooks';
 
 function resolveAbilityName(rawText: string): AbilityName | null {
   const normalized = rawText.trim().toLowerCase();
@@ -149,6 +151,13 @@ const DynamicStatusesEffects: Record<string, DynamicEffectGenerator> = {
       { status: statusName, property: 'ac', modifierType: 'Dodge', value: acBonus }
     ];
   },
+  'Defending (Scimitar)': (parsedValue, statusName) => {
+    const amount = Math.abs(parsedValue);
+    return [
+      { status: statusName, property: 'meleeAttackBonus', modifierType: 'Generic', value: -amount },
+      { status: statusName, property: 'ac', modifierType: 'Generic', value: amount }
+    ];
+  },
   'Power Attack': (parsedValue, statusName) => {
     const penalty = Math.abs(parsedValue);
     return [
@@ -156,28 +165,19 @@ const DynamicStatusesEffects: Record<string, DynamicEffectGenerator> = {
       {
         status: statusName,
         callback: (character: ICharacter) => {
-          character.addGearEffect(statusName, '', {
-            status: statusName,
-            callback: (_char: ICharacter, gearArgs: Record<string, unknown>) => {
-              const weapon = gearArgs['item'] as any;
-              if (!weapon || !('rangeType' in weapon) || weapon.rangeType !== 'Melee' || !weapon.featDamageBonus) {
-                return;
-              }
-              const isTwoHanded = weapon.encumbrance === 'Two-Handed' || Boolean(weapon.isTwoHandedWield);
-              const isOneHandedOrUnarmed = weapon.encumbrance === 'One-Handed' || weapon.baseName === 'Unarmed';
-              const dmgBonus = isTwoHanded ? penalty * 2 : (isOneHandedOrUnarmed ? penalty : 0);
-              if (dmgBonus > 0) {
-                weapon.featDamageBonus.applyEffect(
-                  new StaticPropertyEffect({
-                    status: statusName,
-                    property: 'featDamageBonus',
-                    modifierType: 'Generic',
-                    value: dmgBonus
-                  })
-                );
+          character.hooks.acquire(WEAPON_HOOKS).bookDamageBonus(
+            w => w.rangeType === 'Melee',
+            {
+              status: statusName,
+              modifierType: 'Generic',
+              valueResolver: w => {
+                const isTwoHanded = w.encumbrance === 'Two-Handed' || Boolean(w.isTwoHandedWield);
+                if (isTwoHanded) return penalty * 2;
+                if (!w.isEffectiveLight || w.baseName === 'Unarmed') return penalty;
+                return 0;
               }
             }
-          });
+          );
         }
       }
     ];
@@ -247,20 +247,18 @@ const DynamicStatusesEffects: Record<string, DynamicEffectGenerator> = {
     });
     effects.push({
       status: statusName,
+      property: 'maxHpBonus',
+      modifierType: 'Generic',
+      value: -count * 5
+    });
+    effects.push({
+      status: statusName,
       callback: (character: ICharacter) => {
-        character.hp.max -= count * 5;
-        if (character.hp.current > character.hp.max) {
-          character.hp.current = character.hp.max;
-        }
-        character.spellCasting?.classSpellCastingData?.forEach(casterData => {
-          casterData.level.applyEffect(
-            new StaticPropertyEffect({
-              status: statusName,
-              property: `casterLevel ${casterData.className}`,
-              modifierType: 'Generic',
-              value: -count
-            })
-          );
+        character.hooks.acquire(SPELLCASTING_HOOKS).bookCasterLevelModifier({
+          casterClassName: '*',
+          status: statusName,
+          modifierType: 'Generic',
+          valueResolver: () => -count
         });
       }
     });
@@ -278,15 +276,7 @@ const ParameterizedStatusesEffects: Record<string, ParameterizedEffectGenerator>
       description: `Doubles the threat range of ${targetWeaponName} (does not stack with Keen or Improved Critical).`,
       callback: (character: ICharacter) => {
         if (!targetWeaponName) return;
-        character.addGearEffect(statusName, targetWeaponName, {
-          status: statusName,
-          callback: (_char: ICharacter, gearArgs: Record<string, unknown>) => {
-            const targetItem = gearArgs['item'] as any;
-            if (targetItem && 'isKeen' in targetItem) {
-              targetItem.isKeen = true;
-            }
-          }
-        });
+        character.hooks.acquire(WEAPON_HOOKS).bookKeen(targetWeaponName, statusName);
       }
     }
   ]

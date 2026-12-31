@@ -1,7 +1,15 @@
-import { EffectData, MutatingEffectData, StaticPropertyEffect } from '../../state/effects';
+import { EffectData, EffectFactory, MutatingEffectData, StaticPropertyEffect } from '../../state/effects';
 import { ICharacter } from '../../icharacter';
 import { Armor } from '../../gear/items/items';
 import { AbilityBasedProperty } from '../abilities/ability';
+import { ARMOR_CLASS_HOOKS } from '../armorClass';
+import { SkillsAbilities } from '../skills';
+import { TouchAttackBonus } from '../../property';
+import { WEAPON_HOOKS, UNARMED_HOOKS } from '../../gear/weapons/weapons';
+import { TWF_HOOKS } from '../../gear/weapons/twf';
+import { FULL_ATTACK_HOOKS } from '../../gear/weapons/full_attack';
+import { LIFECYCLE_HOOKS } from '../../state/state';
+import { METAMAGIC_DEFINITIONS, SPELLCASTING_HOOKS } from '../../spells';
 
 export const StatusRelatedValue = (character: ICharacter, statusName: string, value: number): number => {
   return character.HasStatus(statusName) ? value : 0;
@@ -11,6 +19,7 @@ export const GetShieldBonus = (character: ICharacter): number => {
   if (!character.ac) return 0;
   const shieldEffects = character.ac.activeEffects.filter(e =>
     e.modifierType === 'Shield' ||
+    e.touchCategory === 'Shield' ||
     e.status.startsWith('Shield Specialization')
   );
   return shieldEffects.reduce((sum, e) => sum + e.value, 0);
@@ -20,6 +29,7 @@ export const GetArmorBonus = (character: ICharacter): number => {
   if (!character.ac) return 0;
   const armorEffects = character.ac.activeEffects.filter(e =>
     e.modifierType === 'Armor' ||
+    e.touchCategory === 'Armor' ||
     e.status.startsWith('Heavy Armor Optimization') ||
     e.status.startsWith('Greater Heavy Armor Optimization')
   );
@@ -28,12 +38,9 @@ export const GetArmorBonus = (character: ICharacter): number => {
 
 export const HasHeavyArmorEquipped = (character: ICharacter): boolean => {
   if (!character.battleGear) return false;
-  const heavyArmors = character.battleGear.filter(
-    (item): item is Armor => item instanceof Armor && item.armorType === 'Heavy'
+  return character.battleGear.some(
+    (item): item is Armor => item instanceof Armor && item.armorType === 'Heavy' && item.isEquipped
   );
-  if (heavyArmors.length === 0) return false;
-  if (!character.ac || character.ac.activeEffects.length === 0) return true;
-  return heavyArmors.some(armor => character.ac.activeEffects.some(e => e.status === armor.name));
 };
 
 /**
@@ -81,8 +88,9 @@ export const FeatEffects: Record<string, EffectData[]> = {
       status: 'Heavy Armor Optimization',
       property: 'ac',
       modifierType: 'Generic',
+      touchCategory: 'Armor',
       valueResolver: (character: ICharacter) => {
-        const hasHeavyArmor = character.battleGear.some(item => item instanceof Armor && item.armorType === 'Heavy');
+        const hasHeavyArmor = character.battleGear.some(item => item instanceof Armor && item.armorType === 'Heavy' && item.isEquipped);
         return hasHeavyArmor ? 1 : 0;
       }
     },
@@ -91,7 +99,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
       property: 'acp',
       modifierType: 'Generic',
       valueResolver: (character: ICharacter) => {
-        const hasHeavyArmor = character.battleGear.some(item => item instanceof Armor && item.armorType === 'Heavy');
+        const hasHeavyArmor = character.battleGear.some(item => item instanceof Armor && item.armorType === 'Heavy' && item.isEquipped);
         return hasHeavyArmor ? 1 : 0;
       }
     }
@@ -144,9 +152,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
       status: 'Deflective Armor',
       description: 'While you are psionically focused and wearing heavy armor, the AC bonus from your armor (including enhancement bonuses) applies against touch attacks as well as regular attacks.',
       callback: (character: ICharacter) => {
-        if (HasHeavyArmorEquipped(character) && character.ac && 'applyArmorToTouch' in character.ac) {
-          (character.ac as any).applyArmorToTouch = true;
-        }
+        character.hooks.acquire(ARMOR_CLASS_HOOKS).bookApplyArmorToTouch(() => HasHeavyArmorEquipped(character));
       }
     }
   ],
@@ -159,7 +165,13 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Deft Hands', property: 'Use Rope', modifierType: 'Generic', value: 2 }
   ],
   'Diehard': [
-    { status: 'Diehard', description: 'Remain conscious and act normally (except for charge or run) when reduced to between -1 and -9 hit points [8].' }
+    { status: 'Diehard', description: 'Remain conscious and act normally (except for charge or run) when reduced to between -1 and -9 hit points [8].' },
+    {
+      status: 'Diehard',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(LIFECYCLE_HOOKS).actNormallyWhenDying('Diehard');
+      }
+    }
   ],
   'Diligent': [
     { status: 'Diligent', property: 'Appraise', modifierType: 'Generic', value: 2 },
@@ -272,7 +284,8 @@ export const FeatEffects: Record<string, EffectData[]> = {
     {
       status: 'Extra Turning',
       description: 'You can use your ability to turn or rebuke creatures four more times per day [13]. This feat can be gained multiple times [14].'
-    }
+    },
+    { status: 'Extra Turning', property: 'extraTurningDailyUses', modifierType: 'Generic', value: 4 }
   ],
   'Far Shot': [
     {
@@ -297,19 +310,9 @@ export const FeatEffects: Record<string, EffectData[]> = {
         const params = args['params'] as string[] | undefined;
         const weaponParam = params?.[0];
         if (!weaponParam) return;
-
-        character.addGearEffect(
-          `Improved Critical (${weaponParam})`,
+        character.hooks.acquire(WEAPON_HOOKS).bookImprovedCritical(
           weaponParam,
-          {
-            status: `Improved Critical (${weaponParam})`,
-            callback: (_char: ICharacter, gearArgs: Record<string, unknown>) => {
-              const targetItem = gearArgs['item'] as any;
-              if (targetItem && 'hasImprovedCritical' in targetItem) {
-                targetItem.hasImprovedCritical = true;
-              }
-            }
-          }
+          `Improved Critical (${weaponParam})`
         );
       }
     } as MutatingEffectData
@@ -451,7 +454,8 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Nymph\'s Kiss', property: 'Gather Information', modifierType: 'Circumstance', value: 2 },
     { status: 'Nymph\'s Kiss', property: 'Bluff', modifierType: 'Circumstance', value: 2 },
     { status: 'Nymph\'s Kiss', property: 'Use Magic Device', modifierType: 'Circumstance', value: 2 },
-    { status: 'Nymph\'s Kiss', property: 'Disguise', modifierType: 'Circumstance', value: 2 }
+    { status: 'Nymph\'s Kiss', property: 'Disguise', modifierType: 'Circumstance', value: 2 },
+    { status: 'Nymph\'s Kiss', property: 'bonusSkillPointsPerLevel', modifierType: 'Generic', value: 1 }
   ],
   'Persuasive': [
     { status: 'Persuasive', property: 'Bluff', modifierType: 'Generic', value: 2 },
@@ -485,27 +489,21 @@ export const FeatEffects: Record<string, EffectData[]> = {
   'Practiced Spellcaster': [
     {
       status: 'Practiced Spellcaster',
-      // casterClassName is injected into args at parse time by feats_parser.ts
       callback: (character: ICharacter, args: Record<string, unknown>) => {
         const params = args['params'] as string[] | undefined;
-        let casterClassName = params?.[0];
-        if (!casterClassName && character.spellCasting.classSpellCastingData.size === 1) {
-          casterClassName = Array.from(character.spellCasting.classSpellCastingData.keys())[0];
-        }
-        if (!casterClassName) {
-          character.parseWarnings.push('Practiced Spellcaster: casterClassName not resolved');
-          return;
-        }
-        const casterLevel = character.spellCasting.GetCasterLevel(casterClassName);
-        const baseCasterLevel = casterLevel.score;
-        const bonus = (baseCasterLevel + 4 >= character.HD) ? Math.max(0, character.HD - baseCasterLevel) : 4;
-        const effect = new StaticPropertyEffect({
+        const casterClassName = params?.[0]?.trim() || null;
+        character.hooks.acquire(SPELLCASTING_HOOKS).bookCasterLevelModifier({
+          casterClassName,
           status: 'Practiced Spellcaster',
-          property: `casterLevel ${casterClassName}` as any,
-          value: bonus,
-          modifierType: 'Competence'
+          modifierType: 'Competence',
+          valueResolver: (casterData, char) => {
+            const baseCasterLevel = casterData.level.score;
+            return (baseCasterLevel + 4 >= char.HD) ? Math.max(0, char.HD - baseCasterLevel) : 4;
+          },
+          onUnresolvedWarning: (char) => {
+            char.parseWarnings.push('Practiced Spellcaster: casterClassName not resolved');
+          }
         });
-        casterLevel.applyEffect(effect);
       }
     } as MutatingEffectData
   ],
@@ -517,23 +515,11 @@ export const FeatEffects: Record<string, EffectData[]> = {
   ],
   'Run': [
     { status: 'Run', description: 'When running, you move five times your normal speed (instead of four times for light/medium load or three times for heavy load) and gain a +4 bonus on Jump checks made after a running start [33, 34].' },
-    {
-      status: 'Run',
-      property: 'speed',
-      modifierType: 'Generic',
-      valueResolver: (character: Readonly<ICharacter>) => {
-        if (!character.HasStatus('Run')) return 0;
-        const isHeavyArmor = character.battleGear.some((item: any) => item?.armorType === 'Heavy');
-        const currentRunMultiplier = isHeavyArmor ? 3 : 4;
-        return Math.round(character.speed.currentScore / currentRunMultiplier);
-      }
-    },
+    { status: 'Run', property: 'runMultiplierBonus', modifierType: 'Generic', value: 1 },
     {
       status: 'Run',
       callback: (character: ICharacter) => {
-        if (character.ac && character.HasStatus('Run')) {
-          character.ac.losesDexToAc = false;
-        }
+        character.hooks.acquire(ARMOR_CLASS_HOOKS).bookRetainDexWhileRunning('Run');
       }
     }
   ],
@@ -551,7 +537,13 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Improved Shield Bash', description: 'Retain your shield\'s shield bonus to your AC when you perform a shield bash [36].' }
   ],
   'Improved Natural Attack': [
-    { status: 'Improved Natural Attack', description: 'Your natural weapon deals more damage [48].' }
+    { status: 'Improved Natural Attack', description: 'Your natural weapon deals more damage [48].' },
+    {
+      status: 'Improved Natural Attack',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(UNARMED_HOOKS).addDamageDieSteps(1, 'Improved Natural Attack');
+      }
+    }
   ],
   'Tower Shield Proficiency': [
     { status: 'Tower Shield Proficiency', description: 'Allows use of tower shields without incurring nonproficiency penalties on attack rolls and all Strength-based and Dexterity-based ability and skill checks [2, 37].' }
@@ -561,9 +553,10 @@ export const FeatEffects: Record<string, EffectData[]> = {
       status: 'Shield Specialization (Tower)',
       property: 'ac',
       modifierType: 'Generic',
+      touchCategory: 'Shield',
       valueResolver: (character: ICharacter) => {
         const hasTowerShield = character.battleGear.some(item =>
-          item.name.toLowerCase().includes('tower shield')
+          item.name.toLowerCase().includes('tower shield') && item.isEquipped
         );
         return hasTowerShield ? 1 : 0;
       }
@@ -574,9 +567,7 @@ export const FeatEffects: Record<string, EffectData[]> = {
       status: 'Shield Ward',
       description: 'You apply your shield bonus to your touch AC, and on checks or rolls to resist bull rush, disarm, grapple, overrun, or trip attempts against you.',
       callback: (character: ICharacter) => {
-        if (character.ac && 'applyShieldToTouch' in character.ac) {
-          (character.ac as any).applyShieldToTouch = true;
-        }
+        character.hooks.acquire(ARMOR_CLASS_HOOKS).bookApplyShieldToTouch();
       }
     },
     {
@@ -622,18 +613,16 @@ export const FeatEffects: Record<string, EffectData[]> = {
         const skillParam = params?.[0]?.trim();
         if (!skillParam) return;
         const targetLower = skillParam.toLowerCase();
-        character.skills.forEach((skill: any) => {
-          if (skill.name.toLowerCase() === targetLower) {
-            skill.applyEffect(
-              new StaticPropertyEffect({
-                status: `Skill Focus (${skillParam})`,
-                property: skill.name,
-                modifierType: 'Generic',
-                value: 3
-              })
-            );
-          }
-        });
+        const canonicalSkill =
+          Object.keys(SkillsAbilities).find(k => k.toLowerCase() === targetLower) ||
+          character.skills.find(s => s.name.toLowerCase() === targetLower)?.name ||
+          skillParam;
+        EffectFactory({
+          status: `Skill Focus (${skillParam})`,
+          property: canonicalSkill,
+          modifierType: 'Generic',
+          value: 3
+        }).ApplyEffect(character);
       }
     } as MutatingEffectData
   ],
@@ -705,43 +694,79 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Stealthy', property: 'Move Silently', modifierType: 'Generic', value: 2 }
   ],
   'Superior Unarmed Strike': [
-    { status: 'Superior Unarmed Strike', description: 'Your unarmed strikes deal more damage [48].' }
+    { status: 'Superior Unarmed Strike', description: 'Your unarmed strikes deal more damage [48].' },
+    {
+      status: 'Superior Unarmed Strike',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(UNARMED_HOOKS).enableSuperiorNonMonkProgression(
+          () => character.HD || 1,
+          4,
+          'Superior Unarmed Strike'
+        );
+      }
+    }
   ],
   'Toughness': [
-    {
-      status: 'Toughness',
-      description: 'You gain +3 hit points. This feat can be gained multiple times, and its effects stack [37, 43].',
-      callback: (character: ICharacter) => {
-        character.hp.max += 3;
-      }
-    } as MutatingEffectData
+    { status: 'Toughness', description: 'You gain +3 hit points. This feat can be gained multiple times, and its effects stack [37, 43].' },
+    { status: 'Toughness', property: 'maxHpBonus', modifierType: 'Generic', value: 3 }
   ],
   'Improved Toughness': [
+    { status: 'Improved Toughness', description: 'You gain a number of hit points equal to your current Hit Dice.' },
     {
       status: 'Improved Toughness',
-      description: 'You gain a number of hit points equal to your current Hit Dice.',
-      callback: (character: ICharacter) => {
-        character.hp.max += Math.max(1, character.HD || 1);
-      }
-    } as MutatingEffectData
+      property: 'maxHpBonus',
+      modifierType: 'Generic',
+      valueResolver: (character: Readonly<ICharacter>) => Math.max(1, character.HD || 1)
+    }
   ],
   'Track': [
     { status: 'Track', description: 'You can use the Survival skill to track creatures [41].' }
   ],
   'Two-Weapon Fighting': [
-    { status: 'Two-Weapon Fighting', description: 'Reduce the attack penalties for fighting with two weapons [41].' }
+    { status: 'Two-Weapon Fighting', description: 'Reduce the attack penalties for fighting with two weapons [41].' },
+    {
+      status: 'Two-Weapon Fighting',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(TWF_HOOKS).enableReducedPenalties('Two-Weapon Fighting');
+      }
+    }
   ],
   'Two-Weapon Defense': [
     { status: 'Two-Weapon Defense', property: 'ac', modifierType: 'Shield', value: 1 }
   ],
   'Improved Two-Weapon Fighting': [
-    { status: 'Improved Two-Weapon Fighting', description: 'You get a second attack with your off-hand weapon [44].' }
+    { status: 'Improved Two-Weapon Fighting', description: 'You get a second attack with your off-hand weapon [44].' },
+    {
+      status: 'Improved Two-Weapon Fighting',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(TWF_HOOKS).grantOffHandIteratives(2, 'Improved Two-Weapon Fighting');
+      }
+    }
   ],
   'Greater Two-Weapon Fighting': [
-    { status: 'Greater Two-Weapon Fighting', description: 'You get a third attack with your off-hand weapon [42, 44].' }
+    { status: 'Greater Two-Weapon Fighting', description: 'You get a third attack with your off-hand weapon [42, 44].' },
+    {
+      status: 'Greater Two-Weapon Fighting',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(TWF_HOOKS).grantOffHandIteratives(3, 'Greater Two-Weapon Fighting');
+      }
+    }
   ],
   'Weapon Finesse': [
-    { status: 'Weapon Finesse', description: 'You may use your Dexterity modifier instead of your Strength modifier on attack rolls [45].' }
+    { status: 'Weapon Finesse', description: 'You may use your Dexterity modifier instead of your Strength modifier on attack rolls [45].' },
+    {
+      status: 'Weapon Finesse',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(WEAPON_HOOKS).allowAttackAbility(
+          w => w.rangeType === 'Melee' && w.isFinessable,
+          () => character.abilities.Dex,
+          'Weapon Finesse'
+        );
+        if (character.meleeTouchAttack instanceof TouchAttackBonus && character.abilities.Dex) {
+          character.meleeTouchAttack.allowAttackAbility(character.abilities.Dex);
+        }
+      }
+    }
   ],
   'Weapon Focus': [
     {
@@ -750,17 +775,11 @@ export const FeatEffects: Record<string, EffectData[]> = {
         const params = args['params'] as string[] | undefined;
         const weaponParam = params?.[0];
         if (!weaponParam) return;
-
-        character.addGearEffect(
-          `Weapon Focus (${weaponParam})`,
-          weaponParam,
-          {
-            status: `Weapon Focus (${weaponParam})`,
-            property: 'featAttackBonus',
-            modifierType: 'Generic',
-            value: 1
-          }
-        );
+        character.hooks.acquire(WEAPON_HOOKS).bookAttackBonus(weaponParam, {
+          status: `Weapon Focus (${weaponParam})`,
+          modifierType: 'Generic',
+          value: 1
+        });
       }
     } as MutatingEffectData
   ],
@@ -771,17 +790,11 @@ export const FeatEffects: Record<string, EffectData[]> = {
         const params = args['params'] as string[] | undefined;
         const weaponParam = params?.[0];
         if (!weaponParam) return;
-
-        character.addGearEffect(
-          `Weapon Specialization (${weaponParam})`,
-          weaponParam,
-          {
-            status: `Weapon Specialization (${weaponParam})`,
-            property: 'featDamageBonus',
-            modifierType: 'Generic',
-            value: 2
-          }
-        );
+        character.hooks.acquire(WEAPON_HOOKS).bookDamageBonus(weaponParam, {
+          status: `Weapon Specialization (${weaponParam})`,
+          modifierType: 'Generic',
+          value: 2
+        });
       }
     } as MutatingEffectData
   ],
@@ -792,17 +805,11 @@ export const FeatEffects: Record<string, EffectData[]> = {
         const params = args['params'] as string[] | undefined;
         const weaponParam = params?.[0];
         if (!weaponParam) return;
-
-        character.addGearEffect(
-          `Greater Weapon Focus (${weaponParam})`,
-          weaponParam,
-          {
-            status: `Greater Weapon Focus (${weaponParam})`,
-            property: 'featAttackBonus',
-            modifierType: 'Generic',
-            value: 1
-          }
-        );
+        character.hooks.acquire(WEAPON_HOOKS).bookAttackBonus(weaponParam, {
+          status: `Greater Weapon Focus (${weaponParam})`,
+          modifierType: 'Generic',
+          value: 1
+        });
       }
     } as MutatingEffectData
   ],
@@ -813,46 +820,49 @@ export const FeatEffects: Record<string, EffectData[]> = {
         const params = args['params'] as string[] | undefined;
         const weaponParam = params?.[0];
         if (!weaponParam) return;
-
-        character.addGearEffect(
-          `Greater Weapon Specialization (${weaponParam})`,
-          weaponParam,
-          {
-            status: `Greater Weapon Specialization (${weaponParam})`,
-            property: 'featDamageBonus',
-            modifierType: 'Generic',
-            value: 2
-          }
-        );
+        character.hooks.acquire(WEAPON_HOOKS).bookDamageBonus(weaponParam, {
+          status: `Greater Weapon Specialization (${weaponParam})`,
+          modifierType: 'Generic',
+          value: 2
+        });
       }
     } as MutatingEffectData
   ],
   'Empower Spell': [
-    { status: 'Empower Spell', description: 'All variable, numeric effects of an empowered spell are increased by one-half. Uses a spell slot two levels higher [49].' }
+    { status: 'Empower Spell', description: 'All variable, numeric effects of an empowered spell are increased by one-half. Uses a spell slot two levels higher [49].' },
+    { status: 'Empower Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.empowered); } }
   ],
   'Enlarge Spell': [
-    { status: 'Enlarge Spell', description: 'An enlarged spell has its range doubled. Uses a spell slot one level higher [50].' }
+    { status: 'Enlarge Spell', description: 'An enlarged spell has its range doubled. Uses a spell slot one level higher [50].' },
+    { status: 'Enlarge Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.enlarged); } }
   ],
   'Extend Spell': [
-    { status: 'Extend Spell', description: 'An extended spell lasts twice as long as normal. Uses a spell slot one level higher [12].' }
+    { status: 'Extend Spell', description: 'An extended spell lasts twice as long as normal. Uses a spell slot one level higher [12].' },
+    { status: 'Extend Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.extended); } }
   ],
   'Heighten Spell': [
-    { status: 'Heighten Spell', description: 'A heightened spell has a higher spell level than normal (up to a maximum of 9th level), increasing all effects dependent on spell level. Is prepared and cast as a spell of its effective level [51].' }
+    { status: 'Heighten Spell', description: 'A heightened spell has a higher spell level than normal (up to a maximum of 9th level), increasing all effects dependent on spell level. Is prepared and cast as a spell of its effective level [51].' },
+    { status: 'Heighten Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.heightened); } }
   ],
   'Maximize Spell': [
-    { status: 'Maximize Spell', description: 'All variable, numeric effects of a maximized spell are maximized. Uses a spell slot three levels higher [52].' }
+    { status: 'Maximize Spell', description: 'All variable, numeric effects of a maximized spell are maximized. Uses a spell slot three levels higher [52].' },
+    { status: 'Maximize Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.maximized); } }
   ],
   'Quicken Spell': [
-    { status: 'Quicken Spell', description: 'Cast a spell as a free action. Uses a spell slot four levels higher. Does not provoke an attack of opportunity [53, 54].' }
+    { status: 'Quicken Spell', description: 'Cast a spell as a free action. Uses a spell slot four levels higher. Does not provoke an attack of opportunity [53, 54].' },
+    { status: 'Quicken Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.quickened); } }
   ],
   'Silent Spell': [
-    { status: 'Silent Spell', description: 'A silent spell can be cast with no verbal components. Uses a spell slot one level higher [55].' }
+    { status: 'Silent Spell', description: 'A silent spell can be cast with no verbal components. Uses a spell slot one level higher [55].' },
+    { status: 'Silent Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.silent); } }
   ],
   'Still Spell': [
-    { status: 'Still Spell', description: 'A stilled spell can be cast with no somatic components. Uses a spell slot one level higher [56].' }
+    { status: 'Still Spell', description: 'A stilled spell can be cast with no somatic components. Uses a spell slot one level higher [56].' },
+    { status: 'Still Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.still); } }
   ],
   'Widen Spell': [
-    { status: 'Widen Spell', description: 'An area spell\'s area is doubled. Uses a spell slot three levels higher [57].' }
+    { status: 'Widen Spell', description: 'An area spell\'s area is doubled. Uses a spell slot three levels higher [57].' },
+    { status: 'Widen Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.widened); } }
   ],
   'Brew Potion': [
     { status: 'Brew Potion', description: 'You can create a potion of any 3rd-level or lower spell that you know and that targets one or more creatures (Caster Level 3rd prerequisite) [3].' }
@@ -879,7 +889,23 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Scribe Scroll', description: 'You can create a scroll of any spell that you know or have in your spellbook (Caster Level 1st prerequisite) [32, 35].' }
   ],
   'Rapid Shot': [
-    { status: 'Rapid Shot', description: 'You can get one extra attack per round with a ranged weapon at your highest BAB. All attacks in the round take a -2 penalty.' }
+    { status: 'Rapid Shot', description: 'You can get one extra attack per round with a ranged weapon at your highest BAB. All attacks in the round take a -2 penalty.' },
+    {
+      status: 'Rapid Shot',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(FULL_ATTACK_HOOKS).bookExtraAttack({
+          id: 'rapid_shot',
+          penaltyLabel: 'Rapid Shot',
+          extraAttackTooltip: 'Rapid Shot extra attack',
+          rolzTag: 'Rapid Shot Attack',
+          count: 1,
+          attackPenalty: -2,
+          exclusiveGroup: 'flurry_or_rapid',
+          priority: 5,
+          weaponPredicate: w => w.rangeType === 'Ranged'
+        });
+      }
+    }
   ],
   'Sacred Flames': [
     {
@@ -926,6 +952,93 @@ export const FeatEffects: Record<string, EffectData[]> = {
     {
       status: 'Shadow Blade Technique',
       description: 'When you make a melee attack with one of the Shadow Hand discipline\'s preferred weapons, you can roll two d20s for the attack roll. If both rolls would hit, you can choose to take the lower roll to deal +1d6 cold damage.'
+    }
+  ],
+  'Desert Wind Dodge': [
+    {
+      status: 'Desert Wind Dodge',
+      description: 'If you move at least 10 feet from your original position during your turn, you gain a +1 dodge bonus to AC and deal +1 fire damage with any Desert Wind strike or melee attack until the start of your next turn (ToB p. 29).'
+    },
+    {
+      status: 'Desert Wind Dodge',
+      property: 'ac',
+      modifierType: 'Dodge',
+      valueResolver: (character: Readonly<ICharacter>) => {
+        const hasMovedEnough = character.statuses.some(s => {
+          if (s.name.startsWith('Moved ')) {
+            const match = s.name.match(/Moved (\d+) feet/);
+            if (match) {
+              return parseInt(match[1], 10) >= 10;
+            }
+          }
+          return false;
+        });
+        return hasMovedEnough ? 1 : 0;
+      }
+    },
+    {
+      status: 'Desert Wind Dodge',
+      property: 'meleeDamageBonus',
+      modifierType: 'Generic',
+      valueResolver: (character: Readonly<ICharacter>) => {
+        const hasMovedEnough = character.statuses.some(s => {
+          if (s.name.startsWith('Moved ')) {
+            const match = s.name.match(/Moved (\d+) feet/);
+            if (match) {
+              return parseInt(match[1], 10) >= 10;
+            }
+          }
+          return false;
+        });
+        return hasMovedEnough ? 1 : 0;
+      }
+    }
+  ],
+  'Melee Weapon Mastery': [
+    {
+      status: 'Melee Weapon Mastery',
+      callback: (character: ICharacter, args: Record<string, unknown>) => {
+        const params = args['params'] as string[] | undefined;
+        const weaponParam = params?.[0];
+        if (!weaponParam) return;
+        const weaponRules = character.hooks.acquire(WEAPON_HOOKS);
+        weaponRules?.bookAttackBonus(weaponParam, {
+          status: `Melee Weapon Mastery (${weaponParam})`,
+          modifierType: 'Generic',
+          value: 2
+        });
+        weaponRules?.bookDamageBonus(weaponParam, {
+          status: `Melee Weapon Mastery (${weaponParam})`,
+          modifierType: 'Generic',
+          value: 2
+        });
+      }
+    } as MutatingEffectData
+  ],
+  'Martial Study': [
+    {
+      status: 'Martial Study',
+      callback: (character: ICharacter, args: Record<string, unknown>) => {
+        const params = args['params'] as string[] | undefined;
+        const maneuverParam = params?.[0] || '';
+        if (/burning\s+blade/i.test(maneuverParam)) {
+          if (!character.actions.includes('Burning Blade')) {
+            character.actions.push('Burning Blade');
+          }
+        }
+      }
+    } as MutatingEffectData
+  ],
+  'Weapon Familiarity': [
+    {
+      status: 'Weapon Familiarity',
+      description: 'Treats designated exotic weapons as martial weapons.'
+    }
+  ],
+  'Sand Dancer': [
+    {
+      status: 'Sand Dancer',
+      description: 'When you tumble into a square adjacent to a foe and make an attack on sand/loose earth, the foe must make a Reflex save or be blinded for 1 round (Sandstorm p. 52).'
     }
   ]
 };

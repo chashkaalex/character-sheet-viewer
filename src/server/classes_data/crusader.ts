@@ -1,7 +1,8 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
-import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../character/state/effects';
+import { DescriptionEffect, EffectFactory } from '../character/state/effects';
+import { NumberAction, registerActions } from '../character/actions/actions_effects';
 
 export const Crusader: ClassData = createClassData({
   name: 'Crusader',
@@ -85,18 +86,9 @@ export const Crusader: ClassData = createClassData({
       }));
       EffectFactory({
         status: 'Indomitable Soul',
-        property: 'Weapons',
-        callback: (char: ICharacter) => {
-          const chaMod = Math.max(0, char.abilities.Cha?.modifier || 0);
-          if (chaMod > 0) {
-            char.saves.Will.applyEffect(new StaticPropertyEffect({
-              status: 'Indomitable Soul',
-              property: 'Will',
-              modifierType: 'Generic',
-              value: chaMod
-            }));
-          }
-        }
+        property: 'Will',
+        modifierType: 'Generic',
+        valueResolver: (char: Readonly<ICharacter>) => Math.max(0, char.abilities.Cha?.modifier || 0)
       }).ApplyEffect(character);
     }
 
@@ -214,6 +206,41 @@ export const Crusader: ClassData = createClassData({
         helpers.updateManeuverStates(updates);
       }
     });
+  }
+});
+
+registerActions({
+  'Furious Counterstrike': new NumberAction(
+    'Furious Counterstrike',
+    (_character) => 1,
+    (character) => {
+      const level = character.GetClassLevel('Crusader');
+      return level > 0 ? (Math.floor(level / 4) + 1) * 5 : 5;
+    },
+    1,
+    'Delayed damage pool:',
+    'class'
+  ),
+  'Smite': {
+    statusName: 'Smite',
+    category: 'class',
+    actionType: 'free',
+    calculateDuration: (_character) => 1,
+    maxDailyUsesResolver: (character: ICharacter) => (character.GetClassLevel('Crusader') >= 18 ? 2 : 1),
+    effects: [
+      {
+        status: 'Smite',
+        property: 'meleeAttackBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => Math.max(0, character.abilities.Cha?.modifier || 0)
+      },
+      {
+        status: 'Smite',
+        property: 'meleeDamageBonus',
+        modifierType: 'Generic',
+        valueResolver: (character: Readonly<ICharacter>) => character.GetClassLevel('Crusader')
+      }
+    ]
   }
 });
 

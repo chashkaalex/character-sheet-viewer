@@ -2,6 +2,7 @@ import { EffectData } from '../../state/effects';
 import { ICharacter } from '@server/character/icharacter';
 import { ActionsData } from '../../actions/actions_effects';
 import { GetEffects } from '../../general_effects';
+import { WEAPON_HOOKS } from '../weapons/weapons';
 
 export interface ParametricWondrousItemRule {
   /** Base strings from which the parametric item matcher is constructed */
@@ -20,24 +21,28 @@ export interface ParametricWondrousItemRule {
 export const ParametricWondrousItemRules: ParametricWondrousItemRule[] = [
   {
     baseStrings: ['Belt of Giant Strength'],
+    defaultBonus: 2,
     buildEffects: (status, value) => [
       { status, property: 'Str', modifierType: 'Enhancement', value }
     ]
   },
   {
     baseStrings: ['Gloves of Dexterity'],
+    defaultBonus: 2,
     buildEffects: (status, value) => [
       { status, property: 'Dex', modifierType: 'Enhancement', value }
     ]
   },
   {
     baseStrings: ['Amulet of Health', 'Bracers of Health'],
+    defaultBonus: 2,
     buildEffects: (status, value) => [
       { status, property: 'Con', modifierType: 'Enhancement', value }
     ]
   },
   {
     baseStrings: ['Headband of Intellect'],
+    defaultBonus: 2,
     buildEffects: (status, value) => [
       { status, property: 'Int', modifierType: 'Enhancement', value }
     ]
@@ -90,15 +95,14 @@ export const ParametricWondrousItemRules: ParametricWondrousItemRule[] = [
       {
         status,
         callback: (character: ICharacter) => {
-          character.addGearEffect(status, 'Unarmed', {
+          const weaponHooks = character.hooks.acquire(WEAPON_HOOKS);
+          weaponHooks.bookAttackBonus('Unarmed', {
             status,
-            property: 'featAttackBonus',
             modifierType: 'Enhancement',
             value
           });
-          character.addGearEffect(status, 'Unarmed', {
+          weaponHooks.bookDamageBonus('Unarmed', {
             status,
-            property: 'featDamageBonus',
             modifierType: 'Enhancement',
             value
           });

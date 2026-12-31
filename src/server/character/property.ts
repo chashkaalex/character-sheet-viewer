@@ -1,13 +1,15 @@
 import { ModifierTypes, Sizes, SizeInfo } from './constants';
 import type { Ability } from './properties/abilities/ability';
-import { StaticPropertyEffect } from './state/effects';
+import type { StaticPropertyEffect, DynamicPropertyEffect, BaseEffect, EffectData } from './state/effects';
 import type { Item } from './gear/items/items';
 import type { Weapon } from './gear/weapons/weapons';
-import type { BaseEffect, EffectData } from './state/effects';
+import type { ICharacter } from './icharacter';
+import type { HookRegistry } from './hooks/hook_registry';
 
 export type GearItem = Item | Weapon;
 
 export interface IPropertyRegistry {
+  hooks?: HookRegistry;
   registerProperty(name: string, property: BaseProperty<any>): void;
   registerItem(item: GearItem): void;
   addGearEffect(statusName: string, pattern: string, effect: BaseEffect | EffectData): void;
@@ -25,65 +27,251 @@ export interface SpecialPropertyEntry {
   description: string;
 }
 
+let nextPropertyUid = 1;
+
 export abstract class BaseProperty<T> {
-  public score: T;
-  public currentScore: T;
-  public effects: StaticPropertyEffect[];
-  public activeEffects: StaticPropertyEffect[];
+  protected _initialBaseScore: T;
+  protected _resolvedBaseScore: T;
+  protected _resolvedCurrentScore: T;
+  protected _resolvedEffects: StaticPropertyEffect[] = [];
+  protected _resolvedActiveEffects: StaticPropertyEffect[] = [];
+  protected _registry: HookRegistry | null = null;
+  protected _baseNodeId: string;
+  protected _currentNodeId: string;
+  protected _localBaseDirty: boolean = true;
+  protected _localCurrentDirty: boolean = true;
   public name?: string;
 
   constructor(baseScore: T, name?: string) {
-    this.score = baseScore;
-    this.currentScore = baseScore;
-    this.effects = [];
-    this.activeEffects = [];
+    this._initialBaseScore = baseScore;
+    this._resolvedBaseScore = baseScore;
+    this._resolvedCurrentScore = baseScore;
     this.name = name;
-    if (currentRegistry && name) {
-      currentRegistry.registerProperty(name, this);
+    const uid = nextPropertyUid++;
+    const label = name ? `${name}#${uid}` : `anon#${uid}`;
+    this._baseNodeId = `prop:${label}:base`;
+    this._currentNodeId = `prop:${label}:current`;
+
+    if (currentRegistry) {
+      this._registry = currentRegistry.hooks ?? null;
+      if (this._registry) {
+        this._registry.onInvalidate(() => {
+          this._localBaseDirty = true;
+          this._localCurrentDirty = true;
+        });
+      }
     }
+  }
+
+  protected finishPropertyRegistration(): void {
+    if (currentRegistry && this.name) {
+      currentRegistry.registerProperty(this.name, this);
+    }
+  }
+
+  public attachRegistry(registry: HookRegistry): void {
+    if (this._registry === registry) return;
+    this._registry = registry;
+    this._localBaseDirty = true;
+    this._localCurrentDirty = true;
+    registry.onInvalidate(() => {
+      this._localBaseDirty = true;
+      this._localCurrentDirty = true;
+    });
+  }
+
+  protected markDirty(): void {
+    this._localBaseDirty = true;
+    this._localCurrentDirty = true;
+    if (this._registry && this._registry.phase === 'RESOLVED') {
+      this._registry.invalidateComputedState();
+    }
+  }
+
+  protected ensureBaseResolved(): void {
+    if (this._registry) {
+      this._registry.resolveNode(this._baseNodeId, () => {
+        this.computeBaseScore();
+        this._localBaseDirty = false;
+      });
+    } else if (this._localBaseDirty) {
+      this.computeBaseScore();
+      this._localBaseDirty = false;
+    }
+  }
+
+  protected ensureCurrentResolved(): void {
+    if (this._registry) {
+      this._registry.resolveNode(this._currentNodeId, () => {
+        this.ensureBaseResolved();
+        this.computeCurrentScore();
+        this._localCurrentDirty = false;
+      });
+    } else if (this._localCurrentDirty) {
+      this.ensureBaseResolved();
+      this.computeCurrentScore();
+      this._localCurrentDirty = false;
+    }
+  }
+
+  protected abstract computeBaseScore(): void;
+  protected abstract computeCurrentScore(): void;
+
+  public get score(): T {
+    this.ensureBaseResolved();
+    return this._resolvedBaseScore;
+  }
+
+  public set score(val: T) {
+    this.setBaseScore(val);
+  }
+
+  public setBaseScore(val: T): void {
+    this._initialBaseScore = val;
+    this.markDirty();
+  }
+
+  public get currentScore(): T {
+    this.ensureCurrentResolved();
+    return this._resolvedCurrentScore;
+  }
+
+  public set currentScore(val: T) {
+    this._resolvedCurrentScore = val;
+  }
+
+  public get effects(): StaticPropertyEffect[] {
+    this.ensureCurrentResolved();
+    return this._resolvedEffects;
+  }
+
+  public set effects(val: StaticPropertyEffect[]) {
+    this._resolvedEffects = val;
+  }
+
+  public get activeEffects(): StaticPropertyEffect[] {
+    this.ensureCurrentResolved();
+    return this._resolvedActiveEffects;
+  }
+
+  public set activeEffects(val: StaticPropertyEffect[]) {
+    this._resolvedActiveEffects = val;
   }
 
   public abstract applyEffect(effect: StaticPropertyEffect): void;
   public abstract applyPermanentEffect(value: number): void;
 }
 
+type BookedModifiableEffect =
+  | { kind: 'static'; effect: StaticPropertyEffect }
+  | { kind: 'dynamic'; effect: DynamicPropertyEffect; character: ICharacter };
+
 export class ModifiableProperty extends BaseProperty<number> {
   public isRollable: boolean;
+  private _permanentDeltas: number[] = [];
+  private _bookedEffects: BookedModifiableEffect[] = [];
 
   constructor(baseScore: number, name?: string, isRollable: boolean = false) {
     super(baseScore, name);
     this.isRollable = isRollable;
+    this._permanentDeltas = [];
+    this._bookedEffects = [];
+    this.finishPropertyRegistration();
   }
 
-  // Removal is managed by recreating the character
   public override applyEffect(effect: StaticPropertyEffect): void {
-    // Add to effects list
-    this.effects.push(effect);
+    if (!this._bookedEffects) this._bookedEffects = [];
+    this._bookedEffects.push({ kind: 'static', effect });
+    this.markDirty();
+  }
 
-    const isPenalty = effect.value < 0;
-    const isStackable = ModifierTypes[effect.modifierType].isStackable;
-    const currentActiveEffect = this.activeEffects
-      .find(e => e.property === effect.property && e.modifierType === effect.modifierType);
-
-    if (isPenalty || isStackable || !currentActiveEffect) {
-      this.activeEffects.push(effect);
-      this.currentScore += effect.value;
-    } else if (effect.value > (currentActiveEffect.value || 0)) {
-      this.currentScore += effect.value - currentActiveEffect.value;
-      this.activeEffects.splice(this.activeEffects.indexOf(currentActiveEffect), 1);
-      this.activeEffects.push(effect);
-    }
+  public bookDynamicEffect(effect: DynamicPropertyEffect, character: ICharacter): void {
+    if (!this._bookedEffects) this._bookedEffects = [];
+    this._bookedEffects.push({ kind: 'dynamic', effect, character });
+    this.markDirty();
   }
 
   public override applyPermanentEffect(value: number): void {
-    // Just apply the value, no reason to manage the effect itself
-    this.score += value;
-    this.currentScore += value;
+    if (!this._permanentDeltas) this._permanentDeltas = [];
+    this._permanentDeltas.push(value);
+    this.markDirty();
+  }
+
+  public hasBookedState(): boolean {
+    return (
+      this._initialBaseScore !== 0 ||
+      (this._permanentDeltas && this._permanentDeltas.length > 0) ||
+      (this._bookedEffects && this._bookedEffects.length > 0)
+    );
+  }
+
+  protected override computeBaseScore(): void {
+    let base = this._initialBaseScore;
+    for (const delta of this._permanentDeltas) {
+      base += delta;
+    }
+    this._resolvedBaseScore = base;
+  }
+
+  protected override computeCurrentScore(): void {
+    let current = this._resolvedBaseScore;
+    const allEffects: StaticPropertyEffect[] = [];
+    const active: StaticPropertyEffect[] = [];
+    const postAdditiveEntries: Array<{ effect: DynamicPropertyEffect; character: ICharacter }> = [];
+
+    for (const entry of this._bookedEffects) {
+      if (entry.kind === 'dynamic' && entry.effect.postAdditiveResolver) {
+        postAdditiveEntries.push(entry);
+        continue;
+      }
+
+      const staticEff =
+        entry.kind === 'static'
+          ? entry.effect
+          : entry.effect.toStaticEffect(entry.effect.valueResolver(entry.character));
+
+      allEffects.push(staticEff);
+
+      const isPenalty = staticEff.value < 0;
+      const isStackable = ModifierTypes[staticEff.modifierType].isStackable;
+      const currentActiveEffect = active.find(
+        e => e.property === staticEff.property && e.modifierType === staticEff.modifierType
+      );
+
+      if (isPenalty || isStackable || !currentActiveEffect) {
+        active.push(staticEff);
+        current += staticEff.value;
+      } else if (
+        staticEff.value > (currentActiveEffect.value || 0) ||
+        (staticEff.value === (currentActiveEffect.value || 0) &&
+          (staticEff.status || '').localeCompare(currentActiveEffect.status || '') < 0)
+      ) {
+        current += staticEff.value - currentActiveEffect.value;
+        active.splice(active.indexOf(currentActiveEffect), 1);
+        active.push(staticEff);
+      }
+    }
+
+    for (const entry of postAdditiveEntries) {
+      const delta = entry.effect.postAdditiveResolver!(current, entry.character);
+      const staticEff = entry.effect.toStaticEffect(delta);
+      allEffects.push(staticEff);
+      active.push(staticEff);
+      current += delta;
+    }
+
+    active.sort((a, b) => (a.status || '').localeCompare(b.status || '') || a.value - b.value);
+    this._resolvedEffects = allEffects;
+    this._resolvedActiveEffects = active;
+    this._resolvedCurrentScore = current;
   }
 
   public get EffectsString(): string {
     if (this.activeEffects.length > 0) {
-      const activeEffectsToDisplay = this.activeEffects.filter(e => e.value !== 0);
+      const activeEffectsToDisplay = this.activeEffects
+        .filter(e => e.value !== 0)
+        .slice()
+        .sort((a, b) => (a.status || '').localeCompare(b.status || '') || a.value - b.value);
       if (activeEffectsToDisplay.length > 0) {
         return activeEffectsToDisplay.map(e => {
           const sign = e.value >= 0 ? '+' : '';
@@ -113,8 +301,14 @@ export class ModifiableProperty extends BaseProperty<number> {
 }
 
 export class CreatureSize extends BaseProperty<SizeInfo> {
+  private _permanentSteps: number[] = [];
+  private _bookedSizeEffects: StaticPropertyEffect[] = [];
+
   constructor(size: SizeInfo) {
     super(size, 'size');
+    this._permanentSteps = [];
+    this._bookedSizeEffects = [];
+    this.finishPropertyRegistration();
   }
 
   public get currentSize(): SizeInfo {
@@ -122,7 +316,7 @@ export class CreatureSize extends BaseProperty<SizeInfo> {
   }
 
   public set currentSize(value: SizeInfo) {
-    this.currentScore = value;
+    this._resolvedCurrentScore = value;
   }
 
   public get modifier(): number {
@@ -134,16 +328,36 @@ export class CreatureSize extends BaseProperty<SizeInfo> {
   }
 
   public override applyEffect(effect: StaticPropertyEffect): void {
-    this.currentSize = effect.value > 0 ? Sizes[this.currentSize.next] : Sizes[this.currentSize.previous];
-    this.effects.push(effect);
-    this.activeEffects.push(effect);
+    this._bookedSizeEffects.push(effect);
+    this.markDirty();
   }
 
   public override applyPermanentEffect(value: number): void {
-    // Shift the base size category permanently
-    const nextSize = value > 0 ? Sizes[this.score.next] : Sizes[this.score.previous];
-    this.score = nextSize;
-    this.currentScore = nextSize;
+    this._permanentSteps.push(value);
+    this.markDirty();
+  }
+
+  protected override computeBaseScore(): void {
+    let base = this._initialBaseScore;
+    for (const step of this._permanentSteps) {
+      if (step === 0) continue;
+      base = step > 0 ? Sizes[base.next] : Sizes[base.previous];
+    }
+    this._resolvedBaseScore = base;
+  }
+
+  protected override computeCurrentScore(): void {
+    let cur = this._resolvedBaseScore;
+    const all: StaticPropertyEffect[] = [];
+    for (const eff of this._bookedSizeEffects) {
+      if (eff.value !== 0) {
+        cur = eff.value > 0 ? Sizes[cur.next] : Sizes[cur.previous];
+      }
+      all.push(eff);
+    }
+    this._resolvedEffects = all;
+    this._resolvedActiveEffects = [...all];
+    this._resolvedCurrentScore = cur;
   }
 
   public get string(): string {
@@ -225,8 +439,7 @@ export class WeaponAttackBonus {
 export class TouchAttackBonus extends ModifiableProperty {
   public bab: ModifiableProperty;
   public ability: Ability;
-  public finesseAbility?: Ability;
-  public useFinesseCheck?: () => boolean;
+  private _allowedAbilities: Ability[] = [];
   public size: CreatureSize;
   public globalAtkBonus: ModifiableProperty;
   public rangeAtkBonus: ModifiableProperty;
@@ -237,9 +450,7 @@ export class TouchAttackBonus extends ModifiableProperty {
     ability: Ability,
     size: CreatureSize,
     globalAtkBonus: ModifiableProperty,
-    rangeAtkBonus: ModifiableProperty,
-    finesseAbility?: Ability,
-    useFinesseCheck?: () => boolean
+    rangeAtkBonus: ModifiableProperty
   ) {
     super(0, name, true);
     this.bab = bab;
@@ -247,20 +458,23 @@ export class TouchAttackBonus extends ModifiableProperty {
     this.size = size;
     this.globalAtkBonus = globalAtkBonus;
     this.rangeAtkBonus = rangeAtkBonus;
-    this.finesseAbility = finesseAbility;
-    this.useFinesseCheck = useFinesseCheck;
+  }
+
+  public allowAttackAbility(candidate: Ability): void {
+    if (!this._allowedAbilities.includes(candidate)) {
+      this._allowedAbilities.push(candidate);
+      this.markDirty();
+    }
   }
 
   public get effectiveAbility(): Ability {
-    if (
-      this.finesseAbility &&
-      this.useFinesseCheck &&
-      this.useFinesseCheck() &&
-      this.finesseAbility.modifier > this.ability.modifier
-    ) {
-      return this.finesseAbility;
+    let best = this.ability;
+    for (const cand of this._allowedAbilities) {
+      if (cand.modifier > best.modifier) {
+        best = cand;
+      }
     }
-    return this.ability;
+    return best;
   }
 
   public get bonus(): number {
@@ -427,6 +641,16 @@ export class OpposedSpecialAttack extends ModifiableProperty {
     this.defense.applyEffect(this.cloneEffectForTarget(effect, this.defense.name));
   }
 
+  public override bookDynamicEffect(effect: DynamicPropertyEffect, character: ICharacter): void {
+    super.bookDynamicEffect(effect, character);
+    const cloneDynamic = (targetName?: string): DynamicPropertyEffect =>
+      Object.assign(Object.create(Object.getPrototypeOf(effect)), effect, {
+        property: targetName || effect.property
+      });
+    this.offense.bookDynamicEffect(cloneDynamic(this.offense.name), character);
+    this.defense.bookDynamicEffect(cloneDynamic(this.defense.name), character);
+  }
+
   public override applyPermanentEffect(value: number): void {
     super.applyPermanentEffect(value);
     this.offense.applyPermanentEffect(value);
@@ -534,7 +758,13 @@ export class ListOfSpecialProperties {
   }
 
   public applyEffect(effect: SpecialPropertyEntry): void {
-    this.list.push(effect);
+    if (
+      !this.list.some(
+        existing => existing.status === effect.status && existing.description === effect.description
+      )
+    ) {
+      this.list.push(effect);
+    }
   }
 
   public get state(): any {

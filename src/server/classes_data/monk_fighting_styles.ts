@@ -204,13 +204,25 @@ export function getMonkFightingStyleEffects(
     value: style.skillBonus.value
   });
 
-  // Level 6+: Bonus ability if skill rank prerequisites are met
-  if (monkLevel >= 6 && meetsStylePrerequisites(character, style.level6Ability.prerequisites)) {
+  // Level 6+: Bonus ability if skill rank prerequisites are met (evaluated lazily during RESOLVING)
+  if (monkLevel >= 6) {
     effects.push({
       status: `Fighting Style (${style.name})`,
       description: style.level6Ability.description
     });
-    effects.push(...style.level6Ability.effects);
+    for (const eff of style.level6Ability.effects) {
+      if ('property' in eff && 'value' in eff && typeof eff.value === 'number' && 'modifierType' in eff) {
+        effects.push({
+          status: eff.status,
+          property: eff.property,
+          modifierType: eff.modifierType,
+          valueResolver: (char: Readonly<ICharacter>) =>
+            meetsStylePrerequisites(char, style.level6Ability.prerequisites) ? eff.value : 0
+        });
+      } else {
+        effects.push(eff);
+      }
+    }
   }
 
   return effects;

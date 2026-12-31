@@ -1,7 +1,7 @@
 import { ClassesData } from './classes_general_data';
 import { ClassData, createClassData } from './class_types';
 import { ICharacter } from '../character/icharacter';
-import { DescriptionEffect, EffectFactory, StaticPropertyEffect } from '../character/state/effects';
+import { DescriptionEffect, EffectFactory } from '../character/state/effects';
 
 export const Warblade: ClassData = createClassData({
   name: 'Warblade',
@@ -75,18 +75,9 @@ export const Warblade: ClassData = createClassData({
     }));
     EffectFactory({
       status: 'Battle Clarity',
-      property: 'Weapons',
-      callback: (char: ICharacter) => {
-        const intMod = Math.max(0, char.abilities.Int?.modifier || 0);
-        if (intMod > 0) {
-          char.saves.Ref.applyEffect(new StaticPropertyEffect({
-            status: 'Battle Clarity',
-            property: 'Ref',
-            modifierType: 'Insight',
-            value: intMod
-          }));
-        }
-      }
+      property: 'Ref',
+      modifierType: 'Insight',
+      valueResolver: (char: Readonly<ICharacter>) => Math.max(0, char.abilities.Int?.modifier || 0)
     }).ApplyEffect(character);
 
     character.Special.applyEffect(new DescriptionEffect({

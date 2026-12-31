@@ -37,7 +37,7 @@ function ParseFeatLine(line: string): { name: string; params: string[] } {
 export function ParseFeats(character: ICharacter): void {
     const featsSectionLines = character.sectionLines['Feats'];
     if (featsSectionLines) {
-        character.feats = [];
+        const newlyParsedFeats: EffectData[][] = [];
         featsSectionLines.forEach((featLine: string) => {
             const trimmedLine = featLine.trim();
             const { name: parsedName, params } = ParseFeatLine(trimmedLine);
@@ -55,6 +55,7 @@ export function ParseFeats(character: ICharacter): void {
                         });
                     }
                     character.feats.push(featEffects);
+                    newlyParsedFeats.push(featEffects);
                 }
             } else {
                 // Fall back to startsWith for feat lines that have extra text but no colon
@@ -63,6 +64,7 @@ export function ParseFeats(character: ICharacter): void {
                     const featEffects = GetEffects(FeatEffects, startsFeat);
                     if (featEffects) {
                         character.feats.push(featEffects);
+                        newlyParsedFeats.push(featEffects);
                     }
                 } else if (trimmedLine !== '') {
                     character.parseWarnings.push(`Feat ${trimmedLine} not found`);
@@ -70,13 +72,11 @@ export function ParseFeats(character: ICharacter): void {
             }
         });
 
-        if (character.feats) {
-            character.feats.forEach((feat: EffectData[]) => {
-                feat.forEach(effect => {
-                    EffectFactory(effect).ApplyEffect(character);
-                });
+        newlyParsedFeats.forEach((feat: EffectData[]) => {
+            feat.forEach(effect => {
+                EffectFactory(effect).ApplyEffect(character);
             });
-        }
+        });
     } else {
         character.parseWarnings.push('Character has no feats');
     }

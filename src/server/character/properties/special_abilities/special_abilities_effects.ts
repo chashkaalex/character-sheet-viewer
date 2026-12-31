@@ -1,6 +1,6 @@
 import { ClassesData } from '../../../classes_data/classes_general_data';
 import { ICharacter } from '../../icharacter';
-import { EffectData, MutatingEffectData, StaticPropertyEffect } from '../../state/effects';
+import { EffectData, EffectFactory, MutatingEffectData } from '../../state/effects';
 
 const ALL_SPELL_SCHOOLS = [
   'Abjuration',
@@ -59,16 +59,8 @@ function buildSchoolSpellPowerEffects(defaultSchool: string): EffectData[] {
       description: `Increases caster level for ${defaultSchool} spells and reduces caster level for spells of other schools.`,
       callback: (character: ICharacter, args: Record<string, unknown>) => {
         const rawLine = (args['rawLine'] as string) || '';
-        const unseeenSeerLevel = character.GetClassLevel('Unseen Seer');
-        const defaultTier = unseeenSeerLevel >= 3 ? Math.floor(unseeenSeerLevel / 3) : 1;
-
-        let bonusCl = defaultTier;
-        let penaltyCl = -defaultTier;
-
         const bonusMatch = rawLine.match(/\+(\d+)\s*CL\s+to\s+[A-Za-z]+/i);
         const penaltyMatch = rawLine.match(/(-\d+)\s*CL\s+to\s+other\s+schools/i);
-        if (bonusMatch) bonusCl = parseInt(bonusMatch[1], 10);
-        if (penaltyMatch) penaltyCl = parseInt(penaltyMatch[1], 10);
 
         const statusLabel = `${defaultSchool} Spell Power`;
         ALL_SPELL_SCHOOLS.forEach(school => {
@@ -77,14 +69,18 @@ function buildSchoolSpellPowerEffects(defaultSchool: string): EffectData[] {
           if (!character.HasPropertyInitialized(propName)) {
             character.registerProperty(propName, prop);
           }
-          prop.applyEffect(
-            new StaticPropertyEffect({
-              status: statusLabel,
-              property: propName,
-              modifierType: 'Generic',
-              value: school.toLowerCase() === defaultSchool.toLowerCase() ? bonusCl : penaltyCl
-            })
-          );
+          const isTargetSchool = school.toLowerCase() === defaultSchool.toLowerCase();
+          EffectFactory({
+            status: statusLabel,
+            property: propName,
+            modifierType: 'Generic',
+            valueResolver: (char: Readonly<ICharacter>) => {
+              const defaultTier = Math.max(1, char.GetModifiableProperty('schoolSpellPowerDefaultTier').currentScore);
+              const bonusCl = bonusMatch ? parseInt(bonusMatch[1], 10) : defaultTier;
+              const penaltyCl = penaltyMatch ? parseInt(penaltyMatch[1], 10) : -defaultTier;
+              return isTargetSchool ? bonusCl : penaltyCl;
+            }
+          }).ApplyEffect(character);
         });
       }
     } as MutatingEffectData
