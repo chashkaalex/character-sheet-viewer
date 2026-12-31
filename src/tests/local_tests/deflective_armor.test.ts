@@ -86,7 +86,7 @@ describe('Deflective Armor Feat', () => {
         const dex = new Ability(12, 'Dex'); // +1 mod
         const size = new CreatureSize(Sizes['Medium']);
         let ac!: ArmorClass;
-        setPropertyRegistry({ hooks, registerProperty: () => {}, registerItem: () => {}, addGearEffect: () => {} });
+        setPropertyRegistry({ hooks, registerProperty: () => { }, registerItem: () => { }, addGearEffect: () => { } });
         try {
             ac = new ArmorClass([dex], size);
         } finally {
@@ -135,7 +135,7 @@ describe('Deflective Armor Feat', () => {
         const dex = new Ability(14, 'Dex'); // +2 mod
         const size = new CreatureSize(Sizes['Medium']);
         let ac!: ArmorClass;
-        setPropertyRegistry({ hooks, registerProperty: () => {}, registerItem: () => {}, addGearEffect: () => {} });
+        setPropertyRegistry({ hooks, registerProperty: () => { }, registerItem: () => { }, addGearEffect: () => { } });
         try {
             ac = new ArmorClass([dex], size);
         } finally {

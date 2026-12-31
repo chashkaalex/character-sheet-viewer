@@ -87,7 +87,7 @@ export const ITEM_NAME_WEIGHT_RULES: Array<{ pattern: RegExp; weight: number }> 
     { pattern: /\b(?:waterskin|grappling\s+hook|staff)\b/i, weight: 4 },
     { pattern: /\b(?:helm|helmet|blanket|mandoline|lute|flute|book|spellbook)\b/i, weight: 3 },
     { pattern: /\b(?:backpack|spell\s+component\s+pouch|hammer|lantern)\b/i, weight: 2 },
-    { pattern: /\b(?:holy\s+symbol|cloak|cape|mantle|vest|vestment|shirt|belt|bracers|bracelets|boots|shoes|striders|quiver|torch|soap|rations|flask|knife)\b/i, weight: 1 },
+    { pattern: /\b(?:holy\s+symbol|cloak|cape|mantle|vest|vestment|shirt|belt|bracers|bracelets|boots|shoes|striders|quiver|scabbard|torch|soap|rations|flask|knife)\b/i, weight: 1 },
     { pattern: /\b(?:gloves|wraps|hat|sash|pouch|wand|vial)\b/i, weight: 0.5 },
     { pattern: /\bsaddle\b/i, weight: 25 }
 ];

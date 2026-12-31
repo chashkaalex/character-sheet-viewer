@@ -26,7 +26,8 @@ export function extractSpecialAbilityBaseName(line: string): string {
   if (parenIdx > 0) {
     clean = clean.substring(0, parenIdx).trim();
   }
-  // Strip trailing distance/number tokens like "30ft." or "15"
+  // Strip trailing frequency/distance/number tokens like "4/day", "30ft.", or "15"
+  clean = clean.replace(/\s+\d+\s*\/\s*(?:day|week|round|encounter)$/i, '').trim();
   clean = clean.replace(/\s+\d+(?:\s*ft\.?)?$/i, '').trim();
   clean = clean.replace(/[,.;]+$/, '').trim();
   return clean;
@@ -150,6 +151,12 @@ export const SpecialAbilitiesEffects: Record<string, EffectData[]> = {
       status: 'Racial Foes',
       description: '+2 damage against Orcs, Goblinoids, and Giants.'
     }
+  ],
+  'Quick Draw on Sandstorm Weapons': [
+    {
+      status: 'Desert Draw',
+      description: 'Quick Draw on Sandstorm weapons (draw as a free action).'
+    }
   ]
 };
 
@@ -194,6 +201,30 @@ export const BonusAbilitiesEffects: Record<string, EffectData[]> = {
     {
       status: 'Dragons 101',
       description: 'Knowledge (arcana - Dragons 101) +1 (From home).'
+    }
+  ],
+  'Dwarven Knowledge': [
+    {
+      status: 'Dwarven Knowledge',
+      description: '+1 on all Knowledge rolls in which anything dwarf-related is involved.'
+    }
+  ],
+  'Dwarwen Knowledge': [
+    {
+      status: 'Dwarven Knowledge',
+      description: '+1 on all Knowledge rolls in which anything dwarf-related is involved.'
+    }
+  ],
+  '+1 Skill Point': [
+    {
+      status: '+1 Skill Point',
+      description: '+1 bonus skill point (Quest Reward).'
+    }
+  ],
+  'Endure Elements': [
+    {
+      status: 'Endure Elements',
+      description: 'Permanent Endure Elements: protected from severe cold (-50°F) and heat (140°F).'
     }
   ]
 };

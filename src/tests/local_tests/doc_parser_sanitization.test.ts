@@ -328,4 +328,21 @@ describe('Sheet Settings section parsing', () => {
     expect(character.partyName).toBe('TeamD20_T&E');
     expect(character.rolzRoomId).toBe('legacy123');
   });
+
+  test('Bonus Ability Dwarwen Knowledge / Dwarven Knowledge parses without warnings', () => {
+    const lines = buildMinimalValidLines().map(line =>
+      line === 'Bonus Abilities:'
+        ? 'Bonus Abilities:\nDwarwen Knowledge (+1 on all Knowledge rolls in which anything dwarf related is involved)'
+        : line
+    );
+    const character = new Character(lines);
+    character.ParseCharacter();
+    expect(character.parseWarnings.some(w => /dwar/i.test(w))).toBe(false);
+    expect(character.Special.list).toContainEqual(
+      expect.objectContaining({
+        status: 'Dwarven Knowledge',
+        description: '+1 on all Knowledge rolls in which anything dwarf-related is involved.'
+      })
+    );
+  });
 });

@@ -38,6 +38,7 @@ describe('Azim ("Azimock Silwani") — Human Swashbuckler 3 / Fighter 2 / Dervis
 
     expect(rep.parseSuccess).toBe(true);
     expect(rep.parseErrors).toEqual([]);
+    expect(rep.parseWarnings).toEqual([]);
     expect(rep.name).toBe('Azimock Silwani');
     expect(rep.race).toBe('Human');
     expect(rep.classes).toEqual([

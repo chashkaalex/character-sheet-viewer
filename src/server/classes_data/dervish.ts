@@ -39,6 +39,7 @@ export const Dervish: ClassData = createClassData({
   acAbilityName: 'Dex',
   classAbilities: [
     'AC Bonus',
+    'Dervish AC Bonus',
     'Dervish Dance',
     'Movement Mastery',
     'Slashing Blades',
