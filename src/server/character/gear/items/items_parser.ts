@@ -24,6 +24,11 @@ export function IsAnArmor(name: string): boolean {
 export function GetBodySlot(itemName: string, description: string = ''): string | null {
     const lowerName = itemName.toLowerCase();
 
+    // Spell components, ingredients, and craft/component details are not worn equipment
+    if (/\b(?:component|details|ingredients?)\b/i.test(lowerName)) {
+        return null;
+    }
+
     if (lowerName.includes('holy symbol')) {
         return 'Holy Symbol';
     }
@@ -69,7 +74,7 @@ export function GetBodySlot(itemName: string, description: string = ''): string 
 export const ITEM_NAME_WEIGHT_RULES: Array<{ pattern: RegExp; weight: number }> = [
     // Weightless / negligible items per PHB/DMG (— weight)
     {
-        pattern: /\b(?:ring|amulet|periapt|brooch|medallion|necklace|scarab|pendant|headband|phylactery|circlet|goggles|lenses|potion|scroll|parchment|pearl|gem|onyx|coin|bandage|oil|cure|worms|flint\s+and\s+steel|whetstone|needle|wire|feather|dice|cards|ear|ears|aquamarine|malachite)\b/i,
+        pattern: /\b(?:ring|amulet|periapt|brooch|medallion|necklace|scarab|pendant|headband|phylactery|circlet|goggles|lenses|potion|scroll|parchment|pearl|gem|onyx|coin|bandage|oil|cure|worms|flint\s+and\s+steel|whetstone|needle|wire|feather|dice|cards|ear|ears|aquamarine|malachite|poison|component|cobwebs?|pollen|apple|details)\b/i,
         weight: 0
     },
 
@@ -89,7 +94,7 @@ export const ITEM_NAME_WEIGHT_RULES: Array<{ pattern: RegExp; weight: number }> 
     { pattern: /\b(?:waterskin|grappling\s+hook|staff)\b/i, weight: 4 },
     { pattern: /\b(?:helm|helmet|blanket|mandoline|lute|flute|book|spellbook)\b/i, weight: 3 },
     { pattern: /\b(?:backpack|spell\s+component\s+pouch|hammer|lantern)\b/i, weight: 2 },
-    { pattern: /\b(?:holy\s+symbol|cloak|cape|mantle|vest|vestment|shirt|belt|bracers|bracelets|boots|shoes|striders|quiver|scabbard|torch|soap|rations|flask|knife|horn|sphere)\b/i, weight: 1 },
+    { pattern: /\b(?:holy\s+symbol|cloak|cape|mantle|vest|vestment|shirt|belt|bracers|bracelets|boots|shoes|striders|quiver|scabbard|torch|soap|rations|flask|knife|horn|sphere|alchemist'?s?\s+fire)\b/i, weight: 1 },
     { pattern: /\b(?:gloves|wraps|hat|sash|pouch|wand|vial|sulfur)\b/i, weight: 0.5 },
     { pattern: /\bsaddle\b/i, weight: 25 }
 ];
@@ -237,11 +242,14 @@ export function ParseItems(character: ICharacter): void {
         character.parseWarnings.push('No battle gear found');
     }
 
-    // Parsing Possessions
-    const possessionsLines = character.sectionLines['Possessions'];
-    if (possessionsLines) {
+    // Parsing Possessions & Consumables (unequipped carried items)
+    const carriedSectionLines = [
+        ...(character.sectionLines['Consumables'] || []),
+        ...(character.sectionLines['Possessions'] || [])
+    ];
+    if (carriedSectionLines.length > 0) {
         const mergedLines: string[] = [];
-        possessionsLines.forEach((line: string) => {
+        carriedSectionLines.forEach((line: string) => {
             if (line.trim() === '') return;
             if ((line.startsWith(' ') || line.startsWith('\t')) && mergedLines.length > 0) {
                 mergedLines[mergedLines.length - 1] += ' ' + line.trim();

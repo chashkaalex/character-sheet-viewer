@@ -345,4 +345,27 @@ describe('Sheet Settings section parsing', () => {
       })
     );
   });
+
+  test('Consumables section parses cleanly without equipping Body slot or emitting weight warnings for components/poisons/alchemist fire', () => {
+    const lines = buildMinimalValidLines([
+      'Battle Gear:',
+      'Robe of Greater Resistance +2',
+      'Consumables:',
+      'Alchemist fire',
+      'Apple from the cursed Tree',
+      'Armor Details for Heroics (1)',
+      'Bands of steel component (4)',
+      'Bloodstar component (4)',
+      'Drider cobwebs',
+      'Drow poison',
+      'Evaporation poison',
+      'Glowing shrooms pollen wrapped in leaves',
+      'Poison from quasit'
+    ]);
+    const character = new Character(lines);
+    character.ParseCharacter();
+    expect(character.parseWarnings).toEqual([]);
+    expect(character.possessions.some(i => i.name === 'Alchemist fire' && i.weight === 1)).toBe(true);
+    expect(character.possessions.some(i => i.name === 'Armor Details for Heroics' && i.bodySlot === null)).toBe(true);
+  });
 });

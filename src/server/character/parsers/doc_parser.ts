@@ -27,6 +27,7 @@ export const SECTION_NAMES = [
   'Readied Maneuvers',
   'Maneuvers',
   'Battle Gear',
+  'Consumables',
   'Possessions',
   'Personal Information',
   'Advancement',
