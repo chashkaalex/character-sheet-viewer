@@ -326,6 +326,8 @@ WeaponsData.set('Longbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d
 WeaponsData.set('Long Bow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d8', critical: 'x3', rangeIncrement: 100, weight: 3 });
 WeaponsData.set('Composite Longbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d8', critical: 'x3', rangeIncrement: 110, weight: 3 });
 WeaponsData.set('Composite Long Bow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d8', critical: 'x3', rangeIncrement: 110, weight: 3 });
+WeaponsData.set('Elvencraft Longbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d8', critical: 'x3', rangeIncrement: 100, weight: 3 });
+WeaponsData.set('Composite Elvencraft Longbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d8', critical: 'x3', rangeIncrement: 110, weight: 3 });
 WeaponsData.set('Shortbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d6', critical: 'x3', rangeIncrement: 60, weight: 2 });
 WeaponsData.set('Short Bow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d6', critical: 'x3', rangeIncrement: 60, weight: 2 });
 WeaponsData.set('Composite Shortbow', { range: 'Ranged', encumbrance: 'ranged', damage: '1d6', critical: 'x3', rangeIncrement: 70, weight: 2 });

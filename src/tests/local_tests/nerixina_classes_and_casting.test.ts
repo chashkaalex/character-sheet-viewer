@@ -251,4 +251,88 @@ describe('Vector 1B Phase 1 — Master Specialist, Mage of the Arcane Order, Foc
     if (afterRest instanceof CharacterError) return;
     expect(afterRest.actionsMetadata['Metamagic School Focus'].usesRemaining).toBe(3);
   });
+
+  test('6. Phase 3 Weapons & Gear: Elvencraft Longbow (+13 / 1d8+1), Greater Bracers of Archery, Robe of Greater Resistance +2 overriding Cloak +1, Boots of Long Stepping (3/day), Pearl of Power (1/day)', () => {
+    const p3Lines = [
+      ...buildNerixinaPhase1Lines().map(line => {
+        if (line === 'Dagger (1d4/19-20)') {
+          return [
+            'Dagger (1d4/19-20)',
+            'Masterwork Composite Elvencraft Longbow',
+            'Bracers of Archery Greater',
+            'Cloak of Resistance +1',
+            'Robe of Greater Resistance (Abj.) +2',
+            'Boots of Long Stepping',
+            'Magic Pearl of Power (1st level)',
+            'Quiver of Ehlonna',
+            'Behir Horn (vibrates 1 mile from dragon)',
+            'Dargidin\'s Sphere',
+            'Blessed Bandage',
+            'Flame arrow (oil)',
+            'Hellhound Sulfur',
+            'Pearl with a Red Spider on it',
+            'Arrows (64)'
+          ].join('\n');
+        }
+        return line;
+      }),
+      'Flaws, Traits, Quirks:',
+      'Noncombatant (-2 on melee rolls),',
+      'Passionate (+1 Fort, -1 Will).'
+    ];
+    fs.writeFileSync(tempSheetPath, p3Lines.join('\n'), 'utf8');
+
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    expect(rep.parseSuccess).toBe(true);
+    expect(rep.parseErrors).toEqual([]);
+    expect(rep.parseWarnings).toEqual([]);
+
+    // Robe of Greater Resistance +2 overrides Cloak of Resistance +1 (non-stacking Resistance):
+    // Fort: 3 base + 2 Con + 2 Res + 1 Passionate = +8
+    // Ref:  3 base + 5 Dex + 2 Res = +10
+    // Will: 11 base + 3 Wis + 2 Res - 1 Passionate = +15
+    expect(rep.saves.Fort.bonus).toBe(8);
+    expect(rep.saves.Ref.bonus).toBe(10);
+    expect(rep.saves.Will.bonus).toBe(15);
+
+    // Masterwork Composite Elvencraft Longbow + Bracers of Archery Greater (by the book):
+    // Attack: +5 BAB + 5 Dex + 1 Masterwork + 2 Competence = +13
+    // Damage: 1d8 + 1 Competence (Str 10 = +0)
+    const bow = rep.weapons.find((w: any) => w.name.includes('Elvencraft Longbow'));
+    expect(bow).toBeDefined();
+    expect(bow.attackBonus.bonus).toBe(13);
+    expect(bow.dmgValue).toBe('1d8 + 1');
+
+    // Dagger gets Noncombatant (-2) and NOT Greater Bracers of Archery: +5 BAB + 0 Str - 2 = +3
+    const dagger = rep.weapons.find((w: any) => w.name === 'Dagger');
+    expect(dagger).toBeDefined();
+    expect(dagger.attackBonus.bonus).toBe(3);
+
+    // Tracked item actions: Boots of Long Stepping (3/day) & Pearl of Power (1/day)
+    expect(rep.actions).toContain('Boots of Long Stepping');
+    expect(rep.actionsMetadata['Boots of Long Stepping'].maxUses).toBe(3);
+    expect(rep.actionsMetadata['Boots of Long Stepping'].usesRemaining).toBe(3);
+    expect(rep.actions).toContain('Pearl of Power');
+    expect(rep.actionsMetadata['Pearl of Power'].maxUses).toBe(1);
+    expect(rep.actionsMetadata['Pearl of Power'].usesRemaining).toBe(1);
+
+    const afterBoots = OnUseAction(tempSheetPath, 'Boots of Long Stepping');
+    expect(afterBoots instanceof CharacterError).toBe(false);
+    if (afterBoots instanceof CharacterError) return;
+    expect(afterBoots.actionsMetadata['Boots of Long Stepping'].usesRemaining).toBe(2);
+
+    const afterPearl = OnUseAction(tempSheetPath, 'Pearl of Power');
+    expect(afterPearl instanceof CharacterError).toBe(false);
+    if (afterPearl instanceof CharacterError) return;
+    expect(afterPearl.actionsMetadata['Pearl of Power'].usesRemaining).toBe(0);
+
+    const afterRest = OnLongRest(tempSheetPath);
+    expect(afterRest instanceof CharacterError).toBe(false);
+    if (afterRest instanceof CharacterError) return;
+    expect(afterRest.actionsMetadata['Boots of Long Stepping'].usesRemaining).toBe(3);
+    expect(afterRest.actionsMetadata['Pearl of Power'].usesRemaining).toBe(1);
+  });
 });

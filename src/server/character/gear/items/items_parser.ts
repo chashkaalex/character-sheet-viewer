@@ -73,12 +73,14 @@ export const ITEM_NAME_WEIGHT_RULES: Array<{ pattern: RegExp; weight: number }> 
         weight: 0
     },
 
-    // Shuriken / common typo "suriken"
+    // Shuriken / common typo "suriken" & Arrows (PHB: 20 arrows = 3 lb.)
     { pattern: /\b(?:shuriken|suriken)\b/i, weight: 0.1 },
+    { pattern: /\barrows?\b/i, weight: 0.15 },
 
     // Specific multi-word gear / wondrous categories
     { pattern: /\b(?:hand\s+wraps\s+with\s+adamantine\s+plates|gauntlets)\b/i, weight: 2 },
     { pattern: /\bchain\s+belt\b/i, weight: 2 },
+    { pattern: /\bquiver\s+of\s+ehlonna\b/i, weight: 2 },
     { pattern: /\bexplorer'?s\s+outfit\b/i, weight: 8 },
     { pattern: /\bnoble'?s\s+outfit\b/i, weight: 10 },
     { pattern: /\b(?:performer'?s\s+outfit|robe|outfit|kimono|garment)\b/i, weight: 4 },
@@ -87,8 +89,8 @@ export const ITEM_NAME_WEIGHT_RULES: Array<{ pattern: RegExp; weight: number }> 
     { pattern: /\b(?:waterskin|grappling\s+hook|staff)\b/i, weight: 4 },
     { pattern: /\b(?:helm|helmet|blanket|mandoline|lute|flute|book|spellbook)\b/i, weight: 3 },
     { pattern: /\b(?:backpack|spell\s+component\s+pouch|hammer|lantern)\b/i, weight: 2 },
-    { pattern: /\b(?:holy\s+symbol|cloak|cape|mantle|vest|vestment|shirt|belt|bracers|bracelets|boots|shoes|striders|quiver|scabbard|torch|soap|rations|flask|knife)\b/i, weight: 1 },
-    { pattern: /\b(?:gloves|wraps|hat|sash|pouch|wand|vial)\b/i, weight: 0.5 },
+    { pattern: /\b(?:holy\s+symbol|cloak|cape|mantle|vest|vestment|shirt|belt|bracers|bracelets|boots|shoes|striders|quiver|scabbard|torch|soap|rations|flask|knife|horn|sphere)\b/i, weight: 1 },
+    { pattern: /\b(?:gloves|wraps|hat|sash|pouch|wand|vial|sulfur)\b/i, weight: 0.5 },
     { pattern: /\bsaddle\b/i, weight: 25 }
 ];
 
@@ -160,7 +162,13 @@ function ParseItemsLine(line: string): Item {
         description = nameLine.substring(firstParen + 1, lastParen).trim();
     }
 
-    const cleanItemName = GetPartOfTheLineUntilToken(nameLine, '(').trim().replace(/,/g, '');
+    let cleanItemName = GetPartOfTheLineUntilToken(nameLine, '(').trim().replace(/,/g, '');
+    if (firstParen !== -1 && lastParen !== -1 && lastParen > firstParen) {
+        const trailingAfterParen = nameLine.substring(lastParen + 1).trim().replace(/[,.;]+$/, '').trim();
+        if (/^\+\d+$/.test(trailingAfterParen)) {
+            cleanItemName = `${cleanItemName} ${trailingAfterParen}`;
+        }
+    }
     let item = cleanItemName;
     if (nameLine.toLowerCase().includes('holy symbol')) {
         item += ' (holy symbol)';

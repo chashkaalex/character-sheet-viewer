@@ -1,8 +1,13 @@
 import { EffectData } from '../../state/effects';
 import { ICharacter } from '@server/character/icharacter';
-import { ActionsData } from '../../actions/actions_effects';
+import { ActionsData, registerActions } from '../../actions/actions_effects';
 import { GetEffects } from '../../general_effects';
-import { WEAPON_HOOKS } from '../weapons/weapons';
+import { Weapon, WEAPON_HOOKS } from '../weapons/weapons';
+
+function isBowWeapon(weapon: Weapon): boolean {
+  const target = (weapon.baseName || weapon.name).toLowerCase();
+  return !target.includes('crossbow') && /\bbow\b|longbow|shortbow/.test(target);
+}
 
 export interface ParametricWondrousItemRule {
   /** Base strings from which the parametric item matcher is constructed */
@@ -61,7 +66,8 @@ export const ParametricWondrousItemRules: ParametricWondrousItemRule[] = [
     ]
   },
   {
-    baseStrings: ['Cloak of Resistance', 'Vest of Resistance'],
+    baseStrings: ['Cloak of Resistance', 'Vest of Resistance', 'Robe of Greater Resistance'],
+    defaultBonus: 1,
     buildEffects: (status, value) => [
       { status, property: 'Fort', modifierType: 'Resistance', value },
       { status, property: 'Ref', modifierType: 'Resistance', value },
@@ -200,8 +206,134 @@ export const StandardWondrousItems: Record<string, EffectData[]> = {
         }
       }
     }
+  ],
+
+  'Bracers of Archery, Greater': [
+    {
+      status: 'Bracers of Archery, Greater',
+      description: 'Grants bow proficiency (or +2 competence bonus on attack rolls and +1 competence bonus on damage rolls with bows if already proficient; DMG p. 250).',
+      callback: (character: ICharacter) => {
+        const weaponHooks = character.hooks.acquire(WEAPON_HOOKS);
+        weaponHooks.bookAttackBonus(isBowWeapon, {
+          status: 'Bracers of Archery, Greater',
+          modifierType: 'Competence',
+          value: 2
+        });
+        weaponHooks.bookDamageBonus(isBowWeapon, {
+          status: 'Bracers of Archery, Greater',
+          modifierType: 'Competence',
+          value: 1
+        });
+      }
+    }
+  ],
+
+  'Bracers of Archery Greater': [
+    {
+      status: 'Bracers of Archery, Greater',
+      description: 'Grants bow proficiency (or +2 competence bonus on attack rolls and +1 competence bonus on damage rolls with bows if already proficient; DMG p. 250).',
+      callback: (character: ICharacter) => {
+        const weaponHooks = character.hooks.acquire(WEAPON_HOOKS);
+        weaponHooks.bookAttackBonus(isBowWeapon, {
+          status: 'Bracers of Archery, Greater',
+          modifierType: 'Competence',
+          value: 2
+        });
+        weaponHooks.bookDamageBonus(isBowWeapon, {
+          status: 'Bracers of Archery, Greater',
+          modifierType: 'Competence',
+          value: 1
+        });
+      }
+    }
+  ],
+
+  'Bracers of Archery, Lesser': [
+    {
+      status: 'Bracers of Archery, Lesser',
+      description: 'Grants bow proficiency (or +1 competence bonus on attack rolls with bows if already proficient; DMG p. 250).',
+      callback: (character: ICharacter) => {
+        character.hooks.acquire(WEAPON_HOOKS).bookAttackBonus(isBowWeapon, {
+          status: 'Bracers of Archery, Lesser',
+          modifierType: 'Competence',
+          value: 1
+        });
+      }
+    }
+  ],
+
+  'Boots of Long Stepping': [
+    {
+      status: 'Boots of Long Stepping',
+      description: '3/day: increase the distance of a teleportation effect (such as Abrupt Jaunt or Dimension Door) by +10 feet.',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Boots of Long Stepping')) {
+          character.actions.push('Boots of Long Stepping');
+        }
+      }
+    }
+  ],
+
+  'Pearl of Power': [
+    {
+      status: 'Pearl of Power',
+      description: '1/day (standard action): recall one spell you have already cast today (DMG p. 263).',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Pearl of Power')) {
+          character.actions.push('Pearl of Power');
+        }
+      }
+    }
+  ],
+
+  'Magic Pearl of Power': [
+    {
+      status: 'Pearl of Power',
+      description: '1/day (standard action): recall one spell you have already cast today (DMG p. 263).',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Pearl of Power')) {
+          character.actions.push('Pearl of Power');
+        }
+      }
+    }
+  ],
+
+  'Quiver of Ehlonna': [
+    {
+      status: 'Quiver of Ehlonna',
+      description: 'Extradimensional quiver holding up to 60 arrows, 18 javelins, and 6 bows/staves/spears (DMG p. 265).'
+    }
   ]
 };
+
+registerActions({
+  'Boots of Long Stepping': {
+    statusName: 'Boots of Long Stepping',
+    category: 'item',
+    actionType: 'free',
+    maxDailyUsesResolver: () => 3,
+    calculateDuration: () => 0,
+    effects: [
+      {
+        status: 'Boots of Long Stepping',
+        description: 'Increase the distance of your next teleportation effect by +10 feet.'
+      }
+    ]
+  },
+  'Pearl of Power': {
+    statusName: 'Pearl of Power',
+    category: 'item',
+    actionType: 'standard',
+    maxDailyUsesResolver: () => 1,
+    calculateDuration: () => 0,
+    effects: [
+      {
+        status: 'Pearl of Power',
+        description: 'Recall one prepared spell you have already cast today (DMG p. 263).'
+      }
+    ]
+  }
+});
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

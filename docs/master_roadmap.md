@@ -96,6 +96,7 @@ Detailed specifications live in [docs/dnd35_core_mechanics_roadmap.md](file:///c
 - [ ] **M9 — Additional Movement Modes & Run Multiplier** (Fly/Swim/Climb/Burrow speeds + `×3`/`×4`/`×5` Run).
 - [ ] **M10 — Structured Active Senses** (`Darkvision`, `Low-Light Vision`, `See Invisibility`, `Blindsense`, `Scent`).
 - [ ] **M11 — Dying Stabilization & Concentration DC Helper** (`-1 HP` / `10%` check on round tick, quick Concentration DC reference).
+- [ ] **M12 — Familiars & Animal Companions:** General familiar/companion progression engine (scaling by class level or Arcane CL via `Obtain Familiar`: half master HP, master BAB, max base saves, Natural Armor/Int/SR milestones, toggleable "Familiar Within Arm's Reach" Alertness bonus, and companion statblock card) — followed by Nerixina's familiar **Brin** (Lemming, `+4` Listen/Spot when on board).
 
 ---
 
