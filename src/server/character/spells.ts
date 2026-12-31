@@ -1802,6 +1802,523 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'See text',
     sr: false,
     durationFormula: '10 min/level'
+  },
+  // --- Spell Compendium / PHB II / Supplemental Wizard Spells (Nerixina Spellbook) ---
+  'Caltrops': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Silent Portal': {
+    range: 'Close',
+    target: SpellTarget.Object,
+    school: 'Illusion',
+    savingThrow: 'Will negates (object)',
+    sr: true,
+    durationFormula: '1 hour/level'
+  },
+  'Amanuensis': {
+    range: 'Close',
+    target: SpellTarget.Object,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '10 min/level'
+  },
+  'Launch Bolt': {
+    range: '80 ft.',
+    target: SpellTarget.Object,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Launch Item': {
+    range: 'Medium',
+    target: SpellTarget.Object,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Repair Minor Damage': {
+    range: 'Touch',
+    target: SpellTarget.Object,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Stick': {
+    range: 'Touch',
+    target: SpellTarget.Object,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Orb of Acid, Lesser': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Seething Eyebane': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude negates',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Wall of Smoke': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude partial',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Blockade': {
+    range: '0 ft.',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Corrosive Grasp': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Benign Transposition': {
+    range: 'Medium',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'True Casting': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Divination',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round',
+    calculateDuration: () => 1,
+    effects: [
+      { status: 'True Casting', description: '+10 insight bonus on your next caster level check to overcome spell resistance.' }
+    ]
+  },
+  'Nerveskitter': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round',
+    calculateDuration: () => 1,
+    effects: [
+      { status: 'Nerveskitter', property: 'InitiativeBonus', modifierType: 'Generic', value: 5 }
+    ]
+  },
+  'Familiar Pocket': {
+    range: 'Touch',
+    target: SpellTarget.Object,
+    school: 'Universal',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 hour/level'
+  },
+  'Cloud of Bewilderment': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude negates',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Cloud of Knives': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level',
+    effects: [
+      { status: 'Cloud of Knives', description: 'Free action each turn: release one knife (ranged attack using CL + Int mod, 1d6 + CL/3 max +5 piercing damage, 30 ft.).' }
+    ]
+  },
+  'Baleful Transposition': {
+    range: 'Medium',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'Will negates',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Ashstar': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude negates',
+    sr: true,
+    durationFormula: '1 round/level'
+  },
+  'Acid Arrow': {
+    range: 'Long',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round',
+    calculateDuration: (spellCasting) => 1 + Math.floor(spellCasting.level.currentScore / 3)
+  },
+  'Heroics': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: '10 min/level',
+    effects: [
+      { status: 'Heroics', description: 'Target gains one Fighter bonus feat for which it meets the prerequisites (10 min/level).' }
+    ]
+  },
+  'Anticipate Teleportation': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Abjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '24 hours',
+    calculateDuration: () => 14400
+  },
+  'Bands of Steel': {
+    range: 'Medium',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Reflex partial',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Corpse Candle': {
+    range: 'Close',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 min/level'
+  },
+  'Dimension Step': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Mage Armor, Greater': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Will negates (harmless)',
+    sr: false,
+    durationFormula: '1 hour/level',
+    effects: [
+      { status: 'Mage Armor, Greater', property: 'ac', modifierType: 'Armor', value: 6 }
+    ]
+  },
+  'Mestil\'s Acid Breath': {
+    range: '15 ft.',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Reflex half',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Melf\'s Unicorn Arrow': {
+    range: 'Medium',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Alter Fortune': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    school: 'Divination',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Solid Fog': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 min/level'
+  },
+  'Dimension Door': {
+    range: 'Long',
+    target: SpellTarget.Self,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Black Tentacles': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Bloodstar': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude negates',
+    sr: true,
+    durationFormula: '1 round/level'
+  },
+  'Wall of Sand': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Assay Spell Resistance': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Divination',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level',
+    effects: [
+      { status: 'Assay Spell Resistance', description: '+10 insight bonus on caster level checks to overcome the designated creature\'s spell resistance.' }
+    ]
+  },
+  'Celerity': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Wall of Good': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Abjuration',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: '1 min/level'
+  },
+  'Cloudkill': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude partial',
+    sr: false,
+    durationFormula: '1 min/level'
+  },
+  'Teleport': {
+    range: 'Touch',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Wall of Stone': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'See text',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Evacuation Rune': {
+    range: 'Touch',
+    target: SpellTarget.Object,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '24 hours',
+    calculateDuration: () => 14400
+  },
+  'Telepathic Bond': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Divination',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '10 min/level'
+  },
+  'Contact Other Plane': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Divination',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'concentration',
+    calculateDuration: () => 10
+  },
+  'Friend to Foe': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    school: 'Illusion',
+    savingThrow: 'Will negates',
+    sr: true,
+    durationFormula: '1 round/level'
+  },
+  'Shadow Evocation': {
+    range: 'See text',
+    target: SpellTarget.Special,
+    school: 'Illusion',
+    savingThrow: 'Will disbelief',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Overland Flight': {
+    range: 'Personal',
+    target: SpellTarget.Self,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 hour/level',
+    effects: [
+      { status: 'Overland Flight', description: 'Fly speed 40 ft. (average maneuverability) for 1 hour/level.' }
+    ]
+  },
+  'Transmute Rock to Mud': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Transmutation',
+    savingThrow: 'See text',
+    sr: false,
+    durationFormula: 'permanent',
+    calculateDuration: () => -1
+  },
+  'Antimagic Field': {
+    range: '10 ft.',
+    target: SpellTarget.Area,
+    school: 'Abjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '10 min/level'
+  },
+  'Dispel Magic, Greater': {
+    range: 'Medium',
+    target: SpellTarget.Special,
+    school: 'Abjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'True Seeing': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    school: 'Divination',
+    savingThrow: 'Will negates (harmless)',
+    sr: true,
+    durationFormula: '1 min/level',
+    effects: [
+      { status: 'True Seeing', description: 'See through normal/magical darkness, secret doors, illusions, invisibility, and blur up to 120 ft.' }
+    ]
+  },
+  'Tunnel Swallow': {
+    range: 'Long',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Reflex negates',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Freezing Fog': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Reflex negates',
+    sr: false,
+    durationFormula: '1 min/level'
+  },
+  'Acid Fog': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Disintegrate': {
+    range: 'Medium',
+    target: SpellTarget.OneCreature,
+    school: 'Transmutation',
+    savingThrow: 'Fortitude partial',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Choking Cobwebs': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude negates',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Stun Ray': {
+    range: 'Medium',
+    target: SpellTarget.OneCreature,
+    school: 'Conjuration',
+    savingThrow: 'Fortitude partial',
+    sr: true,
+    durationFormula: 'instantaneous',
+    calculateDuration: () => 1
+  },
+  'Reverse Gravity': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    school: 'Transmutation',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: '1 round/level'
   }
 };
 

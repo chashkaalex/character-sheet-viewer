@@ -1,0 +1,216 @@
+Nerixina Amalahr, a.k.a. Saura
+"If you don't turn your life into a story, you just become a part of someone else's."
+
+(Gray Elf Wizard 5/Master Specialist 3/Mage of the Arcane Order 5)
+
+Init: +9; Senses: Listen +5 (+9), Spot +5 (+9), Low-light vision;
+BAb: +5; Grapple: +5; Hp: 66/66; Speed: 30 ft.
+Attack: +13 Masterwork Composite Elvencraft Longbow (1d8+1/x3)
+Ranged Touch Attack: +10 (+1 within 30ft.)
+Full Attack: +13 Masterwork Composite Elvencraft Longbow (1d8+1/x3, +1 to attack and damage within 30 ft.)
+AC: 18 (+5 dex +2 e. nat. armor +1 deflect.), Touch 16, Flat-footed 13.
+Saves: Fort +8; Ref +10; Will +15
+Str: 10 (0)
+Dex: 18 (+4)
+Con: 15 (+2)
+Int: 24 (+7)
+Wis: 16 (+3)
+Char: 12 (+1)
+Action Points: 2.
+
+Statuses:
+
+Feats:
+Cooperative Spell
+Cloudy Conjuration
+Dragonfoe
+Dragonhunter
+Extend Spell
+Greater Spell Focus (Conjuration)
+Improved Initiative
+Metamagic School Focus (Conjuration)
+Sculpt Spell
+Skill Focus (Spellcraft)
+Spell Focus (Conjuration)
+Spell Focus (Transmutation)
+Point Blank Shot
+
+Special Abilities:
+Generalist Wizardry
+Immediate Magic (Conjuration)
+Focused Specialist (Conjuration)
+Scribe Scroll
+
+Racial Traits:
+Immunity to sleep
++2 racial Saves vs. Enchantment school
+Low-light vision
++2 racial on Listen, Search, and Spot
+auto-search for secret doors 5'
+Weapon Familiarity (High Elves)
+
+Bonus Abilities:
+Alertness (with familiar on board)
+Obtain Familiar (+4 familiar on Listen and Spot - Lemming)
+Empathic Link (Brin)
+Natural Link (Brin)
++1 Skill Point (Quest Reward, used)
+
+Flaws, Traits, Quirks:
+Banned Schools (Enchantment, Evocation, Necromancy)
+Noncombatant (-2 on melee rolls)
+Passionate (+1 Fort, -1 Will)
+
+Languages:
+Elven, Common, Goblin, Draconic, Dwarven, Infernal, Sylvan, Undercommon
+
+Prepared Spells:
+Wizard
+level 0
+Detect Magic
+Read Magic
+Prestidigitation
+level 0 - conjuration
+Acid Splash
+Caltrops
+Acid Splash
+level 1
+Shield
+Nerveskitter
+Nerveskitter
+True Casting
+Feather Fall
+Identify
+level 1 - conjuration
+Grease
+Orb of Acid, Lesser
+Benign Transposition
+level 2
+See Invisibility
+Mirror Image
+Invisibility
+Resist Energy
+Heroics
+level 2 - conjuration
+Glitterdust
+Web
+Cloud of Knives
+level 3
+Dispel Magic
+Haste
+Slow
+Fly
+Alter Fortune
+level 3 - conjuration
+Mage Armor, Greater
+Stinking Cloud
+Dimension Step
+level 4
+Assay Spell Resistance
+Celerity
+Greater Invisibility
+Stoneskin
+Dimensional Anchor
+level 4 - conjuration
+Solid Fog
+Dimension Door
+Black Tentacles
+level 5
+Overland Flight
+Telepathic Bond
+Friend to Foe
+Contact Other Plane
+level 5 - conjuration
+Teleport
+Wall of Stone
+Cloudkill
+level 6
+Dispel Magic, Greater
+True Seeing
+level 6 - conjuration
+Freezing Fog
+Acid Fog
+Tunnel Swallow
+level 7
+Reverse Gravity
+level 7 - conjuration
+Stun Ray
+Choking Cobwebs
+Stun Ray
+
+Skills:
+Concentration (Con): 16
+Craft (Alchemy) (Int): 8
+Craft (Harvest) (Int): 16
+Decipher Script (Int): 5
+Knowledge (Arcana) (Int): 16
+Knowledge (Dungeoneering) (Int): 15
+Knowledge (Nature) (Int): 16
+Knowledge (The planes) (Int): 16
+Spellcraft (Int): 16
+Survival (Wis): 0
+Use Magic Device (Cha): 0
+
+Battle Gear:
+Masterwork Composite Elvencraft Longbow
+Dagger (1d4/19-20) x 2
+Arrows x 64
+Arrows of Elf Bane +1 x 10
+Arrows of Dragonslain (small) x 3
+Amulet of Natural Armor +2
+Bracers of Archery Greater
+Boots of Long Stepping
+Brooch of Shielding
+Cloak of Resistance +1
+Gloves of Dexterity +2
+Headband of Intellect +4
+Ring of Protection +1
+Robe of Greater Resistance (Abj.) +2
+Magic Pearl of Power (1st level)
+Quiver of Ehlonna
+Good Cold Weather Outfit
+Spell Component Pouch
+Behir Horn (vibrates 1 mile from dragon)
+Blessed Bandage (stabilize to 0 hp)
+Dargidin's Sphere (say "Hammer" in Dwarven)
+Flame arrow (oil) (90 min, max 50 arrows or bolts)
+Hellhound Sulfur
+Pearl with a Red Spider on it
+
+Possessions:
+Handy Haversack
+Backpack x 3
+Bedroll
+Crowbar
+Flint and Steel
+Handaxe
+Iron Pot
+Small Shovel (2 lb.)
+Soap
+Waterskin
+Whetstone
+Winter Blanket
+Wool Cloak
+Explorer's Outfit
+Elven Outfit (Lavender)
+Fae Court Dress (4 lb.)
+Orange Robe
+Wizard's Spellbook
+Hobgoblin Spellbook
+Spellbook of evil mage
+Potion of Cure Light Wounds (1d8+2)
+Potion of Remove Fear x 2
+Potion of Cure Moderate Wounds (2d8+5)
+Potion of Lesser Restoration
+Wand of See Invisibility (36 charges)
+
+Advancement:
+XP: 86950
+Level 13: Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5 | Party sync baseline
+
+Personal Information:
+Alignment: Chaotic Good
+
+Sheet Settings:
+Party: TeamD20_T&E
+Rolz Room ID: 1jgtoswkc0

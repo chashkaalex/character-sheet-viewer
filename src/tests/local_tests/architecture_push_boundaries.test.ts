@@ -91,14 +91,15 @@ describe('Architecture Guardrails: Encapsulated HookRegistry & Leaves-to-Root DA
     expect(violations).toEqual([]);
   });
 
-  test('2. Parse-Order Permutation Proof: Canonical, reversed, and 5 shuffled booking step orders produce identical CharacterRep across Thror, Bess, Morty, Dein, and Azim', () => {
+  test('2. Parse-Order Permutation Proof: Canonical, reversed, and 5 shuffled booking step orders produce identical CharacterRep across Thror, Bess, Morty, Dein, Azim, and Nerixina', () => {
     const sheetsDir = path.join(__dirname, 'test_character_sheets');
     const sheetFiles = [
       'thror_test.txt',
       'bess_test.txt',
       'morty_test.txt',
       'dein_test.txt',
-      'azim_test.txt'
+      'azim_test.txt',
+      'nerixina_test.txt'
     ];
 
     const seeds = [42, 1337, 2026, 9001, 314159];

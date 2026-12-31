@@ -66,8 +66,9 @@ export function ParsePreparedSlotsDivine(casterClassName: string, preparedSpells
         if (cleanLine.toLowerCase().startsWith('level')) {
             const spellLevelNum = GetFirstNumberFromALine(cleanLine);
             levelName = String(spellLevelNum); // Ensure string key
-            if (cleanLine.toLowerCase().includes('domain')) {
-                levelName += ' - domain';
+            const poolMatch = cleanLine.match(/-\s*([a-z][a-z\s]*)$/i);
+            if (poolMatch) {
+                levelName += ` - ${poolMatch[1].trim().toLowerCase()}`;
             }
             preparedSpells[levelName] = [];
         } else if (levelName) {

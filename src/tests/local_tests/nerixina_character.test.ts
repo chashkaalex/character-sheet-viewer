@@ -1,0 +1,199 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { CharacterError } from '../../server/character/character';
+import {
+  AddStatusToCharacter,
+  GetCharacterRepByDocId,
+  GetLevelUpOptions,
+  OnLongRest,
+  OnUseAction
+} from '../../server/character/character_manipulation';
+
+describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5', () => {
+  const SHEETS_DIR = path.join(__dirname, 'test_character_sheets');
+  const NERIXINA_SOURCE = path.join(SHEETS_DIR, 'nerixina_test.txt');
+  const TEMP_DIR = path.join(SHEETS_DIR, 'temp');
+  let tempSheetPath: string;
+
+  beforeEach(() => {
+    if (!fs.existsSync(TEMP_DIR)) {
+      fs.mkdirSync(TEMP_DIR, { recursive: true });
+    }
+    tempSheetPath = path.join(TEMP_DIR, `temp_nerixina_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.txt`);
+    fs.copyFileSync(NERIXINA_SOURCE, tempSheetPath);
+  });
+
+  afterEach(() => {
+    if (fs.existsSync(tempSheetPath)) {
+      fs.unlinkSync(tempSheetPath);
+    }
+  });
+
+  test('1. Parses Nerixina with zero errors/warnings and exact D&D 3.5e stats (BAB, Saves, Init, AC, Abilities, Skills, Advancement)', () => {
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    expect(rep.parseSuccess).toBe(true);
+    expect(rep.parseErrors).toEqual([]);
+    expect(rep.parseWarnings).toEqual([]);
+    expect(rep.name).toBe('Nerixina Amalahr, a.k.a. Saura');
+    expect(rep.race).toBe('Elf');
+    expect(rep.classes).toEqual([
+      { name: 'Wizard', level: 5 },
+      { name: 'Master Specialist', level: 3 },
+      { name: 'Mage of the Arcane Order', level: 5 }
+    ]);
+
+    // Abilities: Dex 18 + 2 Gloves = 20 (+5), Int 24 + 4 Headband = 28 (+9)
+    expect(rep.abilities.Str.currentScore).toBe(10);
+    expect(rep.abilities.Dex.score).toBe(18);
+    expect(rep.abilities.Dex.currentScore).toBe(20);
+    expect(rep.abilities.Con.currentScore).toBe(15);
+    expect(rep.abilities.Int.score).toBe(24);
+    expect(rep.abilities.Int.currentScore).toBe(28);
+    expect(rep.abilities.Wis.currentScore).toBe(16);
+    expect(rep.abilities.Cha.currentScore).toBe(12);
+
+    // HP, Init (+5 Dex + 4 Improved Initiative = +9), Speed (30 ft.)
+    expect(rep.hp).toEqual({ current: 66, max: 66 });
+    expect(rep.initBonus.bonus).toBe(9);
+    expect(rep.speed.currentScore).toBe(30);
+
+    // Saves (Robe of Greater Resistance +2 overrides Cloak +1; Passionate +1 Fort / -1 Will):
+    // Fort: 3 base + 2 Con + 2 Res + 1 Passionate = +8
+    // Ref:  3 base + 5 Dex + 2 Res = +10
+    // Will: 11 base + 3 Wis + 2 Res - 1 Passionate = +15
+    expect(rep.saves.Fort.bonus).toBe(8);
+    expect(rep.saves.Ref.bonus).toBe(10);
+    expect(rep.saves.Will.bonus).toBe(15);
+
+    // AC (by the book): 10 + 5 Dex + 2 Amulet of Natural Armor + 1 Ring of Protection = 18
+    expect(rep.ac.bonus).toBe(18);
+    expect(rep.ac.touch.bonus).toBe(16);
+    expect(rep.ac.flatFooted.bonus).toBe(13);
+
+    // Skills: Spellcraft = 16 ranks + 9 Int + 3 Skill Focus + 2 Synergy (Knowledge Arcana) = +30
+    expect(rep.skills['Spellcraft'].bonus).toBe(30);
+    expect(rep.skills['Concentration'].bonus).toBe(18);
+    expect(rep.skills['Knowledge (Arcana)'].bonus).toBe(25);
+    expect(rep.skills['Listen'].bonus).toBe(5); // +3 Wis + 2 Elf
+    expect(rep.skills['Spot'].bonus).toBe(5);
+
+    // Sheet Settings & Advancement
+    expect(rep.partyName).toBe('TeamD20_T&E');
+    expect(rep.rolzRoomId).toBe('1jgtoswkc0');
+    expect(rep.advancement?.xp).toBe(86950);
+    expect(rep.advancement?.nextLevelXp).toBe(91000);
+
+    // Level-Up Options recognize all 3 classes
+    const opts = GetLevelUpOptions(tempSheetPath);
+    expect(opts instanceof CharacterError).toBe(false);
+    if (!(opts instanceof CharacterError)) {
+      expect(opts.currentClasses.map(c => c.name)).toEqual([
+        'Wizard',
+        'Master Specialist',
+        'Mage of the Arcane Order'
+      ]);
+    }
+  });
+
+  test('2. Computes exact weapons & touch attacks (Elvencraft Longbow +13 / 1d8+1, Ranged Touch +10, Noncombatant Dagger +3, Point Blank Shot)', () => {
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    // Ranged Touch: +5 BAB + 5 Dex = +10; Melee Touch: +5 BAB + 0 Str - 2 Noncombatant = +3
+    expect(rep.rangedTouchAttack.bonus).toBe(10);
+    expect(rep.meleeTouchAttack.bonus).toBe(3);
+
+    // Masterwork Composite Elvencraft Longbow + Bracers of Archery Greater: +13 Atk, 1d8 + 1 Dmg
+    const bow = rep.weapons.find((w: any) => w.name.includes('Elvencraft Longbow'));
+    expect(bow).toBeDefined();
+    expect(bow.attackBonus.bonus).toBe(13);
+    expect(bow.dmgValue).toBe('1d8 + 1');
+    expect(bow.critValue).toBe('X3');
+
+    // Dagger: +5 BAB + 0 Str - 2 Noncombatant = +3
+    const dagger = rep.weapons.find((w: any) => w.name === 'Dagger');
+    expect(dagger).toBeDefined();
+    expect(dagger.attackBonus.bonus).toBe(3);
+
+    // Point Blank Shot (< 30 ft.) adds +1 to ranged attack & damage (+14 / 1d8 + 2, Ranged Touch +11)
+    const afterPbs = OnUseAction(tempSheetPath, 'Point Blank Shot (< 30 ft.)');
+    expect(afterPbs instanceof CharacterError).toBe(false);
+    if (afterPbs instanceof CharacterError) return;
+    expect(afterPbs.rangedTouchAttack.bonus).toBe(11);
+    const pbsBow = afterPbs.weapons.find((w: any) => w.name.includes('Elvencraft Longbow'));
+    expect(pbsBow.attackBonus.bonus).toBe(14);
+    expect(pbsBow.dmgValue).toBe('1d8 + 2');
+  });
+
+  test('3. Computes CL 13 Focused Specialist (Conjuration) slots, Save DCs, Metamagic, Active Buffs, and Tracked Actions + Long Rest', () => {
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    const wizardData = rep.spellCasting.classSpellCastingData.find((c: any) => c.className === 'Wizard');
+    expect(wizardData).toBeDefined();
+    expect(wizardData.level).toBe(13);
+    expect(wizardData.subtitle).toBe('Focused Specialist: Conjuration');
+    expect(wizardData.facets?.specialistSchool).toBe('Conjuration');
+    expect(wizardData.facets?.bannedSchools).toEqual(['Enchantment', 'Evocation', 'Necromancy']);
+
+    // Focused Specialist slots (Int 28 / +9): [3,6,5,5,5,4,2,1] general + [3,3,3,3,3,3,3,3] conjuration
+    expect(wizardData.spellSlots.slice(0, 8)).toEqual([3, 6, 5, 5, 5, 4, 2, 1]);
+    expect(wizardData.bonusSlots?.conjuration?.slice(0, 8)).toEqual([3, 3, 3, 3, 3, 3, 3, 3]);
+
+    // Every prepared spell in all 16 level/specialist buckets is valid
+    for (const [lvlKey, slots] of Object.entries(wizardData.preparedSpells)) {
+      for (const slot of slots as any[]) {
+        expect({ lvlKey, spell: slot.spell, isValid: slot.isValid }).toEqual(
+          expect.objectContaining({ isValid: true })
+        );
+      }
+    }
+
+    // Save DCs:
+    // Conjuration (Grease, Lv 1): 10 + 1 + 9 Int + 1 SF + 1 GSF = 22
+    expect(wizardData.preparedSpells['1 - conjuration'][0].saveDc).toBe(22);
+    // Conjuration (Stun Ray, Lv 7): 10 + 7 + 9 Int + 1 SF + 1 GSF = 28
+    expect(wizardData.preparedSpells['7 - conjuration'][0].saveDc).toBe(28);
+    // Transmutation (Slow, Lv 3): 10 + 3 + 9 Int + 1 SF = 23
+    const slowSlot = wizardData.preparedSpells['3'].find((s: any) => s.spell === 'Slow');
+    expect(slowSlot?.saveDc).toBe(23);
+
+    // Metamagic feats
+    const metaTags = rep.spellCasting.availableMetamagic.map((m: any) => m.tag);
+    expect(metaTags).toEqual(expect.arrayContaining(['Cooperative', 'Extended', 'Sculpted']));
+
+    // Active buffs: Mage Armor, Greater (+6 Armor AC -> 24) & Nerveskitter (+5 Init -> 14)
+    const afterArmor = AddStatusToCharacter(tempSheetPath, 'Mage Armor, Greater', 780);
+    expect(afterArmor instanceof CharacterError).toBe(false);
+    if (afterArmor instanceof CharacterError) return;
+    expect(afterArmor.ac.bonus).toBe(24);
+
+    const afterNerve = AddStatusToCharacter(tempSheetPath, 'Nerveskitter', 1);
+    expect(afterNerve instanceof CharacterError).toBe(false);
+    if (afterNerve instanceof CharacterError) return;
+    expect(afterNerve.initBonus.bonus).toBe(14);
+
+    // Tracked actions: Abrupt Jaunt (9/day), Boots of Long Stepping (3/day), Metamagic School Focus (3/day), Pearl of Power (1/day)
+    expect(afterNerve.actionsMetadata['Abrupt Jaunt'].maxUses).toBe(9);
+    expect(afterNerve.actionsMetadata['Boots of Long Stepping'].maxUses).toBe(3);
+    expect(afterNerve.actionsMetadata['Metamagic School Focus'].maxUses).toBe(3);
+    expect(afterNerve.actionsMetadata['Pearl of Power'].maxUses).toBe(1);
+
+    const afterJaunt = OnUseAction(tempSheetPath, 'Abrupt Jaunt');
+    expect(afterJaunt instanceof CharacterError).toBe(false);
+    if (afterJaunt instanceof CharacterError) return;
+    expect(afterJaunt.actionsMetadata['Abrupt Jaunt'].usesRemaining).toBe(8);
+
+    const afterRest = OnLongRest(tempSheetPath);
+    expect(afterRest instanceof CharacterError).toBe(false);
+    if (afterRest instanceof CharacterError) return;
+    expect(afterRest.ac.bonus).toBe(18);
+    expect(afterRest.initBonus.bonus).toBe(9);
+    expect(afterRest.actionsMetadata['Abrupt Jaunt'].usesRemaining).toBe(9);
+  });
+});

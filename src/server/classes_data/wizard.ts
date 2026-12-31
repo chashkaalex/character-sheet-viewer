@@ -106,70 +106,78 @@ export const Wizard: ClassData = createClassData({
     ],
     spells: {
       0: [
-        'Acid Splash', 'Arcane Mark', 'Dancing Lights', 'Daze', 'Detect Magic', 'Detect Poison',
-        'Disrupt Undead', 'Flare', 'Ghost Sound', 'Light', 'Mage Hand', 'Mending', 'Message',
-        'Open/Close', 'Prestidigitation', 'Ray of Frost', 'Read Magic', 'Resistance', 'Touch of Fatigue'
+        'Acid Splash', 'Amanuensis', 'Arcane Mark', 'Caltrops', 'Dancing Lights', 'Daze', 'Detect Magic',
+        'Detect Poison', 'Disrupt Undead', 'Flare', 'Ghost Sound', 'Launch Bolt', 'Launch Item', 'Light',
+        'Mage Hand', 'Mending', 'Message', 'Open/Close', 'Prestidigitation', 'Ray of Frost', 'Read Magic',
+        'Repair Minor Damage', 'Resistance', 'Silent Portal', 'Stick', 'Touch of Fatigue'
       ],
       1: [
-        'Alarm', 'Burning Hands', 'Cause Fear', 'Charm Person', 'Chill Touch', 'Color Spray',
-        'Comprehend Languages', 'Detect Secret Doors', 'Disguise Self', 'Endure Elements',
-        'Enlarge Person', 'Expeditious Retreat', 'Feather Fall', 'Grease', 'Hypnotism',
-        'Identify', 'Jump', 'Mage Armor', 'Magic Missile', 'Magic Weapon', 'Mount',
-        'Obscuring Mist', 'Protection from Chaos', 'Protection from Evil', 'Protection from Good',
-        'Protection from Law', 'Ray of Enfeeblement', 'Reduce Person', 'Shield', 'Shocking Grasp',
-        'Silent Image', 'Sleep', 'Summon Monster I', 'True Strike', 'Unseen Servant'
+        'Alarm', 'Benign Transposition', 'Blockade', 'Burning Hands', 'Cause Fear', 'Charm Person',
+        'Chill Touch', 'Color Spray', 'Comprehend Languages', 'Corrosive Grasp', 'Detect Secret Doors',
+        'Disguise Self', 'Endure Elements', 'Enlarge Person', 'Expeditious Retreat', 'Familiar Pocket',
+        'Feather Fall', 'Grease', 'Hypnotism', 'Identify', 'Jump', 'Mage Armor', 'Magic Missile',
+        'Magic Weapon', 'Mount', 'Nerveskitter', 'Obscuring Mist', 'Orb of Acid, Lesser',
+        'Protection from Chaos', 'Protection from Evil', 'Protection from Good', 'Protection from Law',
+        'Ray of Enfeeblement', 'Reduce Person', 'Seething Eyebane', 'Shield', 'Shocking Grasp',
+        'Silent Image', 'Sleep', 'Summon Monster I', 'True Casting', 'True Strike', 'Unseen Servant',
+        'Wall of Smoke'
       ],
       2: [
-        'Acid Arrow', 'Alter Self', 'Arcane Lock', 'Bear\'s Endurance', 'Blindness/Deafness',
-        'Blur', 'Bull\'s Strength', 'Cat\'s Grace', 'Command Undead', 'Darkness', 'Darkvision',
-        'Daze Monster', 'Detect Thoughts', 'Eagle\'s Splendor', 'False Life', 'Flaming Sphere',
-        'Fog Cloud', 'Fox\'s Cunning', 'Ghoul Touch', 'Glitterdust', 'Gust of Wind',
-        'Hideous Laughter', 'Hypnotic Pattern', 'Invisibility', 'Knock', 'Levitate',
-        'Minor Image', 'Mirror Image', 'Misdirection', 'Owl\'s Wisdom', 'Protection from Arrows',
-        'Pyrotechnics', 'Resist Energy', 'Rope Trick', 'Scorching Ray', 'See Invisibility',
-        'Shatter', 'Spider Climb', 'Summon Monster II', 'Touch of Idiocy', 'Web', 'Whispering Wind'
+        'Acid Arrow', 'Alter Self', 'Arcane Lock', 'Ashstar', 'Baleful Transposition', 'Bear\'s Endurance',
+        'Blindness/Deafness', 'Blur', 'Bull\'s Strength', 'Cat\'s Grace', 'Cloud of Bewilderment',
+        'Cloud of Knives', 'Command Undead', 'Darkness', 'Darkvision', 'Daze Monster', 'Detect Thoughts',
+        'Eagle\'s Splendor', 'False Life', 'Flaming Sphere', 'Fog Cloud', 'Fox\'s Cunning', 'Ghoul Touch',
+        'Glitterdust', 'Gust of Wind', 'Heroics', 'Hideous Laughter', 'Hypnotic Pattern', 'Invisibility',
+        'Knock', 'Levitate', 'Minor Image', 'Mirror Image', 'Misdirection', 'Owl\'s Wisdom',
+        'Protection from Arrows', 'Pyrotechnics', 'Resist Energy', 'Rope Trick', 'Scorching Ray',
+        'See Invisibility', 'Shatter', 'Spider Climb', 'Summon Monster II', 'Touch of Idiocy', 'Web',
+        'Whispering Wind'
       ],
       3: [
-        'Arcane Sight', 'Blink', 'Clairaudience/Clairvoyance', 'Daylight', 'Deep Slumber',
+        'Alter Fortune', 'Anticipate Teleportation', 'Arcane Sight', 'Bands of Steel', 'Blink',
+        'Clairaudience/Clairvoyance', 'Corpse Candle', 'Daylight', 'Deep Slumber', 'Dimension Step',
         'Dispel Magic', 'Displacement', 'Fireball', 'Flame Arrow', 'Fly', 'Gaseous Form',
         'Gentle Repose', 'Halt Undead', 'Haste', 'Heroism', 'Hold Person', 'Invisibility Sphere',
-        'Keen Edge', 'Lightning Bolt', 'Magic Circle against Chaos', 'Magic Circle against Evil',
-        'Magic Circle against Good', 'Magic Circle against Law', 'Magic Weapon, Greater',
-        'Major Image', 'Nondetection', 'Phantom Steed', 'Protection from Energy', 'Ray of Exhaustion',
-        'Slow', 'Stinking Cloud', 'Suggestion', 'Summon Monster III', 'Tiny Hut', 'Tongues',
-        'Vampiric Touch', 'Water Breathing', 'Wind Wall'
+        'Keen Edge', 'Lightning Bolt', 'Mage Armor, Greater', 'Magic Circle against Chaos',
+        'Magic Circle against Evil', 'Magic Circle against Good', 'Magic Circle against Law',
+        'Magic Weapon, Greater', 'Major Image', 'Melf\'s Unicorn Arrow', 'Mestil\'s Acid Breath',
+        'Nondetection', 'Phantom Steed', 'Protection from Energy', 'Ray of Exhaustion', 'Slow',
+        'Stinking Cloud', 'Suggestion', 'Summon Monster III', 'Tiny Hut', 'Tongues', 'Vampiric Touch',
+        'Water Breathing', 'Wind Wall'
       ],
       4: [
-        'Arcane Eye', 'Bestow Curse', 'Black Tentacles', 'Charm Monster', 'Confusion',
-        'Crushing Despair', 'Dimension Door', 'Dimensional Anchor', 'Enervation', 'Enlarge Person, Mass',
-        'Fear', 'Fire Shield', 'Fire Trap', 'Geas, Lesser', 'Globe of Invulnerability, Lesser',
-        'Greater Invisibility', 'Invisibility, Greater', 'Ice Storm', 'Phantasmal Killer',
-        'Polymorph', 'Remove Curse', 'Resilient Sphere', 'Scrying', 'Shout', 'Solid Fog',
-        'Stone Shape', 'Stoneskin', 'Summon Monster IV', 'Wall of Fire', 'Wall of Ice'
+        'Arcane Eye', 'Assay Spell Resistance', 'Bestow Curse', 'Black Tentacles', 'Bloodstar',
+        'Celerity', 'Charm Monster', 'Confusion', 'Crushing Despair', 'Dimension Door',
+        'Dimensional Anchor', 'Enervation', 'Enlarge Person, Mass', 'Fear', 'Fire Shield', 'Fire Trap',
+        'Geas, Lesser', 'Globe of Invulnerability, Lesser', 'Greater Invisibility', 'Invisibility, Greater',
+        'Ice Storm', 'Phantasmal Killer', 'Polymorph', 'Remove Curse', 'Resilient Sphere', 'Scrying',
+        'Shout', 'Solid Fog', 'Stone Shape', 'Stoneskin', 'Summon Monster IV', 'Wall of Fire',
+        'Wall of Ice', 'Wall of Sand'
       ],
       5: [
         'Baleful Polymorph', 'Break Enchantment', 'Cloudkill', 'Cone of Cold', 'Contact Other Plane',
-        'Dismissal', 'Dominate Person', 'Feeblemind', 'Hold Monster', 'Magic Jar', 'Mind Fog',
-        'Overland Flight', 'Passwall', 'Permanency', 'Persistent Image', 'Prying Eyes',
-        'Sending', 'Summon Monster V', 'Telekinesis', 'Telepathic Bond', 'Teleport',
-        'Wall of Force', 'Wall of Stone', 'Waves of Fatigue'
+        'Dismissal', 'Dominate Person', 'Evacuation Rune', 'Feeblemind', 'Friend to Foe', 'Hold Monster',
+        'Magic Jar', 'Mind Fog', 'Overland Flight', 'Passwall', 'Permanency', 'Persistent Image',
+        'Prying Eyes', 'Sending', 'Shadow Evocation', 'Summon Monster V', 'Telekinesis',
+        'Telepathic Bond', 'Teleport', 'Transmute Rock to Mud', 'Wall of Force', 'Wall of Good',
+        'Wall of Stone', 'Waves of Fatigue'
       ],
       6: [
         'Acid Fog', 'Analyze Dweomer', 'Antimagic Field', 'Bear\'s Endurance, Mass', 'Bull\'s Strength, Mass',
         'Cat\'s Grace, Mass', 'Chain Lightning', 'Circle of Death', 'Contingency', 'Create Undead',
         'Disintegrate', 'Dispel Magic, Greater', 'Eagle\'s Splendor, Mass', 'Eyebite', 'Flesh to Stone',
-        'Fox\'s Cunning, Mass', 'Freezing Sphere', 'Geas/Quest', 'Globe of Invulnerability',
+        'Fox\'s Cunning, Mass', 'Freezing Fog', 'Freezing Sphere', 'Geas/Quest', 'Globe of Invulnerability',
         'Heroism, Greater', 'Legend Lore', 'Mislead', 'Move Earth', 'Owl\'s Wisdom, Mass',
         'Planar Binding', 'Repulsion', 'Shadow Walk', 'Suggestion, Mass', 'Summon Monster VI',
-        'Transformation', 'True Seeing', 'Undeath to Death', 'Veil', 'Wall of Iron'
+        'Transformation', 'True Seeing', 'Tunnel Swallow', 'Undeath to Death', 'Veil', 'Wall of Iron'
       ],
       7: [
-        'Arcane Sight, Greater', 'Banishment', 'Control Undead', 'Control Weather', 'Delayed Blast Fireball',
-        'Ethereal Jaunt', 'Finger of Death', 'Forcecage', 'Hold Person, Mass', 'Insanity',
-        'Invisibility, Mass', 'Limited Wish', 'Magnificent Mansion', 'Phase Door', 'Plane Shift',
-        'Power Word Blind', 'Prismatic Spray', 'Project Image', 'Reverse Gravity', 'Scrying, Greater',
-        'Shadow Conjuration, Greater', 'Simulacrum', 'Spell Turning', 'Summon Monster VII',
-        'Teleport, Greater', 'Teleport Object', 'Vision', 'Waves of Exhaustion'
+        'Arcane Sight, Greater', 'Banishment', 'Choking Cobwebs', 'Control Undead', 'Control Weather',
+        'Delayed Blast Fireball', 'Ethereal Jaunt', 'Finger of Death', 'Forcecage', 'Hold Person, Mass',
+        'Insanity', 'Invisibility, Mass', 'Limited Wish', 'Magnificent Mansion', 'Phase Door',
+        'Plane Shift', 'Power Word Blind', 'Prismatic Spray', 'Project Image', 'Reverse Gravity',
+        'Scrying, Greater', 'Shadow Conjuration, Greater', 'Simulacrum', 'Spell Turning', 'Stun Ray',
+        'Summon Monster VII', 'Teleport, Greater', 'Teleport Object', 'Vision', 'Waves of Exhaustion'
       ],
       8: [
         'Antipathy', 'Binding', 'Charm Monster, Mass', 'Clone', 'Create Greater Undead',

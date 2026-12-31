@@ -2,9 +2,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Character, CharacterError } from '../../server/character/character';
 import { getCharacterRep } from '../../server/character/character_rep';
-import { GetCharacterByDocId, GetCharacterRepByDocId, OnLongRest, OnUseAction } from '../../server/character/character_manipulation';
+import { AddStatusToCharacter, GetCharacterByDocId, GetCharacterRepByDocId, OnLongRest, OnUseAction } from '../../server/character/character_manipulation';
 import { ParsePreparedSpellsStructure } from '../../server/character/parsers/doc_parser';
-import { ExtractAndValidateSpell } from '../../server/character/spells';
+import { ExtractAndValidateSpell, GetSpellData } from '../../server/character/spells';
 
 function buildNerixinaPhase1Lines(): string[] {
   return [
@@ -334,5 +334,54 @@ describe('Vector 1B Phase 1 — Master Specialist, Mage of the Arcane Order, Foc
     if (afterRest instanceof CharacterError) return;
     expect(afterRest.actionsMetadata['Boots of Long Stepping'].usesRemaining).toBe(3);
     expect(afterRest.actionsMetadata['Pearl of Power'].usesRemaining).toBe(1);
+  });
+
+  test('7. Phase 4 Spellbook: All 58 Spell Compendium / PHB II spells resolve, Mage Armor Greater (+6 AC), Nerveskitter (+5 Init), and School Save DCs', () => {
+    const spellsByLevel: Array<[number, string]> = [
+      [0, 'Caltrops'], [0, 'Silent Portal'], [0, 'Amanuensis'], [0, 'Launch Bolt'],
+      [0, 'Launch Item'], [0, 'Repair Minor Damage'], [0, 'Stick'],
+      [1, 'Orb of Acid, Lesser'], [1, 'Seething Eyebane'], [1, 'Wall of Smoke'], [1, 'Blockade'],
+      [1, 'Corrosive Grasp'], [1, 'Benign Transposition'], [1, 'True Casting'], [1, 'Nerveskitter'],
+      [1, 'Familiar Pocket'],
+      [2, 'Cloud of Bewilderment'], [2, 'Cloud of Knives'], [2, 'Baleful Transposition'],
+      [2, 'Ashstar'], [2, 'Acid Arrow'], [2, 'Heroics'],
+      [3, 'Anticipate Teleportation'], [3, 'Bands of Steel'], [3, 'Corpse Candle'],
+      [3, 'Dimension Step'], [3, 'Mage Armor, Greater'], [3, 'Mestil\'s Acid Breath'],
+      [3, 'Melf\'s Unicorn Arrow'], [3, 'Alter Fortune'],
+      [4, 'Solid Fog'], [4, 'Dimension Door'], [4, 'Black Tentacles'], [4, 'Bloodstar'],
+      [4, 'Wall of Sand'], [4, 'Assay Spell Resistance'], [4, 'Celerity'],
+      [5, 'Wall of Good'], [5, 'Cloudkill'], [5, 'Teleport'], [5, 'Wall of Stone'],
+      [5, 'Evacuation Rune'], [5, 'Telepathic Bond'], [5, 'Contact Other Plane'],
+      [5, 'Friend to Foe'], [5, 'Shadow Evocation'], [5, 'Overland Flight'],
+      [5, 'Transmute Rock to Mud'],
+      [6, 'Antimagic Field'], [6, 'Dispel Magic, Greater'], [6, 'True Seeing'],
+      [6, 'Tunnel Swallow'], [6, 'Freezing Fog'], [6, 'Acid Fog'], [6, 'Disintegrate'],
+      [7, 'Choking Cobwebs'], [7, 'Stun Ray'], [7, 'Reverse Gravity']
+    ];
+
+    for (const [lvl, name] of spellsByLevel) {
+      expect(GetSpellData(name)).not.toBeNull();
+      const validation = ExtractAndValidateSpell('Wizard', lvl, String(lvl), name, []);
+      expect(validation.isValid).toBe(true);
+      expect(validation.extractedName).toBe(name);
+    }
+
+    // Active buffs: Mage Armor, Greater (+6 Armor AC => 18 + 6 = 24) and Nerveskitter (+5 Init => 9 + 5 = 14)
+    const afterArmor = AddStatusToCharacter(tempSheetPath, 'Mage Armor, Greater', 780);
+    expect(afterArmor instanceof CharacterError).toBe(false);
+    if (afterArmor instanceof CharacterError) return;
+    expect(afterArmor.ac.bonus).toBe(24);
+    expect(afterArmor.ac.touch.bonus).toBe(16);
+
+    const afterNerve = AddStatusToCharacter(tempSheetPath, 'Nerveskitter', 1);
+    expect(afterNerve instanceof CharacterError).toBe(false);
+    if (afterNerve instanceof CharacterError) return;
+    expect(afterNerve.initBonus.bonus).toBe(14);
+
+    // Conjuration Save DC (10 + 1 + 9 Int + 1 SF + 1 GSF = 22 for Grease)
+    const wizardData = afterNerve.spellCasting.classSpellCastingData.find((c: any) => c.className === 'Wizard');
+    const greaseSlot = wizardData.preparedSpells['1 - conjuration']?.[0];
+    expect(greaseSlot).toBeDefined();
+    expect(greaseSlot.saveDc).toBe(22);
   });
 });
