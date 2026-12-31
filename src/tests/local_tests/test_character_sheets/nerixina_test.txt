@@ -154,13 +154,12 @@ Use Magic Device (Cha): 0
 Battle Gear:
 Masterwork Composite Elvencraft Longbow
 Dagger (1d4/19-20) x 2
-Arrows x 64
-Arrows of Elf Bane +1 x 10
-Arrows of Dragonslain (small) x 3
+Arrows (0 lb., in Quiver of Ehlonna) x 64
+Arrows of Elf Bane +1 (0 lb., in Quiver of Ehlonna) x 10
+Arrows of Dragonslain (small, 0 lb., in Quiver of Ehlonna) x 3
 Amulet of Natural Armor +2
 Bracers of Archery Greater
 Boots of Long Stepping
-Brooch of Shielding
 Cloak of Resistance +1
 Gloves of Dexterity +2
 Headband of Intellect +4
@@ -168,7 +167,7 @@ Ring of Protection +1
 Robe of Greater Resistance (Abj.) +2
 Magic Pearl of Power (1st level)
 Quiver of Ehlonna
-Good Cold Weather Outfit
+Good Cold Weather Outfit (0 lb., worn)
 Spell Component Pouch
 Behir Horn (vibrates 1 mile from dragon)
 Blessed Bandage (stabilize to 0 hp)
@@ -179,30 +178,31 @@ Pearl with a Red Spider on it
 
 Possessions:
 Handy Haversack
-Backpack x 3
-Bedroll
-Crowbar
-Flint and Steel
-Handaxe
-Iron Pot
-Small Shovel (2 lb.)
-Soap
-Waterskin
-Whetstone
-Winter Blanket
-Wool Cloak
-Explorer's Outfit
-Elven Outfit (Lavender)
-Fae Court Dress (4 lb.)
-Orange Robe
-Wizard's Spellbook
-Hobgoblin Spellbook
-Spellbook of evil mage
+Brooch of Shielding (0 lb., in Handy Haversack)
+Backpack (0 lb., in Handy Haversack) x 3
+Bedroll (0 lb., in Handy Haversack)
+Crowbar (0 lb., in Handy Haversack)
+Flint and Steel (0 lb., in Handy Haversack)
+Handaxe (0 lb., in Handy Haversack)
+Iron Pot (0 lb., in Handy Haversack)
+Small Shovel (0 lb., in Handy Haversack)
+Soap (0 lb., in Handy Haversack)
+Waterskin (0 lb., in Handy Haversack)
+Whetstone (0 lb., in Handy Haversack)
+Winter Blanket (0 lb., in Handy Haversack)
+Wool Cloak (0 lb., in Handy Haversack)
+Explorer's Outfit (0 lb., in Handy Haversack)
+Elven Outfit (Lavender, 0 lb., in Handy Haversack)
+Fae Court Dress (0 lb., in Handy Haversack)
+Orange Robe (0 lb., in Handy Haversack)
+Wizard's Spellbook (0 lb., in Handy Haversack)
+Hobgoblin Spellbook (0 lb., in Handy Haversack)
+Spellbook of evil mage (0 lb., in Handy Haversack)
 Potion of Cure Light Wounds (1d8+2)
 Potion of Remove Fear x 2
 Potion of Cure Moderate Wounds (2d8+5)
 Potion of Lesser Restoration
-Wand of See Invisibility (36 charges)
+Wand of See Invisibility (36 charges, 0 lb., in Handy Haversack)
 
 Advancement:
 XP: 86950

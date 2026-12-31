@@ -197,6 +197,14 @@ export const FeatEffects: Record<string, EffectData[]> = {
       valueResolver: (character: ICharacter) => StatusRelatedValue(character, 'Fighting Dragon', 2)
     }
   ],
+  'Dragonhunter': [
+    {
+      status: 'Dragonhunter',
+      property: 'ac',
+      modifierType: 'Dodge',
+      valueResolver: (character: ICharacter) => StatusRelatedValue(character, 'Fighting Dragon', 2)
+    }
+  ],
   'Dragonfoe': [
     {
       status: 'Dragonfoe',

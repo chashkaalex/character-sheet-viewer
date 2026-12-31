@@ -2,7 +2,7 @@
 
 > **Single Source of Truth** tracking all development vectors, current completion status, and upcoming priorities across the Character Sheet Viewer (D&D 3.5e).
 >
-> **Current Baseline:** `101` local Jest suites (`491` tests) passing · `21` classes · `7` core races · `0` ESLint errors · Vite + single-file GAS bundle (`dist/server/code.gs`) + Firebase RTDB cache & sync live.
+> **Current Baseline:** `103` local Jest suites (`507` tests) passing · `23` classes · `7` core races · `0` ESLint errors · Vite + single-file GAS bundle (`dist/server/code.gs`) + Firebase RTDB cache & sync live.
 
 ---
 
@@ -11,8 +11,8 @@
 | Priority | Vector | Status | Progress | Next Immediate Action |
 | :---: | :--- | :--- | :---: | :--- |
 | **Done** | **Vector 0 — Push-Based Bookkeeping & DAG Resolution** | **Complete** | `100%` (4/4 phases) | Complete: `Character.hooks: HookRegistry` (`HookToken<TApi>` in `src/server/character/hooks/`), 2-phase `BOOKING` → leaves-to-root `RESOLVING`, co-located class actions, boundary + permutation guardrails, `AGENTS.md` rule. |
-| **#1 (NOW)** | **Vector 1 — IRL Party Onboarding: Nerixina & Azim** | **In Progress** | `50%` (1/2 done) | Azim complete. Next: Nerixina (`Gray Elf Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5`) built cleanly on `HookRegistry`. |
-| **#2** | **Vector 2 — DM's View & Party Combat Roster** | **Planned** | `0%` (0/5 phases) | Phase 1: `Combatant` types, Firebase `combat` rules, `combat_roster.ts` + tests. |
+| **Done** | **Vector 1 — IRL Party Onboarding: Nerixina & Azim** | **Complete** | `100%` (2/2 done) | Both Azim and Nerixina onboarded with full D&D 3.5e rules, zero parse warnings, and E2E + permutation tests. |
+| **#1 (NOW)** | **Vector 2 — DM's View & Party Combat Roster** | **Planned** | `0%` (0/5 phases) | Phase 1: `Combatant` types, Firebase `combat` rules, `combat_roster.ts` + tests. |
 | **#3** | **Vector 3 — D&D 3.5e Core Mechanics Follow-Up (`M1–M11`)** | **In Progress** | `9%` (1/11 steps) | Tier 1: `M2` Structured Defenses (Typed DR, Energy Resistances, Miss Chance), `M3` ASF & CL checks, `M4` Uncanny Dodge, `M5` Space & Reach. |
 | **#4** | **Vector 4 — Full-Lifecycle Gold-Standard Test Suite** | **Stage 1 Done** | `45%` (Stage 1/3) | Stage 2: Remaining 7 PHB base classes, Tome of Battle, non-Human races, and Multiclass/PrC lifecycles. |
 | **#5** | **Vector 5 — Character Progression (XP & Level-Up)** | **Core Complete** | `90%` | Remaining campaign-play polish: in-app Add/Buy Item, dynamic `Prepared Spells:` sync on Int/Wis gear swaps, live sheet `Advancement:` rollout. |
@@ -50,22 +50,22 @@
   - [x] Normalized Azim T&E GDoc formatting (`Hp: 112/112`, one ability/skill per line, single `AC:` header, `Battle Gear:` / `Possessions:` split, `Advancement:` section with party XP history).
   - [x] Created `azim_test.txt` (leaving mock `azeem_test.txt` untouched) + `azim_character.test.ts` verifying Attack, Full Attack (TWF + Dervish Dance + Insightful Strike), AC, Saves, Speed, Skills, and Maneuvers.
 
-### 1B. Nerixina ("Nerixina Amalahr / Saura") — `Gray Elf Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5`
+### 1B. Nerixina ("Nerixina Amalahr / Saura") — `Gray Elf Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5` *(Completed)*
 - **T&E Sheet:** [Nerixina T&E](https://docs.google.com/document/d/1XGOH117VMevTg48cAIHXNx6j3QLmBHvtGn8T79b0Mmk/edit) (`1XGOH117VMevTg48cAIHXNx6j3QLmBHvtGn8T79b0Mmk`)
-- [ ] **Classes & Variants:**
-  - [ ] `Master Specialist` (*Complete Mage*, p. 70): 1/2 BAB, d4 HD, Good Will, full arcane caster progression, *Skill Focus (Spellcraft)*, *Expanded Spellbook*, *Greater Spell Focus*, *Minor School Esoterica*.
-  - [ ] `Mage of the Arcane Order` (*Complete Arcane*, p. 48): 1/2 BAB, d4 HD, Good Will, full arcane caster progression, *Spellpool I/II/III*, *Bonus Metamagic Feat*.
-  - [ ] `Focused Specialist (Conjuration)` (*Complete Mage*, p. 34: `-1` general slot / `+3` Conjuration specialist slots per level) & `Banned Schools` (Enchantment, Evocation, Necromancy).
-  - [ ] `Immediate Magic (Conjuration)` — **Abrupt Jaunt** (*PHB II*, p. 70: 10 ft. immediate teleport, `Int mod` times/day = `8/day` tracked action).
-- [ ] **Subrace, Feats, Traits & Gear:**
-  - [ ] Subrace prefix `Gray Elf` -> `Elf` racial traits.
-  - [ ] Feats: `Cooperative Spell`, `Cloudy Conjuration`, `Metamagic School Focus (Conjuration)`, `Sculpt Spell`, `Greater Spell Focus (Conjuration)`, `Spell Focus (Conjuration)` / `(Transmutation)`, `Point Blank Shot`.
-  - [ ] Flaws/Traits: `Noncombatant` (`-2` melee), `Passionate` (`+1 Fort, -1 Will`).
-  - [ ] Items: `Bracers of Archery, Greater`, `Boots of Long Stepping` (`3/day`), `Robe of Greater Resistance +2`, `Magic Pearl of Power (1st level)`, `Masterwork Composite Elvencraft Longbow`.
-  - [ ] Spellbook entries in `SpellsData` for her active Spell Compendium / PHB II spells (*Assay Spell Resistance*, *Celerity*, *Bloodstar*, *Wall of Sand*, *Friend to Foe*, *Freezing Fog*, *Tunnel Swallow*, *Stun Ray*, *Choking Cobwebs*, *Evacuation Rune*, etc.).
-- [ ] **Sheet Normalization & Tests:**
-  - [ ] Normalize Nerixina T&E GDoc formatting (structured `Prepared Spells:` with Conjuration specialist slots, `Battle Gear:` / `Possessions:` line-per-item, `Advancement:` section).
-  - [ ] Create `nerixina_test.txt` + comprehensive Jest test suite verifying Caster Level `13`, Focused Specialist slots (`3+3` through `1+3`), Conjuration/Transmutation Save DCs, Abrupt Jaunt daily pool, Ranged Touch & Elvencraft Longbow attacks, Saves, AC, and Skills.
+- [x] **Classes & Variants:**
+  - [x] `Master Specialist` (*Complete Mage*, p. 70): 1/2 BAB, d4 HD, Good Will, full arcane caster progression, *Skill Focus (Spellcraft)*, *Expanded Spellbook*, *Greater Spell Focus*, *School Esoterica*, *Caster Level Increase*.
+  - [x] `Mage of the Arcane Order` (*Complete Arcane*, p. 48): 1/2 BAB, d4 HD, Good Will, full arcane caster progression, *Spellpool I/II/III*, *Bonus Metamagic Feat*, *Regent*.
+  - [x] `Focused Specialist (Conjuration)` (*Complete Mage*, p. 34: `-1` general slot / `+3` Conjuration specialist slots per level) & `Banned Schools` via class-agnostic `SPELLCASTING_HOOKS` (`SlotPoolHook`, `subtitle`, `facets`).
+  - [x] `Immediate Magic (Conjuration)` — **Abrupt Jaunt** (*PHB II*, p. 70: 10 ft. immediate teleport, `Int mod` times/day = `9/day` tracked action).
+- [x] **Subrace, Feats, Traits & Gear:**
+  - [x] Subrace prefix `Gray Elf` -> `Elf` racial traits.
+  - [x] Feats: `Cooperative Spell` (`+0` metamagic), `Cloudy Conjuration`, `Metamagic School Focus (Conjuration)` (`3/day`), `Sculpt Spell` (`+1` metamagic), `Greater Spell Focus (Conjuration)`, `Spell Focus (Conjuration)` / `(Transmutation)`, `Dragonhunter`, `Point Blank Shot`.
+  - [x] Flaws/Traits: `Noncombatant` (`-2` melee), `Passionate` (`+1 Fort, -1 Will`), `Banned Schools`.
+  - [x] Items: `Bracers of Archery, Greater` (`+2` Atk / `+1` Dmg with bows via `WEAPON_HOOKS`), `Boots of Long Stepping` (`3/day`), `Robe of Greater Resistance +2`, `Magic Pearl of Power (1st level)` (`1/day`), `Masterwork Composite Elvencraft Longbow` (`+13` Atk / `1d8+1` Dmg by the book).
+  - [x] 58 Spell Compendium / PHB II / supplemental spellbook entries in `SpellsData` & `Wizard.spellCastingData.spells` (including `Mage Armor, Greater` `+6` AC and `Nerveskitter` `+5` Init).
+- [x] **Sheet Normalization & Tests:**
+  - [x] Created `nerixina_test.txt`, `nerixina_classes_and_casting.test.ts`, and `nerixina_character.test.ts` (zero parse errors/warnings, CL 13, Focused Specialist slots, Save DCs, Abrupt Jaunt, Ranged Touch & Elvencraft Longbow, Saves, AC `18`, Skills) + added `nerixina_test.txt` to `architecture_push_boundaries.test.ts` 6-permutation proof.
+  - [x] Updated Nerixina T&E GDoc (fixed Cyrillic `С`, `Special Abilities:`, `Amulet of Natural Armor +2`, appended `Prepared Spells:`, `Advancement:`, `Sheet Settings:`).
 
 ---
 
