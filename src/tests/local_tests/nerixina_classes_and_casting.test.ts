@@ -180,4 +180,75 @@ describe('Vector 1B Phase 1 — Master Specialist, Mage of the Arcane Order, Foc
 
     expect(getCharacterRep(reversed)).toEqual(getCharacterRep(canonical));
   });
+
+  test('5. Phase 2 Feats & Flaws: Cooperative/Sculpt Spell, Metamagic School Focus (3/day), Cloudy Conjuration, Dragonhunter, Noncombatant, Passionate & Banned Schools', () => {
+    const p2Lines = [
+      ...buildNerixinaPhase1Lines().map(line => {
+        if (line === 'Extend Spell') {
+          return [
+            'Extend Spell',
+            'Cooperative Spell',
+            'Sculpt Spell',
+            'Cloudy Conjuration',
+            'Metamagic School Focus (Conjuration)',
+            'Dragon Hunter',
+            'Dragonfoe',
+            'Point Blank Shot'
+          ].join('\n');
+        }
+        return line;
+      }),
+      'Flaws, Traits, Quirks:',
+      'Banned Schools (Enhancement, Evocation, Necromancy),',
+      'Noncombatant (-2 on melee rolls),',
+      'Passionate (+1 Fort, -1 Will).'
+    ];
+    fs.writeFileSync(tempSheetPath, p2Lines.join('\n'), 'utf8');
+
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    expect(rep.parseSuccess).toBe(true);
+    expect(rep.parseErrors).toEqual([]);
+    expect(rep.parseWarnings).toEqual([]);
+
+    // Passionate (+1 Fort, -1 Will): Fort 3+2+1=6, Ref 3+5=8, Will 11+3-1=13
+    expect(rep.saves.Fort.bonus).toBe(6);
+    expect(rep.saves.Ref.bonus).toBe(8);
+    expect(rep.saves.Will.bonus).toBe(13);
+
+    // Noncombatant (-2 melee attack only): Dagger melee +5 BAB + 0 Str - 2 = +3; Ranged Touch stays +10
+    const dagger = rep.weapons.find((w: any) => w.name === 'Dagger');
+    expect(dagger).toBeDefined();
+    expect(dagger.attackBonus.bonus).toBe(3);
+    expect(rep.meleeTouchAttack.bonus).toBe(3);
+    expect(rep.rangedTouchAttack.bonus).toBe(10);
+
+    // Metamagic feats: Extended (+1), Cooperative (+0), Sculpted (+1)
+    const metaTags = rep.spellCasting.availableMetamagic.map((m: any) => m.tag);
+    expect(metaTags).toEqual(expect.arrayContaining(['Cooperative', 'Extended', 'Sculpted']));
+    expect(ExtractAndValidateSpell('Wizard', 1, '1', '[Cooperative] Grease', []).isValid).toBe(true);
+    expect(ExtractAndValidateSpell('Wizard', 2, '2', '[Sculpted] Grease', []).isValid).toBe(true);
+    expect(ExtractAndValidateSpell('Wizard', 1, '1', '[Sculpted] Grease', []).isValid).toBe(false);
+
+    // Banned Schools facet normalized on Wizard
+    const wizardData = rep.spellCasting.classSpellCastingData.find((c: any) => c.className === 'Wizard');
+    expect(wizardData.facets?.bannedSchools).toEqual(['Enchantment', 'Evocation', 'Necromancy']);
+
+    // Metamagic School Focus (3/day) tracked action + Long Rest
+    expect(rep.actions).toContain('Metamagic School Focus');
+    expect(rep.actionsMetadata['Metamagic School Focus'].maxUses).toBe(3);
+    expect(rep.actionsMetadata['Metamagic School Focus'].usesRemaining).toBe(3);
+
+    const afterUse = OnUseAction(tempSheetPath, 'Metamagic School Focus');
+    expect(afterUse instanceof CharacterError).toBe(false);
+    if (afterUse instanceof CharacterError) return;
+    expect(afterUse.actionsMetadata['Metamagic School Focus'].usesRemaining).toBe(2);
+
+    const afterRest = OnLongRest(tempSheetPath);
+    expect(afterRest instanceof CharacterError).toBe(false);
+    if (afterRest instanceof CharacterError) return;
+    expect(afterRest.actionsMetadata['Metamagic School Focus'].usesRemaining).toBe(3);
+  });
 });

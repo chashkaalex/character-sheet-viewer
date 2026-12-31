@@ -17,6 +17,11 @@ export function ParseFlaws(character: ICharacter): void {
             if (theFlaw) {
                 const flawEffects = GetEffects(FlawsEffects, theFlaw);
                 if (flawEffects) {
+                    flawEffects.forEach(effect => {
+                        if ('callback' in effect && typeof effect.callback === 'function') {
+                            effect.args = { ...(effect.args || {}), rawLine: trimmedLine };
+                        }
+                    });
                     character.flaws.push(flawEffects);
                 }
             } else if (trimmedLine !== '') {

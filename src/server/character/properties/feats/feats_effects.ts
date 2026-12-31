@@ -8,6 +8,7 @@ import { TouchAttackBonus } from '../../property';
 import { WEAPON_HOOKS, UNARMED_HOOKS } from '../../gear/weapons/weapons';
 import { TWF_HOOKS } from '../../gear/weapons/twf';
 import { FULL_ATTACK_HOOKS } from '../../gear/weapons/full_attack';
+import { registerActions } from '../../actions/actions_effects';
 import { LIFECYCLE_HOOKS } from '../../state/state';
 import { METAMAGIC_DEFINITIONS, SPELLCASTING_HOOKS } from '../../spells';
 
@@ -864,6 +865,37 @@ export const FeatEffects: Record<string, EffectData[]> = {
     { status: 'Widen Spell', description: 'An area spell\'s area is doubled. Uses a spell slot three levels higher [57].' },
     { status: 'Widen Spell', callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.widened); } }
   ],
+  'Cooperative Spell': [
+    {
+      status: 'Cooperative Spell',
+      description: 'When cast simultaneously with another caster who has this feat, add +2 to caster level checks to overcome SR and +1 to the spell\'s save DC (Complete Arcane, p. 77). +0 spell slot adjustment.',
+      callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.cooperative); }
+    }
+  ],
+  'Sculpt Spell': [
+    {
+      status: 'Sculpt Spell',
+      description: 'Modify an area spell into a cylinder, four 10-ft. cubes, a 20-ft. ball, a 40-ft. cone, or a 120-ft. line. Uses a spell slot one level higher (Complete Arcane, p. 83).',
+      callback: (character: ICharacter) => { character.hooks.acquire(SPELLCASTING_HOOKS).registerMetamagic(METAMAGIC_DEFINITIONS.sculpted); }
+    }
+  ],
+  'Cloudy Conjuration': [
+    {
+      status: 'Cloudy Conjuration',
+      description: 'Whenever you cast a Conjuration spell, a 5-ft. radius cloud of sickening smoke appears adjacent to you or the spell\'s origin for 1 round (Complete Mage, p. 40).'
+    }
+  ],
+  'Metamagic School Focus': [
+    {
+      status: 'Metamagic School Focus',
+      description: '3/day: reduce the level adjustment of a metamagic feat applied to a spell from your chosen school by 1 level (Complete Mage, p. 45).',
+      callback: (character: ICharacter) => {
+        if (!character.actions.includes('Metamagic School Focus')) {
+          character.actions.push('Metamagic School Focus');
+        }
+      }
+    }
+  ],
   'Brew Potion': [
     { status: 'Brew Potion', description: 'You can create a potion of any 3rd-level or lower spell that you know and that targets one or more creatures (Caster Level 3rd prerequisite) [3].' }
   ],
@@ -1042,4 +1074,20 @@ export const FeatEffects: Record<string, EffectData[]> = {
     }
   ]
 };
+
+registerActions({
+  'Metamagic School Focus': {
+    statusName: 'Metamagic School Focus',
+    category: 'feat',
+    actionType: 'free',
+    maxDailyUsesResolver: () => 3,
+    calculateDuration: () => 0,
+    effects: [
+      {
+        status: 'Metamagic School Focus',
+        description: 'Reduce the level adjustment of a metamagic feat applied to a spell of your chosen school by 1 level (Complete Mage, p. 45).'
+      }
+    ]
+  }
+});
 

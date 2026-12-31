@@ -1,4 +1,6 @@
-import { EffectData, StaticPropertyEffect } from '../../state/effects';
+import { EffectData, MutatingEffectData } from '../../state/effects';
+import { SPELLCASTING_HOOKS } from '../../hooks/spellcasting_hooks';
+import { ICharacter } from '../../icharacter';
 
 /**
  * @type {Object.<string, EffectData[]>}
@@ -74,5 +76,38 @@ export const FlawsEffects: Record<string, EffectData[]> = {
     ],
     'Ancestral Codex': [
         { status: 'Ancestral Codex', property: 'Special', description: 'Ancestral weapon vow (-3 HP, -3 skill points ancestral weapon fee).' }
+    ],
+    'Noncombatant': [
+        {
+            status: 'Noncombatant',
+            property: 'meleeAttackBonus',
+            modifierType: 'Generic',
+            value: -2,
+            description: 'You take a -2 penalty on all melee attack rolls (Unearthed Arcana, p. 91).'
+        }
+    ],
+    'Passionate': [
+        { status: 'Passionate', property: 'Fort', modifierType: 'Generic', value: 1 },
+        { status: 'Passionate', property: 'Will', modifierType: 'Generic', value: -1 }
+    ],
+    'Banned Schools': [
+        {
+            status: 'Banned Schools',
+            description: 'Prohibited wizard spell schools.',
+            callback: (character: ICharacter, args: Record<string, unknown>) => {
+                const rawLine = (args['rawLine'] as string) || '';
+                const parenMatch = rawLine.match(/\(([^)]+)\)/);
+                if (parenMatch) {
+                    const schools = parenMatch[1]
+                        .split(/[,;]+/)
+                        .map(s => s.trim())
+                        .filter(Boolean)
+                        .map(s => (/^enhancement$/i.test(s) ? 'Enchantment' : s));
+                    if (schools.length > 0) {
+                        character.hooks.acquire(SPELLCASTING_HOOKS).bookCasterFacet('Wizard', 'bannedSchools', schools);
+                    }
+                }
+            }
+        } as MutatingEffectData
     ]
 };

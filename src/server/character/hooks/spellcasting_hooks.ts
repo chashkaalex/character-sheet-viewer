@@ -19,7 +19,9 @@ export const METAMAGIC_DEFINITIONS: Record<string, MetamagicDefinition> = {
   maximized: { tag: 'Maximized', featName: 'Maximize Spell', slotAdjustment: 3 },
   widened: { tag: 'Widened', featName: 'Widen Spell', slotAdjustment: 3 },
   quickened: { tag: 'Quickened', featName: 'Quicken Spell', slotAdjustment: 4 },
-  heightened: { tag: 'Heightened', featName: 'Heighten Spell', slotAdjustment: 1 }
+  heightened: { tag: 'Heightened', featName: 'Heighten Spell', slotAdjustment: 1 },
+  cooperative: { tag: 'Cooperative', featName: 'Cooperative Spell', slotAdjustment: 0 },
+  sculpted: { tag: 'Sculpted', featName: 'Sculpt Spell', slotAdjustment: 1 }
 };
 
 export interface CasterLevelModifierBooking {
