@@ -22,21 +22,58 @@
     }
 }
 
-/* Wide Desktop (>= 1100px): 2-Column Dashboard Workspace */
+/* Wide Desktop (>= 1100px): 2-Column Compact No-Scroll Dashboard Workspace */
 @media (min-width: 1100px) {
+    #dashboard.section {
+        padding: 10px 14px;
+    }
+
     .dashboard-layout {
         grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
-        grid-template-rows: auto auto 1fr;
+        grid-template-rows: auto auto minmax(0, 1fr);
         grid-template-areas:
             "hp controls"
             "quick-actions quick-actions"
             "combat statuses";
         align-items: stretch;
-        gap: 16px;
+        gap: 10px 14px;
+        height: 100%;
+        min-height: 0;
     }
 
     .dashboard-quick-actions-area {
         grid-area: quick-actions;
+    }
+
+    .dashboard-quick-actions-area .quick-actions-card {
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 6px 12px;
+        gap: 6px 12px;
+    }
+
+    .dashboard-quick-actions-area .quick-actions-header {
+        display: contents;
+    }
+
+    .dashboard-quick-actions-area .quick-actions-title {
+        order: 1;
+        font-size: 0.88em;
+        white-space: nowrap;
+    }
+
+    .dashboard-quick-actions-area .quick-actions-list {
+        order: 2;
+        flex: 1 1 auto;
+        gap: 6px;
+    }
+
+    .dashboard-quick-actions-area .quick-action-add-select {
+        order: 3;
+        height: 28px;
+        font-size: 0.85em;
+        margin-left: auto;
     }
 
     .dashboard-hp-area {
@@ -46,7 +83,16 @@
 
     .dashboard-hp-area .hp-container {
         width: 100%;
+        padding: 8px 12px;
+        gap: 10px;
         box-sizing: border-box;
+    }
+
+    .dashboard-hp-area .hpbutton {
+        min-height: 30px;
+        padding: 4px 12px;
+        font-size: 0.92em;
+        min-width: 68px;
     }
 
     .dashboard-controls-area {
@@ -57,66 +103,186 @@
 
     .dashboard-controls-area .dashboard-controls {
         width: 100%;
-        padding: 10px 12px;
+        padding: 6px 10px;
         border: 2px solid var(--border-color);
         border-radius: 8px;
         background-color: var(--background-secondary);
-        gap: 10px;
+        gap: 8px;
         align-items: center;
         justify-content: space-between;
         box-sizing: border-box;
+    }
+
+    .dashboard-controls-area .time-progression-controls {
+        min-height: 34px;
+        padding: 3px 8px;
+        gap: 6px;
+    }
+
+    .dashboard-controls-area .passed-button,
+    .dashboard-controls-area .time-amount-input,
+    .dashboard-controls-area .time-unit-select {
+        height: 28px;
+        min-height: 28px;
+        font-size: 0.9em;
     }
 
     .dashboard-combat-area {
         grid-area: combat;
         display: flex;
         flex-direction: column;
+        min-height: 0;
     }
 
     .dashboard-combat-area .stats-container {
         flex: 1;
         display: flex;
         flex-direction: column;
+        min-height: 0;
     }
 
     .dashboard-combat-area .stat-group {
         flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 8px;
+        padding: 10px 12px;
+        min-height: 0;
+    }
+
+    /* Eliminate compounding margins between Combat Properties header and card rows */
+    .dashboard-combat-area .stat-group-header {
+        margin-bottom: 0;
+        padding-bottom: 4px;
+    }
+
+    .dashboard-combat-area .stat-group-header h3,
+    .dashboard-statuses-area .stat-group-header h3 {
+        font-size: 1.05em;
+    }
+
+    .dashboard-combat-area .stat-group-header .passed-button,
+    .dashboard-statuses-area .stat-group-header .passed-button {
+        height: 28px;
+        min-height: 28px;
+        padding: 2px 9px;
+        font-size: 0.88em;
+    }
+
+    .dashboard-combat-area .round-actions-bar {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .dashboard-combat-area .saves-grid,
+    .dashboard-combat-area .combat-grid {
+        margin-top: 0;
+        gap: 8px;
+    }
+
+    .dashboard-combat-area .dashboard-summary-card {
+        padding: 6px 8px;
+        gap: 4px;
+    }
+
+    .dashboard-combat-area .ability-card-name {
+        font-size: 0.78em;
+        padding-bottom: 2px;
+    }
+
+    .dashboard-combat-area .dashboard-summary-pills {
+        gap: 6px;
+    }
+
+    .dashboard-combat-area .dashboard-summary-pill-group {
+        gap: 2px;
+    }
+
+    .dashboard-combat-area .dashboard-summary-pill {
+        font-size: 1.2em;
+        padding: 2px 8px;
+        min-width: 38px;
+    }
+
+    .dashboard-combat-area .dashboard-summary-pill-text {
+        font-size: 0.92em;
+        min-height: 28px;
+        padding: 3px 8px;
+    }
+
+    .dashboard-combat-area .dashboard-summary-pill-label {
+        font-size: 0.72em;
     }
 
     .dashboard-combat-area .weapon-section,
     .dashboard-combat-area .special-attack-section {
         margin-top: 0;
+        padding: 6px 10px;
+    }
+
+    .dashboard-combat-area .weapon-section {
+        row-gap: 6px;
+    }
+
+    .dashboard-combat-area .weapon-row select,
+    .dashboard-combat-area .special-attack-row select {
+        padding: 4px 8px;
+        font-size: 0.92em;
+    }
+
+    .dashboard-combat-area .weapon-stat-pill {
+        font-size: 1.1em;
+        min-height: 28px;
+        padding: 2px 8px;
+    }
+
+    .dashboard-combat-area .weapon-stat-pill-text {
+        font-size: 0.96em;
+    }
+
+    .dashboard-combat-area .weapon-field-label {
+        font-size: 0.74em;
     }
 
     .dashboard-statuses-area {
         grid-area: statuses;
         display: flex;
         flex-direction: column;
+        min-height: 0;
     }
 
     .dashboard-statuses-area .stat-group {
         flex: 1;
         display: flex;
         flex-direction: column;
+        padding: 10px 12px;
+        min-height: 0;
+        overflow-y: auto;
     }
 
     .dashboard-statuses-area #statusesList {
         flex: 1;
         display: flex;
         flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
     }
 
     .dashboard-statuses-area .stat-group-header {
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 6px;
+        margin-bottom: 8px;
+        padding-bottom: 4px;
     }
 
     .dashboard-statuses-area .statuses-header-actions {
         width: 100%;
         justify-content: flex-start;
+    }
+
+    .dashboard-statuses-area .status-preset-select {
+        height: 28px;
+        font-size: 0.88em;
     }
 }
 
