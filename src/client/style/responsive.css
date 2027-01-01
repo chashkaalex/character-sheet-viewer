@@ -150,6 +150,7 @@
         gap: clamp(6px, 1.2vh, 16px);
         padding: clamp(10px, 1.4vh, 18px) clamp(12px, 1.3vw, 18px);
         min-height: 0;
+        overflow-y: auto;
     }
 
     /* Eliminate compounding margins between Combat Properties header and card rows */
@@ -178,13 +179,12 @@
         flex: 0 0 auto;
     }
 
-    /* Let the 4 combat bands expand proportionally to fill the vertical workspace */
+    /* Let the 4 combat bands expand proportionally without ever shrinking below content height */
     .dashboard-combat-area .saves-grid,
     .dashboard-combat-area .combat-grid {
         margin-top: 0;
         gap: clamp(8px, 1vw, 14px);
-        flex: 1 1 0;
-        min-height: 0;
+        flex: 1 0 auto;
         align-items: stretch;
     }
 
@@ -228,8 +228,7 @@
     .dashboard-combat-area .special-attack-section {
         margin-top: 0;
         padding: clamp(6px, 1.2vh, 16px) clamp(10px, 1.2vw, 16px);
-        flex: 1 1 auto;
-        min-height: 0;
+        flex: 1 0 auto;
         align-content: center;
     }
 
