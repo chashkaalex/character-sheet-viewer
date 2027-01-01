@@ -192,6 +192,13 @@ function getFullDmgValue(weapon: Weapon, baseDmg: string): string {
   return baseDmg;
 }
 
+function extractAttackBreakdown(weapon: Weapon): string {
+  const fullStr = weapon.attackBonus?.string;
+  if (!fullStr) return `${weapon.attackBonus?.bonus ?? 0} normal`;
+  const colonIdx = fullStr.indexOf(':');
+  return colonIdx !== -1 ? fullStr.slice(colonIdx + 1).trim() : fullStr;
+}
+
 /**
  * Calculates the normal full attack sequence (no TWF).
  */
@@ -213,15 +220,16 @@ export function calculateNormalFullAttack(weapon: Weapon, character: ICharacter)
 
   // 1. Primary attack and extra attacks (booked via FULL_ATTACK_HOOKS)
   const highestBonus = weaponBaseAtk + totalExtraPenalty;
+  const weaponBreakdown = extractAttackBreakdown(weapon);
   const penaltyNotes = activeExtraRules
     .filter(r => r.attackPenalty !== 0 && r.penaltyLabel)
-    .map(r => ` - ${Math.abs(r.attackPenalty)} ${r.penaltyLabel} penalty`)
+    .map(r => `, -${Math.abs(r.attackPenalty)} ${r.penaltyLabel} penalty`)
     .join('');
 
   attacks.push({
     atkValue: formatAtkBonus(highestBonus),
     dmgValue: fullDmgValue,
-    tooltip: `${highestBonus}: ${weaponBaseAtk} normal${penaltyNotes}`,
+    tooltip: `${highestBonus}: ${weaponBreakdown}${penaltyNotes}`,
     rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} Attack`,
     rolzDmgRollMessage: dmgRoll
   });
@@ -231,7 +239,7 @@ export function calculateNormalFullAttack(weapon: Weapon, character: ICharacter)
       attacks.push({
         atkValue: formatAtkBonus(highestBonus),
         dmgValue: fullDmgValue,
-        tooltip: `${highestBonus}: ${extraRule.extraAttackTooltip}`,
+        tooltip: `${highestBonus}: ${extraRule.extraAttackTooltip} (${weaponBreakdown}${penaltyNotes})`,
         rolzAtkRollMessage: `#d20${highestBonus >= 0 ? '+' : ''}${highestBonus} #${weapon.name} ${extraRule.rolzTag}`,
         rolzDmgRollMessage: dmgRoll
       });
@@ -245,7 +253,7 @@ export function calculateNormalFullAttack(weapon: Weapon, character: ICharacter)
     attacks.push({
       atkValue: formatAtkBonus(bonus),
       dmgValue: fullDmgValue,
-      tooltip: `${bonus}: Iterative attack (${formatOrdinal(i + 1)}) with ${penalty} penalty`,
+      tooltip: `${bonus}: ${weaponBreakdown}${penaltyNotes}, ${penalty} iterative (${formatOrdinal(i + 1)})`,
       rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${weapon.name} Attack (${formatOrdinal(i + 1)})`,
       rolzDmgRollMessage: dmgRoll
     });
@@ -292,10 +300,11 @@ export function calculateTwfFullAttack(
     const mainDmgRoll = mainWeapon.rolzDmgRollMessage || BuildRolzDamageMessage(mainWeapon.name, mainDice, mainDmgBonus, mainWeapon.additionalDamages || []);
 
     // MH 1st attack
+    const mainBreakdown = extractAttackBreakdown(mainWeapon);
     mainAttacks.push({
       atkValue: formatAtkBonus(mainHighestBonus),
       dmgValue: mainFullDmgVal,
-      tooltip: `${mainHighestBonus}: ${mainBaseAtk} normal + ${combo.mainPenalty} TWF penalty`,
+      tooltip: `${mainHighestBonus}: ${mainBreakdown}, ${combo.mainPenalty} TWF penalty`,
       rolzAtkRollMessage: `#d20${mainHighestBonus >= 0 ? '+' : ''}${mainHighestBonus} #${mainWeapon.name} Attack (MH)`,
       rolzDmgRollMessage: mainDmgRoll
     });
@@ -306,7 +315,7 @@ export function calculateTwfFullAttack(
         mainAttacks.push({
           atkValue: formatAtkBonus(mainHighestBonus),
           dmgValue: mainFullDmgVal,
-          tooltip: `${mainHighestBonus}: ${extraRule.twfExtraAttackTooltip || extraRule.extraAttackTooltip}`,
+          tooltip: `${mainHighestBonus}: ${extraRule.twfExtraAttackTooltip || extraRule.extraAttackTooltip} (${mainBreakdown}, ${combo.mainPenalty} TWF penalty)`,
           rolzAtkRollMessage: `#d20${mainHighestBonus >= 0 ? '+' : ''}${mainHighestBonus} #${mainWeapon.name} ${extraRule.rolzTag} (MH)`,
           rolzDmgRollMessage: mainDmgRoll
         });
@@ -320,7 +329,7 @@ export function calculateTwfFullAttack(
       mainAttacks.push({
         atkValue: formatAtkBonus(bonus),
         dmgValue: mainFullDmgVal,
-        tooltip: `${bonus}: MH Iterative (${formatOrdinal(i + 1)}) with ${penalty} penalty`,
+        tooltip: `${bonus}: ${mainBreakdown}, ${combo.mainPenalty} TWF penalty, ${penalty} MH iterative (${formatOrdinal(i + 1)})`,
         rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${mainWeapon.name} Attack (MH ${formatOrdinal(i + 1)})`,
         rolzDmgRollMessage: mainDmgRoll
       });
@@ -343,10 +352,11 @@ export function calculateTwfFullAttack(
     const offDmgRoll = combo.rolzDmgRollMessage || BuildRolzDamageMessage(`${offWeapon.name} (OH)`, offDice, combo.offDamageBonus, offWeapon.additionalDamages || []);
 
     // OH 1st attack
+    const offBreakdown = extractAttackBreakdown(offWeapon);
     offAttacks.push({
       atkValue: formatAtkBonus(offHighestBonus),
       dmgValue: offFullDmgVal,
-      tooltip: `${offHighestBonus}: ${offBaseAtk} normal + ${combo.offPenalty} TWF penalty`,
+      tooltip: `${offHighestBonus}: ${offBreakdown}, ${combo.offPenalty} TWF penalty`,
       rolzAtkRollMessage: `#d20${offHighestBonus >= 0 ? '+' : ''}${offHighestBonus} #${offWeapon.name} Attack (OH)`,
       rolzDmgRollMessage: offDmgRoll
     });
@@ -357,7 +367,7 @@ export function calculateTwfFullAttack(
       offAttacks.push({
         atkValue: formatAtkBonus(bonus),
         dmgValue: offFullDmgVal,
-        tooltip: `${bonus}: OH second attack (Improved TWF)`,
+        tooltip: `${bonus}: ${offBreakdown}, ${combo.offPenalty} TWF penalty, -5 Improved TWF (OH 2nd)`,
         rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${offWeapon.name} Attack (OH 2nd)`,
         rolzDmgRollMessage: offDmgRoll
       });
@@ -369,7 +379,7 @@ export function calculateTwfFullAttack(
       offAttacks.push({
         atkValue: formatAtkBonus(bonus),
         dmgValue: offFullDmgVal,
-        tooltip: `${bonus}: OH third attack (Greater TWF)`,
+        tooltip: `${bonus}: ${offBreakdown}, ${combo.offPenalty} TWF penalty, -10 Greater TWF (OH 3rd)`,
         rolzAtkRollMessage: `#d20${bonus >= 0 ? '+' : ''}${bonus} #${offWeapon.name} Attack (OH 3rd)`,
         rolzDmgRollMessage: offDmgRoll
       });

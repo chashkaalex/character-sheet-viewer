@@ -125,8 +125,20 @@ describe('Azim ("Azimock Silwani") — Human Swashbuckler 3 / Fighter 2 / Dervis
     expect(afterDance instanceof CharacterError).toBe(false);
     if (afterDance instanceof CharacterError) return;
     const danceSword = afterDance.weapons.find((w: any) => w.name.includes('Ancestral Great Scimitar'));
+    const offDanceSword = afterDance.weapons.find((w: any) => w.name === 'Great Scimitar +1');
+    const danceMainIdx = afterDance.weapons.indexOf(danceSword);
+    const danceOffIdx = afterDance.weapons.indexOf(offDanceSword);
     expect(danceSword.fullAttack.normal.summaryString).toBe('+27/+22/+17');
     expect(danceSword.dmgValue).toBe('1d8 + 17');
+    expect(danceSword.fullAttack.normal.attacks[0].tooltip).toContain('Dervish Dance');
+    expect(danceSword.fullAttack.twfMain[danceOffIdx].summaryString).toBe('+25/+20/+15');
+    expect(danceSword.fullAttack.twfMain[danceOffIdx].attacks[0].tooltip).toContain('Dervish Dance');
+    expect(offDanceSword.fullAttack.twfOff[danceMainIdx].summaryString).toBe('+24/+19');
+    expect(offDanceSword.fullAttack.twfOff[danceMainIdx].attacks[0].tooltip).toContain('Dervish Dance');
+    const danceCombo = afterDance.twf?.combinations.find(c => c.mainWeaponIndex === danceMainIdx && c.offWeaponIndex === danceOffIdx);
+    expect(danceCombo?.mainAttackString).toContain('Dervish Dance');
+    expect(danceCombo?.offAttackString).toContain('Dervish Dance');
+    expect(danceCombo?.offDamageString).toContain('Dervish Dance');
     expect(afterDance.actionsMetadata?.['Dervish Dance']?.maxUses).toBe(4);
     expect(afterDance.actionsMetadata?.['Dervish Dance']?.usesRemaining).toBe(3);
 

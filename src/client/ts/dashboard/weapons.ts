@@ -412,46 +412,114 @@ function updateWeaponStatsDisplay() {
       const offFullAttacks = offWeapon.fullAttack?.twfOff?.[mainIdx]?.attacks;
 
       if (mainFullAttacks && mainFullAttacks.length > 0 && offFullAttacks && offFullAttacks.length > 0) {
-        renderFullAttackStats(
-          mainStats,
-          mainFullAttacks,
-          mainWeapon.name,
-          mainDmgValue,
-          mainWeapon.critValue,
-          mainDmgTooltip,
-          mainDmgRolz,
-          mainWeapon.additionalDamageWarning,
-          {
-            atkIdPrefix: 'twfMainAtk',
-            dmgId: 'twfFullMainDmg',
-            critId: 'twfFullMainCrit',
-            warningId: 'twfMainWarningBadge',
-            labelPrefix: 'MH ',
+        interface UnifiedTwfAttack {
+          id: string;
+          hand: 'MH' | 'OH';
+          handPriority: number;
+          orderInHand: number;
+          bonusNum: number;
+          atkValue: string;
+          tooltip?: string;
+          atkString?: string;
+          rolzAtkRollMessage?: string;
+          weaponName: string;
+          critMin: string;
+        }
+
+        const mainCritMin = String(parseCritMinFromCritString(mainWeapon.critValue));
+        const offCritMin = String(parseCritMinFromCritString(offWeapon.critValue));
+
+        const unifiedAttacks: UnifiedTwfAttack[] = [
+          ...mainFullAttacks.map((atk: any, i: number) => ({
+            id: `twfMainAtk${i}`,
+            hand: 'MH' as const,
             handPriority: 0,
-            includeToggles: true
-          }
-        );
+            orderInHand: i,
+            bonusNum: parseInt(atk.atkValue, 10) || 0,
+            atkValue: atk.atkValue,
+            tooltip: atk.tooltip,
+            atkString: atk.atkString,
+            rolzAtkRollMessage: atk.rolzAtkRollMessage,
+            weaponName: mainWeapon.name,
+            critMin: mainCritMin
+          })),
+          ...offFullAttacks.map((atk: any, i: number) => ({
+            id: `twfOffAtk${i}`,
+            hand: 'OH' as const,
+            handPriority: 1,
+            orderInHand: i,
+            bonusNum: parseInt(atk.atkValue, 10) || 0,
+            atkValue: atk.atkValue,
+            tooltip: atk.tooltip,
+            atkString: atk.atkString,
+            rolzAtkRollMessage: atk.rolzAtkRollMessage,
+            weaponName: offWeapon.name,
+            critMin: offCritMin
+          }))
+        ].sort((a, b) => {
+          if (b.bonusNum !== a.bonusNum) return b.bonusNum - a.bonusNum;
+          if (a.handPriority !== b.handPriority) return a.handPriority - b.handPriority;
+          return a.orderInHand - b.orderInHand;
+        });
+
+        const unifiedAttacksHtml = unifiedAttacks.map(atk => {
+          const handCls = atk.hand === 'MH' ? 'twf-hand-mh' : 'twf-hand-oh';
+          const handTitle = atk.hand === 'MH' ? `Main Hand: ${atk.weaponName}` : `Off-Hand: ${atk.weaponName}`;
+          return `<span id="${atk.id}" class="multi-atk-span" title="Click to roll (${handTitle})">${atk.atkValue}<span class="twf-hand-tag ${handCls}">${atk.hand}</span></span>`;
+        }).join('<span class="twf-atk-sep">/</span>');
+
+        mainStats.innerHTML = `
+          <div class="weapon-stat-item">
+            <label class="weapon-field-label">FULL ATTACK (MH / OH)</label>
+            <span class="ability-card-mod weapon-stat-pill weapon-stat-pill-text multi-atk-group twf-unified-atk-group">${unifiedAttacksHtml}</span>
+          </div>
+          ${renderWeaponTogglesHtml()}
+        `;
 
         if (offHandStats) {
-          renderFullAttackStats(
-            offHandStats,
-            offFullAttacks,
-            offWeapon.name,
-            offDmgValue,
-            offWeapon.critValue,
-            offDmgTooltip,
-            offDmgRolz,
-            offWeapon.additionalDamageWarning,
-            {
-              atkIdPrefix: 'twfOffAtk',
-              dmgId: 'twfFullOffDmg',
-              critId: 'twfFullOffCrit',
-              warningId: 'twfOffWarningBadge',
-              labelPrefix: 'OH ',
-              handPriority: 1,
-              includeToggles: false
+          offHandStats.innerHTML = `
+            <div class="weapon-stat-item">
+              <label class="weapon-field-label">MAIN DMG</label>
+              <div class="weapon-stat-value-row">
+                <span id="twfFullMainDmg" class="ability-card-mod weapon-stat-pill weapon-stat-pill-text">${mainDmgValue}</span>
+                <span class="twf-compact-crit" title="Main Hand Crit">${mainWeapon.critValue}</span>
+                ${mainWeapon.additionalDamageWarning ? `<span id="twfMainWarningBadge" class="weapon-warning-badge" style="cursor:help;" title="${mainWeapon.additionalDamageWarning}">⚠️</span>` : ''}
+              </div>
+            </div>
+            <div class="weapon-stat-item">
+              <label class="weapon-field-label">OFF DMG</label>
+              <div class="weapon-stat-value-row">
+                <span id="twfFullOffDmg" class="ability-card-mod weapon-stat-pill weapon-stat-pill-text">${offDmgValue}</span>
+                <span class="twf-compact-crit" title="Off-Hand Crit">${offWeapon.critValue}</span>
+                ${offWeapon.additionalDamageWarning ? `<span id="twfOffWarningBadge" class="weapon-warning-badge" style="cursor:help;" title="${offWeapon.additionalDamageWarning}">⚠️</span>` : ''}
+              </div>
+            </div>
+          `;
+        }
+
+        unifiedAttacks.forEach(atk => {
+          const el = document.getElementById(atk.id);
+          if (el) {
+            el.dataset.attackMode = 'full-round';
+            el.dataset.attackLabel = `${atk.weaponName} (${atk.hand} #${atk.orderInHand + 1})`;
+            el.dataset.isAttackRoll = 'true';
+            el.dataset.critMin = atk.critMin;
+            el.dataset.attackBonus = String(atk.bonusNum);
+            el.dataset.handPriority = String(atk.handPriority);
+            el.dataset.attackOrder = String(atk.orderInHand);
+            if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
+              el.classList.add('attack-rolled');
             }
-          );
+          }
+          addTooltip(el, atk.tooltip || atk.atkString, atk.rolzAtkRollMessage);
+        });
+        addTooltip(document.getElementById('twfFullMainDmg'), mainDmgTooltip, mainDmgRolz);
+        addTooltip(document.getElementById('twfFullOffDmg'), offDmgTooltip, offDmgRolz);
+        if (mainWeapon.additionalDamageWarning) {
+          addTooltip(document.getElementById('twfMainWarningBadge'), mainWeapon.additionalDamageWarning);
+        }
+        if (offWeapon.additionalDamageWarning) {
+          addTooltip(document.getElementById('twfOffWarningBadge'), offWeapon.additionalDamageWarning);
         }
         return;
       }

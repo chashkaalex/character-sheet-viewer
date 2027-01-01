@@ -162,7 +162,7 @@
 .twf-toggle-row {
     display: flex;
     align-items: center;
-    margin: 4px 0 6px 0;
+    margin: 2px 0 4px 0;
 }
 
 .stat-group-header h3 {
@@ -604,16 +604,16 @@ meter.hp-state-dead::-webkit-meter-bar {
 .weapon-section {
     border: 2px solid var(--border-color);
     background-color: var(--background-primary);
-    padding: 12px 14px;
+    padding: 8px 12px;
     border-radius: 8px;
-    margin-top: 15px;
+    margin-top: 12px;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .weapon-row {
     display: flex;
-    align-items: flex-end;
-    gap: 14px;
+    align-items: center;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
@@ -657,9 +657,9 @@ meter.hp-state-dead::-webkit-meter-bar {
 
 .weapon-stats {
     display: flex;
-    justify-content: space-evenly;
-    align-items: flex-end;
-    gap: 12px;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px 14px;
     padding: 0;
     background-color: transparent;
     border: none;
@@ -672,7 +672,7 @@ meter.hp-state-dead::-webkit-meter-bar {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     min-width: 0;
 }
 
@@ -680,13 +680,14 @@ meter.hp-state-dead::-webkit-meter-bar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
 }
 
 .weapon-stat-pill {
-    font-size: 1.35em;
-    padding: 3px 10px;
-    min-width: 44px;
-    min-height: 34px;
+    font-size: 1.25em;
+    padding: 2px 9px;
+    min-width: 42px;
+    min-height: 30px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -696,23 +697,29 @@ meter.hp-state-dead::-webkit-meter-bar {
 }
 
 .weapon-stat-pill-text {
-    font-size: 1.08em;
+    font-size: 1.04em;
 }
 
 .weapon-toggles-group {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 4px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
     align-self: center;
+    margin-left: auto;
+}
+
+.weapon-toggles-group .full-attack-toggle {
+    margin-left: 0;
 }
 
 /* Off-hand weapon row (TWF) */
 .off-hand-row {
-    margin-top: 6px;
-    margin-bottom: 10px;
-    padding-top: 8px;
+    margin-top: 4px;
+    margin-bottom: 2px;
+    padding-top: 6px;
     border-top: 1px dashed var(--border-color);
 }
 
@@ -721,7 +728,53 @@ meter.hp-state-dead::-webkit-meter-bar {
 }
 
 .off-hand-row .weapon-stats {
-    background-color: var(--background-secondary);
+    background-color: transparent;
+}
+
+/* TWF unified full-attack badges & compact crit tags */
+.twf-unified-atk-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.twf-atk-sep {
+    color: var(--text-muted);
+    opacity: 0.65;
+    font-weight: normal;
+}
+
+.twf-hand-tag {
+    display: inline-block;
+    font-size: 0.56em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 3px;
+    margin-left: 2px;
+    vertical-align: super;
+    text-transform: uppercase;
+}
+
+.twf-hand-mh {
+    background-color: rgba(139, 107, 62, 0.22);
+    color: var(--primary-color);
+    border: 1px solid rgba(139, 107, 62, 0.45);
+}
+
+.twf-hand-oh {
+    background-color: rgba(59, 130, 246, 0.14);
+    color: #2563eb;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.twf-compact-crit {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
 }
 
 /* Full Attack styles */

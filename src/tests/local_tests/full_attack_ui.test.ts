@@ -175,22 +175,28 @@ describe('Full Attack UI Rendering & Roll All', () => {
       // Off-hand row stays visible in TWF Full Attack mode
       expect(offHandRow.style.display).toBe('flex');
 
-      // Main hand pill layout: +21 / +16 / +11, 1d8 + 13, 18-20X2
-      expect(weaponCombinedStats.innerHTML).toContain('weapon-stat-pill');
-      expect(weaponCombinedStats.innerHTML).toContain('+21');
-      expect(weaponCombinedStats.innerHTML).toContain('+16');
-      expect(weaponCombinedStats.innerHTML).toContain('+11');
-      expect(weaponCombinedStats.innerHTML).toContain('1d8 + 13');
-      expect(weaponCombinedStats.innerHTML).toContain('18-20X2');
+      // Unified high-to-low sorted attack list with MH / OH hand badges in mainStats
+      expect(weaponCombinedStats.innerHTML).toContain('twf-unified-atk-group');
+      const renderedOrder = [...weaponCombinedStats.innerHTML.matchAll(/id="(twf(?:Main|Off)Atk\d+)"/g)].map(m => m[1]);
+      expect(renderedOrder).toEqual([
+        'twfMainAtk0',
+        'twfOffAtk0',
+        'twfMainAtk1',
+        'twfOffAtk1',
+        'twfMainAtk2'
+      ]);
+      expect(weaponCombinedStats.innerHTML).toContain('+21<span class="twf-hand-tag twf-hand-mh">MH</span>');
+      expect(weaponCombinedStats.innerHTML).toContain('+20<span class="twf-hand-tag twf-hand-oh">OH</span>');
+      expect(weaponCombinedStats.innerHTML).toContain('+16<span class="twf-hand-tag twf-hand-mh">MH</span>');
+      expect(weaponCombinedStats.innerHTML).toContain('+15<span class="twf-hand-tag twf-hand-oh">OH</span>');
+      expect(weaponCombinedStats.innerHTML).toContain('+11<span class="twf-hand-tag twf-hand-mh">MH</span>');
 
-      // Off-hand pill layout: +20 / +15, 1d8 + 11 (half Str!), 18-20X2
-      expect(offHandStats.innerHTML).toContain('weapon-stat-pill');
-      expect(offHandStats.innerHTML).toContain('+20');
-      expect(offHandStats.innerHTML).toContain('+15');
+      // Compact Main + Off Damage & Crit rendered in offHandStats (with half-Str 1d8 + 11 for off-hand)
+      expect(offHandStats.innerHTML).toContain('1d8 + 13');
       expect(offHandStats.innerHTML).toContain('1d8 + 11');
       expect(offHandStats.innerHTML).toContain('18-20X2');
 
-      // Roll All descending bonus order: MH #1 (+21), OH #1 (+20), MH #2 (+16), OH #2 (+15), MH #3 (+11)
+      // Roll All descending bonus order matches DOM order
       const allAtkSpans = Array.from(elements.entries())
         .filter(([id]) => id.startsWith('twfMainAtk') || id.startsWith('twfOffAtk'))
         .map(([, el]) => el);

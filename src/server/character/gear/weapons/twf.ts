@@ -182,28 +182,42 @@ export function calculateTwf(character: ICharacter, weapons: Weapon[]): TwfData 
 
       const offDice = (off.weapon.damage || '1d3').split(' ')[0];
 
-      // Format tooltip strings
+      // Format tooltip strings (preserve full weapon attack/damage breakdown so buffs like Dervish Dance are visible)
+      const extractBreakdown = (fullStr: string | undefined, fallbackBonus: number): string => {
+        if (!fullStr) return `${fallbackBonus} base`;
+        const colonIdx = fullStr.indexOf(':');
+        return colonIdx !== -1 ? fullStr.slice(colonIdx + 1).trim() : fullStr;
+      };
+      const mainBreakdown = extractBreakdown(main.weapon.attackBonus.string, main.weapon.attackBonus.bonus);
+      const offBreakdown = extractBreakdown(off.weapon.attackBonus.string, off.weapon.attackBonus.bonus);
+      const offHandLabel = offHandIsLight ? 'light off-hand' : 'one-handed off-hand';
+
       const mainAttackString =
-        `${mainAttackBonus}: ${main.weapon.attackBonus.bonus} base ${mainPenalty} TWF penalty` +
-        (offHandIsLight ? ' (light off-hand)' : ' (one-handed off-hand)');
+        `${mainAttackBonus}: ${mainBreakdown}, ${mainPenalty} TWF penalty (${offHandLabel})`;
       const offAttackString =
-        `${offAttackBonus}: ${off.weapon.attackBonus.bonus} base ${offPenalty} TWF penalty` +
-        (offHandIsLight ? ' (light off-hand)' : ' (one-handed off-hand)');
+        `${offAttackBonus}: ${offBreakdown}, ${offPenalty} TWF penalty (${offHandLabel})`;
+
       const halfStr = Math.floor(strModifier / 2);
-      const baseOffDamageString =
-        `${offDamageBonus}: ${halfStr} Str (half of ${strModifier})` +
-        (off.weapon.damageBonus.weaponSpecificBonus !== 0
-          ? `, +${off.weapon.damageBonus.weaponSpecificBonus} weapon`
-          : '') +
-        (off.weapon.damageBonus.featBonus.currentScore !== 0
-          ? `, +${off.weapon.damageBonus.featBonus.currentScore} feat`
-          : '') +
-        (off.weapon.damageBonus.rangeDmgBonus.currentScore !== 0
-          ? `, +${off.weapon.damageBonus.rangeDmgBonus.currentScore} ${off.weapon.rangeType.toLowerCase()}`
-          : '') +
-        (off.weapon.damageBonus.globalDmgBonus.currentScore !== 0
-          ? `, +${off.weapon.damageBonus.globalDmgBonus.currentScore} global`
-          : '');
+      const offDmgParts: string[] = [`${halfStr} Str (half of ${strModifier})`];
+      if (off.weapon.damageBonus.weaponSpecificBonus !== 0) {
+        offDmgParts.push(`+${off.weapon.damageBonus.weaponSpecificBonus} weapon`);
+      }
+      if (off.weapon.damageBonus.globalDmgBonus.EffectsString) {
+        offDmgParts.push(off.weapon.damageBonus.globalDmgBonus.EffectsString);
+      } else if (off.weapon.damageBonus.globalDmgBonus.currentScore !== 0) {
+        offDmgParts.push(`+${off.weapon.damageBonus.globalDmgBonus.currentScore} global`);
+      }
+      if (off.weapon.damageBonus.rangeDmgBonus.EffectsString) {
+        offDmgParts.push(off.weapon.damageBonus.rangeDmgBonus.EffectsString);
+      } else if (off.weapon.damageBonus.rangeDmgBonus.currentScore !== 0) {
+        offDmgParts.push(`+${off.weapon.damageBonus.rangeDmgBonus.currentScore} ${off.weapon.rangeType.toLowerCase()}`);
+      }
+      if (off.weapon.damageBonus.featBonus.EffectsString) {
+        offDmgParts.push(off.weapon.damageBonus.featBonus.EffectsString);
+      } else if (off.weapon.damageBonus.featBonus.currentScore !== 0) {
+        offDmgParts.push(`+${off.weapon.damageBonus.featBonus.currentScore} feat`);
+      }
+      const baseOffDamageString = `${offDamageBonus}: ${offDmgParts.join(', ')}`;
 
       const dmgVariants = BuildWeaponDamageVariants(
         `${off.weapon.name} (OH)`,
