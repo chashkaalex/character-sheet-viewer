@@ -2421,6 +2421,7 @@ class SpellCasterClassData {
   public ability: Ability | null;
   public spellSlots: number[];
   public bonusSlots: Record<string, number[]>;
+  public spellSlotBreakdowns: string[];
   public subtitle?: string;
   public facets: Record<string, unknown>;
   public knownSpells: Record<string, KnownSpellEntry[]>;
@@ -2435,6 +2436,7 @@ class SpellCasterClassData {
     this.ability = ability;
     this.spellSlots = [];
     this.bonusSlots = {};
+    this.spellSlotBreakdowns = [];
     this.facets = {};
     this.knownSpells = {};
     this.preparedSpells = {};
@@ -2531,6 +2533,7 @@ class SpellCasting {
           facets: Object.keys(casterClassData.facets).length > 0 ? casterClassData.facets : undefined,
           spellSlots: casterClassData.spellSlots,
           bonusSlots: Object.keys(casterClassData.bonusSlots).length > 0 ? casterClassData.bonusSlots : undefined,
+          spellSlotBreakdowns: casterClassData.spellSlotBreakdowns,
           knownSpells: Object.fromEntries(
             Object.entries(casterClassData.knownSpells).map(([level, spells]) => {
               const levelNum = parseInt(level, 10) || 0;
@@ -2619,6 +2622,7 @@ class SpellCasting {
       casterClassData.subtitle = getBookedCasterSubtitle(character, casterClassName);
       casterClassData.facets = getBookedCasterFacets(character, casterClassName);
       casterClassData.bonusSlots = {};
+      casterClassData.spellSlotBreakdowns = new Array(10).fill('');
       for (const pool of slotPools) {
         casterClassData.bonusSlots[pool.poolKey] = new Array(10).fill(0);
       }
@@ -2632,12 +2636,41 @@ class SpellCasting {
           classSpellcastingData.spellsKnown[slotTableLevel][index] > 0
         );
         if (isUnlocked) {
-          casterClassData.spellSlots[index] += bonusSpells[index];
+          const basePart = Math.max(0, rawBase);
+          const abilityBonus = bonusSpells[index] || 0;
+          casterClassData.spellSlots[index] += abilityBonus;
+
+          const generalParts: string[] = [`${basePart} base (${casterClassName} ${slotTableLevel})`];
+          if (abilityBonus > 0 && casterClassData.ability) {
+            generalParts.push(`+${abilityBonus} (${casterClassData.ability.name} ${casterClassData.ability.currentScore})`);
+          }
+
+          const poolParts: string[] = [];
+          let poolTotal = 0;
           for (const pool of slotPools) {
             if (index >= pool.minSpellLevel) {
+              const label = pool.sourceLabel || pool.poolKey;
+              if (pool.generalSlotDelta !== 0) {
+                const sign = pool.generalSlotDelta > 0 ? '+' : '';
+                generalParts.push(`${sign}${pool.generalSlotDelta} (${label})`);
+              }
               casterClassData.spellSlots[index] = Math.max(0, casterClassData.spellSlots[index] + pool.generalSlotDelta);
               casterClassData.bonusSlots[pool.poolKey][index] = pool.bonusSlotsPerLevel;
+              if (pool.bonusSlotsPerLevel > 0) {
+                poolTotal += pool.bonusSlotsPerLevel;
+                poolParts.push(`+ ${pool.bonusSlotsPerLevel} ${pool.poolKey} (${label})`);
+              }
             }
+          }
+
+          const generalFinal = casterClassData.spellSlots[index];
+          if (poolParts.length > 0) {
+            const totalSlots = generalFinal + poolTotal;
+            casterClassData.spellSlotBreakdowns[index] =
+              `Level ${index}: ${generalFinal} general (${generalParts.join(' ')}) ${poolParts.join(' ')} = ${totalSlots} total`;
+          } else {
+            casterClassData.spellSlotBreakdowns[index] =
+              `Level ${index}: ${generalFinal} slot${generalFinal !== 1 ? 's' : ''} (${generalParts.join(' ')})`;
           }
         }
       });

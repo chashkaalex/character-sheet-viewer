@@ -125,7 +125,7 @@ export function renderSpellsUI() {
                 </div>
             </div>
             <div class="spell-slots-container">
-                ${renderSpellSlots(casterClassData.spellSlots, casterClassData.preparedSpells, casterClassData.className, casterClassData.preparation, casterClassData.knownSpells, currentLayout, collapsedIds, casterClassData.bonusSlots)}
+                ${renderSpellSlots(casterClassData.spellSlots, casterClassData.preparedSpells, casterClassData.className, casterClassData.preparation, casterClassData.knownSpells, currentLayout, collapsedIds, casterClassData.bonusSlots, casterClassData.spellSlotBreakdowns)}
             </div>
         `;
 
@@ -136,6 +136,12 @@ export function renderSpellsUI() {
         const dcTooltip = (modEl as HTMLElement).getAttribute('data-save-dc-tooltip');
         if (dcTooltip) {
           addTooltip(modEl, dcTooltip);
+        }
+      });
+      classDiv.querySelectorAll('[data-slot-breakdown-tooltip]').forEach((el: Element) => {
+        const breakdownTooltip = (el as HTMLElement).getAttribute('data-slot-breakdown-tooltip');
+        if (breakdownTooltip) {
+          addTooltip(el, breakdownTooltip);
         }
       });
     }
@@ -150,7 +156,8 @@ export function renderSpellSlots(
   knownSpells: Record<string, any[]> = {},
   layoutMode?: SpellLayoutMode,
   collapsedIds: Set<string> = new Set(),
-  bonusSlots?: Record<string, number[]>
+  bonusSlots?: Record<string, number[]>,
+  spellSlotBreakdowns?: string[]
 ) {
   const levelsToRender: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -161,6 +168,7 @@ export function renderSpellSlots(
       : (matchingCasterData?.knownSpells || {})
   );
   const resolvedBonusSlots: Record<string, number[]> = bonusSlots || matchingCasterData?.bonusSlots || {};
+  const resolvedBreakdowns: string[] = spellSlotBreakdowns || matchingCasterData?.spellSlotBreakdowns || [];
   const hasKnownCards = preparation === 'Spontaneous' && Object.keys(resolvedKnownSpells).length > 0;
   const effectiveLayout: SpellLayoutMode = layoutMode || (hasKnownCards ? resolveSpellLayoutMode() : 'list');
 
@@ -168,6 +176,7 @@ export function renderSpellSlots(
     level: number;
     tabTitle: string;
     listHeaderTitle: string;
+    breakdownTooltip: string;
     discrepancyHtml: string;
     gridHtml: string;
   }> = [];
@@ -252,6 +261,7 @@ export function renderSpellSlots(
           level,
           tabTitle: `Level ${level} (${remaining}/${total})`,
           listHeaderTitle: `Level ${level} Spells (${remaining}/${total})`,
+          breakdownTooltip: resolvedBreakdowns[level] || '',
           discrepancyHtml,
           gridHtml: `<div class="spell-slot-grid">${cardsHtml}</div>`
         });
@@ -365,6 +375,7 @@ export function renderSpellSlots(
           level,
           tabTitle,
           listHeaderTitle,
+          breakdownTooltip: resolvedBreakdowns[level] || '',
           discrepancyHtml,
           gridHtml: `<div class="spell-slot-grid">${normalSlotsHtml}${poolSlotsHtml}</div>`
         });
@@ -386,7 +397,9 @@ export function renderSpellSlots(
     let panelsHtml = '';
     renderedLevels.forEach(entry => {
       const isActive = String(entry.level) === activeLevelStr;
-      tabsHtml += `<span class="action-tab${isActive ? ' active' : ''}" data-spont-class="${className}" data-spont-level="${entry.level}" onclick="selectSpontaneousLevelTab('${className}', '${entry.level}')">${entry.tabTitle}</span>`;
+      const escapedTip = entry.breakdownTooltip ? entry.breakdownTooltip.replace(/"/g, '&quot;') : '';
+      const tipAttrs = escapedTip ? ` data-slot-breakdown-tooltip="${escapedTip}" title="${escapedTip}"` : '';
+      tabsHtml += `<span class="action-tab${isActive ? ' active' : ''}" data-spont-class="${className}" data-spont-level="${entry.level}"${tipAttrs} onclick="selectSpontaneousLevelTab('${className}', '${entry.level}')">${entry.tabTitle}</span>`;
       panelsHtml += `
         <div class="action-tab-panel${isActive ? ' active' : ''}" data-spont-level="${entry.level}">
           ${entry.discrepancyHtml}
@@ -402,10 +415,12 @@ export function renderSpellSlots(
     const safeLevelKey = `spellLevel_${String(className).replace(/\s+/g, '_')}_${entry.level}`;
     const levelSectionId = `${safeLevelKey}Section`;
     const isLevelCollapsed = collapsedIds.has(levelSectionId);
+    const escapedTip = entry.breakdownTooltip ? entry.breakdownTooltip.replace(/"/g, '&quot;') : '';
+    const tipAttrs = escapedTip ? ` data-slot-breakdown-tooltip="${escapedTip}" title="${escapedTip}"` : '';
     return `
       <div class="spell-level-slots${isLevelCollapsed ? ' collapsed' : ''}" id="${levelSectionId}">
         <div class="spell-level-header">
-          <h4>${entry.listHeaderTitle}</h4>
+          <h4${tipAttrs}>${entry.listHeaderTitle}</h4>
           <button class="collapse-button" id="${safeLevelKey}CollapseBtn" onclick="toggleCollapse('${safeLevelKey}')" title="Collapse/Expand">${isLevelCollapsed ? '▼' : '▲'}</button>
         </div>
         <div class="spell-level-body">

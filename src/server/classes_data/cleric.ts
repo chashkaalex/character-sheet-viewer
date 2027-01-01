@@ -414,6 +414,7 @@ export const Cleric: ClassData = createClassData({
           spellHooks.bookSlotPool({
             casterClassName: 'Cleric',
             poolKey: 'domain',
+            sourceLabel: 'Domain',
             minSpellLevel: 1,
             generalSlotDelta: 0,
             bonusSlotsPerLevel: 1,

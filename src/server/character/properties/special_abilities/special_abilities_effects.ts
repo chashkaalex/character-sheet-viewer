@@ -176,6 +176,7 @@ export const SpecialAbilitiesEffects: Record<string, EffectData[]> = {
         spellHooks.bookSlotPool({
           casterClassName: 'Wizard',
           poolKey: school.toLowerCase(),
+          sourceLabel: 'Focused Specialist',
           minSpellLevel: 0,
           generalSlotDelta: -1,
           bonusSlotsPerLevel: 3,

@@ -204,6 +204,13 @@ describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage 
     if (rep instanceof CharacterError) return;
 
     const wizardData = rep.spellCasting.classSpellCastingData.find((c: any) => c.className === 'Wizard');
+    expect(wizardData.spellSlotBreakdowns[0]).toBe(
+      'Level 0: 3 general (4 base (Wizard 13) -1 (Focused Specialist)) + 3 conjuration (Focused Specialist) = 6 total'
+    );
+    expect(wizardData.spellSlotBreakdowns[4]).toBe(
+      'Level 4: 5 general (4 base (Wizard 13) +2 (Int 28) -1 (Focused Specialist)) + 3 conjuration (Focused Specialist) = 8 total'
+    );
+
     const htmlTabs = renderSpellSlots(
       wizardData.spellSlots,
       wizardData.preparedSpells,
@@ -212,13 +219,15 @@ describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage 
       wizardData.knownSpells,
       'tabs',
       new Set(),
-      wizardData.bonusSlots
+      wizardData.bonusSlots,
+      wizardData.spellSlotBreakdowns
     );
 
     // Tabs reflect combined general + 3 conjuration specialist slots: Lv0 3+3=6, Lv1 6+3=9, Lv7 1+3=4
     expect(htmlTabs).toContain('Level 0 (6/6)');
     expect(htmlTabs).toContain('Level 1 (9/9)');
     expect(htmlTabs).toContain('Level 7 (4/4)');
+    expect(htmlTabs).toContain('data-slot-breakdown-tooltip="Level 4: 5 general (4 base (Wizard 13) +2 (Int 28) -1 (Focused Specialist)) + 3 conjuration (Focused Specialist) = 8 total"');
     expect(htmlTabs).toContain('data-pool="conjuration"');
     expect(htmlTabs).toContain('Grease');
     expect(htmlTabs).not.toContain('Discrepancy!');
@@ -231,9 +240,11 @@ describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage 
       wizardData.knownSpells,
       'list',
       new Set(),
-      wizardData.bonusSlots
+      wizardData.bonusSlots,
+      wizardData.spellSlotBreakdowns
     );
     expect(htmlList).toContain('Level 0 Spells (3 slots + 3 conjuration)');
     expect(htmlList).toContain('Level 1 Spells (6 slots + 3 conjuration)');
+    expect(htmlList).toContain('data-slot-breakdown-tooltip="Level 0: 3 general (4 base (Wizard 13) -1 (Focused Specialist)) + 3 conjuration (Focused Specialist) = 6 total"');
   });
 });

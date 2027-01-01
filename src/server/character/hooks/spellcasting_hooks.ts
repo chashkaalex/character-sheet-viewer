@@ -46,6 +46,8 @@ export interface SlotPoolHook {
   generalSlotDelta: number;
   /** Number of bonus slots granted in this pool at each eligible unlocked spell level. */
   bonusSlotsPerLevel: number;
+  /** Optional human-readable source label for tooltip breakdowns (e.g. "Focused Specialist", "Domain"). */
+  sourceLabel?: string;
   /** Optional spell validator for prepared slots belonging to this pool. */
   validateSpell?: (spellName: string, maxAllowedBaseLevel: number) => boolean;
 }
