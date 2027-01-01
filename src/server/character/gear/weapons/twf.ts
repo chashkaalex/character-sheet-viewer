@@ -198,6 +198,9 @@ export function calculateTwf(character: ICharacter, weapons: Weapon[]): TwfData 
         (off.weapon.damageBonus.featBonus.currentScore !== 0
           ? `, +${off.weapon.damageBonus.featBonus.currentScore} feat`
           : '') +
+        (off.weapon.damageBonus.rangeDmgBonus.currentScore !== 0
+          ? `, +${off.weapon.damageBonus.rangeDmgBonus.currentScore} ${off.weapon.rangeType.toLowerCase()}`
+          : '') +
         (off.weapon.damageBonus.globalDmgBonus.currentScore !== 0
           ? `, +${off.weapon.damageBonus.globalDmgBonus.currentScore} global`
           : '');

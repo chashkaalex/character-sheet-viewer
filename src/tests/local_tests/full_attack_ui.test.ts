@@ -3,7 +3,7 @@ import * as path from 'path';
 import { Character } from '../../server/character/character';
 import { getCharacterRep } from '../../server/character/character_rep';
 import { setCharacterRep } from '../../client/ts/state';
-import { onFullAttackToggle, populateWeaponDropdown } from '../../client/ts/dashboard/weapons';
+import { onFullAttackToggle, onWeaponChange, populateWeaponDropdown, sortFullAttackElements } from '../../client/ts/dashboard/weapons';
 
 function createMockElement(id = '', tag = 'div'): any {
   const el: any = {
@@ -102,6 +102,102 @@ describe('Full Attack UI Rendering & Roll All', () => {
         expect(span.dataset.rolzRollMessage).toBeTruthy();
         expect(span.dataset.tooltip).toBeTruthy();
       });
+    } finally {
+      onFullAttackToggle({ checked: false } as HTMLInputElement);
+      delete (global as any).document;
+    }
+  });
+
+  test('Azim TWF + Show Full keeps both hands visible with pill layout, half-Str off-hand dmg, and descending roll order', () => {
+    const filePath = path.join(__dirname, 'test_character_sheets', 'azim_test.txt');
+    const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+    const char = new Character(lines, filePath);
+    char.ParseCharacter();
+    const rep = getCharacterRep(char);
+    rep.docId = 'azim_twf_full_attack_ui';
+    setCharacterRep(rep);
+
+    const elements = new Map<string, any>();
+    const weaponSelect = createMockElement('weaponSelect', 'select');
+    const offHandSelect = createMockElement('offHandSelect', 'select');
+    const weaponCombinedStats = createMockElement('weaponCombinedStats', 'span');
+    const offHandRow = createMockElement('offHandRow', 'div');
+    const offHandStats = createMockElement('offHandStats', 'span');
+    const twfToggleRow = createMockElement('twfToggleRow', 'div');
+    const attacksOfOpportunity = createMockElement('attacksOfOpportunity', 'span');
+
+    [weaponSelect, offHandSelect, weaponCombinedStats, offHandRow, offHandStats, twfToggleRow, attacksOfOpportunity]
+      .forEach(e => elements.set(e.id, e));
+
+    const trackIds = (target: any) => {
+      Object.defineProperty(target, 'innerHTML', {
+        get() { return this._html || ''; },
+        set(val: string) {
+          this._html = val;
+          const matches = [...val.matchAll(/id="([^"]+)"/g)];
+          matches.forEach(m => {
+            if (!elements.has(m[1])) {
+              elements.set(m[1], createMockElement(m[1], 'span'));
+            }
+          });
+        }
+      });
+    };
+    trackIds(weaponCombinedStats);
+    trackIds(offHandStats);
+
+    (global as any).document = {
+      getElementById: (id: string) => elements.get(id) ?? null,
+      createElement: (tag: string) => createMockElement('', tag),
+      body: { contains: () => true }
+    };
+
+    try {
+      populateWeaponDropdown();
+      const ancestralIdx = rep.weapons.findIndex((w: any) => w.name.includes('Ancestral Great Scimitar'));
+      expect(ancestralIdx).toBeGreaterThanOrEqual(0);
+      weaponSelect.value = String(ancestralIdx);
+      onWeaponChange();
+
+      // Auto-selects Great Scimitar +1 as best off-hand for Azim (hasTWF = true)
+      const mainWeapon = rep.weapons[parseInt(weaponSelect.value, 10)];
+      const offWeapon = rep.weapons[parseInt(offHandSelect.value, 10)];
+      expect(mainWeapon.name).toContain('Ancestral Great Scimitar');
+      expect(offWeapon.name).toBe('Great Scimitar +1');
+
+      onFullAttackToggle({ checked: true } as HTMLInputElement);
+
+      // Off-hand row stays visible in TWF Full Attack mode
+      expect(offHandRow.style.display).toBe('flex');
+
+      // Main hand pill layout: +21 / +16 / +11, 1d8 + 13, 18-20X2
+      expect(weaponCombinedStats.innerHTML).toContain('weapon-stat-pill');
+      expect(weaponCombinedStats.innerHTML).toContain('+21');
+      expect(weaponCombinedStats.innerHTML).toContain('+16');
+      expect(weaponCombinedStats.innerHTML).toContain('+11');
+      expect(weaponCombinedStats.innerHTML).toContain('1d8 + 13');
+      expect(weaponCombinedStats.innerHTML).toContain('18-20X2');
+
+      // Off-hand pill layout: +20 / +15, 1d8 + 11 (half Str!), 18-20X2
+      expect(offHandStats.innerHTML).toContain('weapon-stat-pill');
+      expect(offHandStats.innerHTML).toContain('+20');
+      expect(offHandStats.innerHTML).toContain('+15');
+      expect(offHandStats.innerHTML).toContain('1d8 + 11');
+      expect(offHandStats.innerHTML).toContain('18-20X2');
+
+      // Roll All descending bonus order: MH #1 (+21), OH #1 (+20), MH #2 (+16), OH #2 (+15), MH #3 (+11)
+      const allAtkSpans = Array.from(elements.entries())
+        .filter(([id]) => id.startsWith('twfMainAtk') || id.startsWith('twfOffAtk'))
+        .map(([, el]) => el);
+      expect(allAtkSpans.length).toBe(5);
+      const sorted = sortFullAttackElements(allAtkSpans);
+      expect(sorted.map(el => `${el.id}:${el.dataset.attackBonus}`)).toEqual([
+        'twfMainAtk0:21',
+        'twfOffAtk0:20',
+        'twfMainAtk1:16',
+        'twfOffAtk1:15',
+        'twfMainAtk2:11'
+      ]);
     } finally {
       onFullAttackToggle({ checked: false } as HTMLInputElement);
       delete (global as any).document;

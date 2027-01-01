@@ -16,6 +16,8 @@ let showTwf: boolean | null = null;
 let lastTwfDocId: string | null = null;
 let selectedWeaponName: string | null = null;
 let selectedWeaponDocId: string | null = null;
+let selectedOffHandName: string | null = null;
+let offHandUserCleared = false;
 
 export function selectDefaultWeaponIndex(
   weapons: Array<{ name?: string; isPreferred?: boolean }>,
@@ -67,6 +69,8 @@ export function populateWeaponDropdown() {
   if (characterRep?.docId !== selectedWeaponDocId) {
     selectedWeaponDocId = characterRep?.docId || null;
     selectedWeaponName = null;
+    selectedOffHandName = null;
+    offHandUserCleared = false;
   }
 
   let targetIdx = -1;
@@ -88,7 +92,7 @@ function populateOffHandDropdown() {
   const mainSelect = document.getElementById('weaponSelect') as HTMLSelectElement;
   if (!offHandSelect || !characterRep.twf) return;
 
-  const mainIndex = mainSelect.value;
+  const mainIndex = parseInt(mainSelect.value, 10);
   offHandSelect.innerHTML = '';
 
   const noneOption = document.createElement('option');
@@ -96,11 +100,8 @@ function populateOffHandDropdown() {
   noneOption.textContent = 'None';
   offHandSelect.appendChild(noneOption);
 
-  const validOffIndices = new Set(
-    characterRep.twf.combinations
-      .filter(c => String(c.mainWeaponIndex) === mainIndex)
-      .map(c => c.offWeaponIndex)
-  );
+  const validCombos = characterRep.twf.combinations.filter(c => c.mainWeaponIndex === mainIndex);
+  const validOffIndices = new Set(validCombos.map(c => c.offWeaponIndex));
 
   const weapons = characterRep.weapons || [];
   weapons.forEach((weapon, index) => {
@@ -111,6 +112,23 @@ function populateOffHandDropdown() {
       offHandSelect.appendChild(option);
     }
   });
+
+  // Restore previously selected off-hand weapon if still valid, or auto-select best off-hand when character has TWF feat
+  let targetOffIdx = -1;
+  if (selectedOffHandName) {
+    targetOffIdx = weapons.findIndex((w, i) => validOffIndices.has(i) && w && w.name === selectedOffHandName);
+  }
+  if (targetOffIdx === -1 && !offHandUserCleared && isTwfEnabled() && characterRep.twf.hasTWF && validCombos.length > 0) {
+    const bestCombo = validCombos.reduce((best, cur) =>
+      cur.offAttackBonus > best.offAttackBonus ? cur : best
+    );
+    targetOffIdx = bestCombo.offWeaponIndex;
+  }
+
+  if (targetOffIdx !== -1) {
+    offHandSelect.value = String(targetOffIdx);
+    selectedOffHandName = weapons[targetOffIdx]?.name || null;
+  }
 }
 
 export function onFullAttackToggle(checkbox: HTMLInputElement) {
@@ -140,11 +158,14 @@ function isTwfEnabled(): boolean {
 
 export function onTwfToggle(checkbox: HTMLInputElement) {
   showTwf = checkbox.checked;
+  const offHandSelect = document.getElementById('offHandSelect') as HTMLSelectElement | null;
   if (!showTwf) {
-    const offHandSelect = document.getElementById('offHandSelect') as HTMLSelectElement | null;
     if (offHandSelect) {
       offHandSelect.value = '';
     }
+  } else {
+    offHandUserCleared = false;
+    populateOffHandDropdown();
   }
   updateWeaponStatsDisplay();
 }
@@ -209,6 +230,81 @@ function renderWeaponStats(
   if (warningText) {
     addTooltip(document.getElementById(`${idPrefix}WarningBadge`), warningText);
   }
+}
+
+function renderFullAttackStats(
+  statsElement: HTMLElement,
+  attacks: Array<{ atkValue: string; tooltip?: string; atkString?: string; rolzAtkRollMessage?: string }>,
+  weaponName: string,
+  dmgValue: string,
+  critValue: string,
+  dmgTooltip: string,
+  dmgRolz: string | undefined,
+  warningText: string | null | undefined,
+  options: {
+    atkIdPrefix: string;
+    dmgId: string;
+    critId: string;
+    warningId: string;
+    labelPrefix: string;
+    handPriority: number;
+    includeToggles: boolean;
+  }
+) {
+  const attacksHtml = attacks.map((atk, i) =>
+    `<span id="${options.atkIdPrefix}${i}" class="multi-atk-span" title="Click to roll">${atk.atkValue}</span>`
+  ).join(' / ');
+
+  statsElement.innerHTML = `
+    <div class="weapon-stat-item">
+      <label class="weapon-field-label">ATTACK</label>
+      <span class="ability-card-mod weapon-stat-pill weapon-stat-pill-text multi-atk-group">${attacksHtml}</span>
+    </div>
+    <div class="weapon-stat-item">
+      <label class="weapon-field-label">DAMAGE</label>
+      <div class="weapon-stat-value-row">
+        <span id="${options.dmgId}" class="ability-card-mod weapon-stat-pill weapon-stat-pill-text">${dmgValue}</span>
+        ${warningText ? `<span id="${options.warningId}" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${warningText}">⚠️</span>` : ''}
+      </div>
+    </div>
+    <div class="weapon-stat-item">
+      <label class="weapon-field-label">CRIT</label>
+      <span id="${options.critId}" class="ability-card-mod weapon-stat-pill">${critValue}</span>
+    </div>
+    ${options.includeToggles ? renderWeaponTogglesHtml() : ''}
+  `;
+
+  const critMin = String(parseCritMinFromCritString(critValue));
+  attacks.forEach((atk, i) => {
+    const el = document.getElementById(`${options.atkIdPrefix}${i}`);
+    if (el) {
+      el.dataset.attackMode = 'full-round';
+      el.dataset.attackLabel = `${weaponName} (${options.labelPrefix}#${i + 1})`;
+      el.dataset.isAttackRoll = 'true';
+      el.dataset.critMin = critMin;
+      el.dataset.attackBonus = String(parseInt(atk.atkValue, 10) || 0);
+      el.dataset.handPriority = String(options.handPriority);
+      el.dataset.attackOrder = String(i);
+      if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
+        el.classList.add('attack-rolled');
+      }
+    }
+    addTooltip(el, atk.tooltip || atk.atkString, atk.rolzAtkRollMessage);
+  });
+  addTooltip(document.getElementById(options.dmgId), dmgTooltip, dmgRolz);
+  if (warningText) {
+    addTooltip(document.getElementById(options.warningId), warningText);
+  }
+}
+
+export function sortFullAttackElements(elements: HTMLElement[]): HTMLElement[] {
+  return [...elements].sort((a, b) => {
+    const bonusDiff = (parseInt(b.dataset.attackBonus || '0', 10) || 0) - (parseInt(a.dataset.attackBonus || '0', 10) || 0);
+    if (bonusDiff !== 0) return bonusDiff;
+    const handDiff = (parseInt(a.dataset.handPriority || '0', 10) || 0) - (parseInt(b.dataset.handPriority || '0', 10) || 0);
+    if (handDiff !== 0) return handDiff;
+    return (parseInt(a.dataset.attackOrder || '0', 10) || 0) - (parseInt(b.dataset.attackOrder || '0', 10) || 0);
+  });
 }
 
 function updateWeaponStatsDisplay() {
@@ -279,15 +375,11 @@ function updateWeaponStatsDisplay() {
     }
   }
 
-  // 1. Show/hide off-hand row based on TWF and full attack settings
+  // 1. Show/hide off-hand row based on TWF setting (keep visible in both single and full attack modes)
   if (offHandRow) {
     if (twfEnabled) {
-      if (showFullAttack && isTwfActive) {
-        offHandRow.style.display = 'none';
-      } else {
-        const hasValidOffHand = Array.from(offHandSelect?.options || []).some(opt => opt.value !== '');
-        offHandRow.style.display = hasValidOffHand ? 'flex' : 'none';
-      }
+      const hasValidOffHand = Array.from(offHandSelect?.options || []).some(opt => opt.value !== '');
+      offHandRow.style.display = hasValidOffHand ? 'flex' : 'none';
     } else {
       offHandRow.style.display = 'none';
     }
@@ -297,78 +389,63 @@ function updateWeaponStatsDisplay() {
   if (showFullAttack) {
     if (isTwfActive) {
       const offWeapon = characterRep.weapons[offHandIdx];
-      const offDmgValue = (showSneakAttack && offWeapon.sneakDmgValue) ? offWeapon.sneakDmgValue : offWeapon.dmgValue;
-      const offDmgTooltip = (showSneakAttack && offWeapon.sneakDamageString) ? offWeapon.sneakDamageString : offWeapon.damageBonus.string;
-      const offDmgRolz = (showSneakAttack && offWeapon.sneakRolzDmgRollMessage) ? offWeapon.sneakRolzDmgRollMessage : offWeapon.rolzDmgRollMessage;
+      const combo = characterRep.twf?.combinations?.find(
+        c => c.mainWeaponIndex === mainIdx && c.offWeaponIndex === offHandIdx
+      );
+      const offDmgValue = (showSneakAttack && (combo?.sneakOffDmgValue || offWeapon.sneakDmgValue))
+        ? (combo?.sneakOffDmgValue || offWeapon.sneakDmgValue)
+        : (combo?.offDmgValue || offWeapon.dmgValue);
+      const offDmgTooltip = (showSneakAttack && (combo?.sneakOffDamageString || offWeapon.sneakDamageString))
+        ? (combo?.sneakOffDamageString || offWeapon.sneakDamageString)
+        : (combo?.offDamageString || offWeapon.damageBonus.string);
+      const offDmgRolz = (showSneakAttack && (combo?.sneakRolzDmgRollMessage || offWeapon.sneakRolzDmgRollMessage))
+        ? (combo?.sneakRolzDmgRollMessage || offWeapon.sneakRolzDmgRollMessage)
+        : (combo?.rolzDmgRollMessage || offWeapon.rolzDmgRollMessage);
 
       const mainFullAttacks = mainWeapon.fullAttack?.twfMain?.[offHandIdx]?.attacks;
       const offFullAttacks = offWeapon.fullAttack?.twfOff?.[mainIdx]?.attacks;
 
       if (mainFullAttacks && mainFullAttacks.length > 0 && offFullAttacks && offFullAttacks.length > 0) {
-        const mainAttacksHtml = mainFullAttacks.map((atk, i) =>
-          `<span id="twfMainAtk${i}" class="multi-atk-span" title="Click to roll">${atk.atkValue}</span>`
-        ).join(' / ');
-
-        const offAttacksHtml = offFullAttacks.map((atk, i) =>
-          `<span id="twfOffAtk${i}" class="multi-atk-span" title="Click to roll">${atk.atkValue}</span>`
-        ).join(' / ');
-
-        const sneakTag = showSneakAttack && mainWeapon.sneakDmgValue ? ' (Sneak)' : '';
-
-        mainStats.innerHTML = `
-          <div class="weapon-stat-item">
-            <label>TWF Full (${mainWeapon.name} / ${offWeapon.name})${sneakTag}:</label>
-          </div>
-          <div class="weapon-stat-item">
-            <label>Main:</label>
-            <span class="multi-atk-group">${mainAttacksHtml}</span>
-            <span id="twfFullMainDmg" class="multi-dmg-val">(${mainDmgValue})</span>
-            ${mainWeapon.additionalDamageWarning ? `<span id="twfMainWarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${mainWeapon.additionalDamageWarning}">⚠️</span>` : ''}
-          </div>
-          <div class="weapon-stat-item">
-            <label>Off:</label>
-            <span class="multi-atk-group">${offAttacksHtml}</span>
-            <span id="twfFullOffDmg" class="multi-dmg-val">(${offDmgValue})</span>
-            ${offWeapon.additionalDamageWarning ? `<span id="twfOffWarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${offWeapon.additionalDamageWarning}">⚠️</span>` : ''}
-          </div>
-          ${renderWeaponTogglesHtml()}
-        `;
-
-        const mainCritMin = String(parseCritMinFromCritString(mainWeapon.critValue));
-        const offCritMin = String(parseCritMinFromCritString(offWeapon.critValue));
-        mainFullAttacks.forEach((atk, i) => {
-          const el = document.getElementById(`twfMainAtk${i}`);
-          if (el) {
-            el.dataset.attackMode = 'full-round';
-            el.dataset.attackLabel = `${mainWeapon.name} (MH #${i + 1})`;
-            el.dataset.isAttackRoll = 'true';
-            el.dataset.critMin = mainCritMin;
-            if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
-              el.classList.add('attack-rolled');
-            }
+        renderFullAttackStats(
+          mainStats,
+          mainFullAttacks,
+          mainWeapon.name,
+          mainDmgValue,
+          mainWeapon.critValue,
+          mainDmgTooltip,
+          mainDmgRolz,
+          mainWeapon.additionalDamageWarning,
+          {
+            atkIdPrefix: 'twfMainAtk',
+            dmgId: 'twfFullMainDmg',
+            critId: 'twfFullMainCrit',
+            warningId: 'twfMainWarningBadge',
+            labelPrefix: 'MH ',
+            handPriority: 0,
+            includeToggles: true
           }
-          addTooltip(el, atk.tooltip || atk.atkString, atk.rolzAtkRollMessage);
-        });
-        offFullAttacks.forEach((atk, i) => {
-          const el = document.getElementById(`twfOffAtk${i}`);
-          if (el) {
-            el.dataset.attackMode = 'full-round';
-            el.dataset.attackLabel = `${offWeapon.name} (OH #${i + 1})`;
-            el.dataset.isAttackRoll = 'true';
-            el.dataset.critMin = offCritMin;
-            if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
-              el.classList.add('attack-rolled');
+        );
+
+        if (offHandStats) {
+          renderFullAttackStats(
+            offHandStats,
+            offFullAttacks,
+            offWeapon.name,
+            offDmgValue,
+            offWeapon.critValue,
+            offDmgTooltip,
+            offDmgRolz,
+            offWeapon.additionalDamageWarning,
+            {
+              atkIdPrefix: 'twfOffAtk',
+              dmgId: 'twfFullOffDmg',
+              critId: 'twfFullOffCrit',
+              warningId: 'twfOffWarningBadge',
+              labelPrefix: 'OH ',
+              handPriority: 1,
+              includeToggles: false
             }
-          }
-          addTooltip(el, atk.tooltip || atk.atkString, atk.rolzAtkRollMessage);
-        });
-        addTooltip(document.getElementById('twfFullMainDmg'), mainDmgTooltip, mainDmgRolz);
-        addTooltip(document.getElementById('twfFullOffDmg'), offDmgTooltip, offDmgRolz);
-        if (mainWeapon.additionalDamageWarning) {
-          addTooltip(document.getElementById('twfMainWarningBadge'), mainWeapon.additionalDamageWarning);
-        }
-        if (offWeapon.additionalDamageWarning) {
-          addTooltip(document.getElementById('twfOffWarningBadge'), offWeapon.additionalDamageWarning);
+          );
         }
         return;
       }
@@ -376,47 +453,26 @@ function updateWeaponStatsDisplay() {
 
     const normalAttacks = mainWeapon.fullAttack?.normal?.attacks;
     if (normalAttacks && normalAttacks.length > 0) {
-      const attacksHtml = normalAttacks.map((atk, i) =>
-        `<span id="weaponFullAtk${i}" class="multi-atk-span" title="Click to roll">${atk.atkValue}</span>`
-      ).join(' / ');
-
-      mainStats.innerHTML = `
-        <div class="weapon-stat-item">
-          <label class="weapon-field-label">ATTACK</label>
-          <span class="ability-card-mod weapon-stat-pill weapon-stat-pill-text multi-atk-group">${attacksHtml}</span>
-        </div>
-        <div class="weapon-stat-item">
-          <label class="weapon-field-label">DAMAGE</label>
-          <div class="weapon-stat-value-row">
-            <span id="weaponDmgValue" class="ability-card-mod weapon-stat-pill weapon-stat-pill-text">${mainDmgValue}</span>
-            ${mainWeapon.additionalDamageWarning ? `<span id="weaponWarningBadge" class="weapon-warning-badge" style="cursor:help; margin-left:4px;" title="${mainWeapon.additionalDamageWarning}">⚠️</span>` : ''}
-          </div>
-        </div>
-        <div class="weapon-stat-item">
-          <label class="weapon-field-label">CRIT</label>
-          <span id="weaponCritValue" class="ability-card-mod weapon-stat-pill">${mainWeapon.critValue}</span>
-        </div>
-        ${renderWeaponTogglesHtml()}
-      `;
-
-      const normalCritMin = String(parseCritMinFromCritString(mainWeapon.critValue));
-      normalAttacks.forEach((atk, i) => {
-        const el = document.getElementById(`weaponFullAtk${i}`);
-        if (el) {
-          el.dataset.attackMode = 'full-round';
-          el.dataset.attackLabel = `${mainWeapon.name} (#${i + 1})`;
-          el.dataset.isAttackRoll = 'true';
-          el.dataset.critMin = normalCritMin;
-          if (characterRep?.docId && getRoundState(characterRep.docId).rolledAttackIds.includes(el.id)) {
-            el.classList.add('attack-rolled');
-          }
+      renderFullAttackStats(
+        mainStats,
+        normalAttacks,
+        mainWeapon.name,
+        mainDmgValue,
+        mainWeapon.critValue,
+        mainDmgTooltip,
+        mainDmgRolz,
+        mainWeapon.additionalDamageWarning,
+        {
+          atkIdPrefix: 'weaponFullAtk',
+          dmgId: 'weaponDmgValue',
+          critId: 'weaponCritValue',
+          warningId: 'weaponWarningBadge',
+          labelPrefix: '',
+          handPriority: 0,
+          includeToggles: true
         }
-        addTooltip(el, atk.tooltip || atk.atkString, atk.rolzAtkRollMessage);
-      });
-      addTooltip(document.getElementById('weaponDmgValue'), mainDmgTooltip, mainDmgRolz);
-      if (mainWeapon.additionalDamageWarning) {
-        addTooltip(document.getElementById('weaponWarningBadge'), mainWeapon.additionalDamageWarning);
-      }
+      );
+      if (offHandStats) offHandStats.innerHTML = '-';
     } else {
       renderWeaponStats(
         mainStats,
@@ -427,19 +483,26 @@ function updateWeaponStatsDisplay() {
         mainDmgRolz,
         mainWeapon.additionalDamageWarning
       );
+      if (offHandStats) offHandStats.innerHTML = '-';
     }
   } else {
     if (isTwfActive) {
       const offWeapon = characterRep.weapons[offHandIdx];
-      const offDmgValue = (showSneakAttack && offWeapon.sneakDmgValue) ? offWeapon.sneakDmgValue : offWeapon.dmgValue;
-      const offDmgTooltip = (showSneakAttack && offWeapon.sneakDamageString) ? offWeapon.sneakDamageString : offWeapon.damageBonus.string;
-      const offDmgRolz = (showSneakAttack && offWeapon.sneakRolzDmgRollMessage) ? offWeapon.sneakRolzDmgRollMessage : offWeapon.rolzDmgRollMessage;
-
       const combo = characterRep.twf.combinations.find(
         c => c.mainWeaponIndex === mainIdx && c.offWeaponIndex === offHandIdx
       );
 
       if (combo) {
+        const offDmgValue = (showSneakAttack && (combo.sneakOffDmgValue || offWeapon.sneakDmgValue))
+          ? (combo.sneakOffDmgValue || offWeapon.sneakDmgValue)
+          : (combo.offDmgValue || offWeapon.dmgValue);
+        const offDmgTooltip = (showSneakAttack && (combo.sneakOffDamageString || offWeapon.sneakDamageString))
+          ? (combo.sneakOffDamageString || offWeapon.sneakDamageString)
+          : (combo.offDamageString || offWeapon.damageBonus.string);
+        const offDmgRolz = (showSneakAttack && (combo.sneakRolzDmgRollMessage || offWeapon.sneakRolzDmgRollMessage))
+          ? (combo.sneakRolzDmgRollMessage || offWeapon.sneakRolzDmgRollMessage)
+          : (combo.rolzDmgRollMessage || offWeapon.rolzDmgRollMessage);
+
         const mainAtkStr = (combo.mainAttackBonus >= 0 ? '+' : '') + combo.mainAttackBonus;
         const offAtkStr = (combo.offAttackBonus >= 0 ? '+' : '') + combo.offAttackBonus;
 
@@ -501,6 +564,17 @@ export function onWeaponChange() {
 }
 
 export function onOffHandChange() {
+  const offHandSelect = document.getElementById('offHandSelect') as HTMLSelectElement | null;
+  if (offHandSelect) {
+    const idx = parseInt(offHandSelect.value, 10);
+    if (!isNaN(idx) && characterRep?.weapons?.[idx]?.name) {
+      selectedOffHandName = characterRep.weapons[idx].name;
+      offHandUserCleared = false;
+    } else {
+      selectedOffHandName = null;
+      offHandUserCleared = true;
+    }
+  }
   updateWeaponStatsDisplay();
 }
 
@@ -508,7 +582,9 @@ export function rollAllFullAttacks() {
   if (!characterRep?.docId) return;
   const roomId = (characterRep.rolzRoomId || '').trim();
 
-  const allSpans = Array.from(document.querySelectorAll('.multi-atk-span')) as HTMLElement[];
+  const allSpans = sortFullAttackElements(
+    Array.from(document.querySelectorAll('.multi-atk-span')) as HTMLElement[]
+  );
   const unrolled = allSpans.filter(el => el.dataset.rolzRollMessage && !el.classList.contains('attack-rolled'));
   const targets = unrolled.length > 0 ? unrolled : allSpans.filter(el => el.dataset.rolzRollMessage);
 
