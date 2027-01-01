@@ -385,7 +385,7 @@ function updateWeaponStatsDisplay() {
   if (offHandRow) {
     if (twfEnabled) {
       const hasValidOffHand = Array.from(offHandSelect?.options || []).some(opt => opt.value !== '');
-      offHandRow.style.display = hasValidOffHand ? 'flex' : 'none';
+      offHandRow.style.display = hasValidOffHand ? 'contents' : 'none';
     } else {
       offHandRow.style.display = 'none';
     }
@@ -473,7 +473,6 @@ function updateWeaponStatsDisplay() {
             <label class="weapon-field-label">FULL ATTACK (MH / OH)</label>
             <span class="ability-card-mod weapon-stat-pill weapon-stat-pill-text multi-atk-group twf-unified-atk-group">${unifiedAttacksHtml}</span>
           </div>
-          ${renderWeaponTogglesHtml()}
         `;
 
         if (offHandStats) {
@@ -494,6 +493,7 @@ function updateWeaponStatsDisplay() {
                 ${offWeapon.additionalDamageWarning ? `<span id="twfOffWarningBadge" class="weapon-warning-badge" style="cursor:help;" title="${offWeapon.additionalDamageWarning}">⚠️</span>` : ''}
               </div>
             </div>
+            ${renderWeaponTogglesHtml()}
           `;
         }
 

@@ -172,8 +172,8 @@ describe('Full Attack UI Rendering & Roll All', () => {
 
       onFullAttackToggle({ checked: true } as HTMLInputElement);
 
-      // Off-hand row stays visible in TWF Full Attack mode
-      expect(offHandRow.style.display).toBe('flex');
+      // Off-hand row stays visible in TWF Full Attack mode (grid display: contents)
+      expect(offHandRow.style.display).toBe('contents');
 
       // Unified high-to-low sorted attack list with MH / OH hand badges in mainStats
       expect(weaponCombinedStats.innerHTML).toContain('twf-unified-atk-group');
@@ -191,10 +191,12 @@ describe('Full Attack UI Rendering & Roll All', () => {
       expect(weaponCombinedStats.innerHTML).toContain('+15<span class="twf-hand-tag twf-hand-oh">OH</span>');
       expect(weaponCombinedStats.innerHTML).toContain('+11<span class="twf-hand-tag twf-hand-mh">MH</span>');
 
-      // Compact Main + Off Damage & Crit rendered in offHandStats (with half-Str 1d8 + 11 for off-hand)
+      // Compact Main + Off Damage, Crit, and toggles (show full + Roll All) rendered together in offHandStats
       expect(offHandStats.innerHTML).toContain('1d8 + 13');
       expect(offHandStats.innerHTML).toContain('1d8 + 11');
       expect(offHandStats.innerHTML).toContain('18-20X2');
+      expect(offHandStats.innerHTML).toContain('fullAttackToggle');
+      expect(offHandStats.innerHTML).toContain('roll-all-attacks-btn');
 
       // Roll All descending bonus order matches DOM order
       const allAtkSpans = Array.from(elements.entries())
