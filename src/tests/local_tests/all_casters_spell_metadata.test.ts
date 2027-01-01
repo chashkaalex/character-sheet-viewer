@@ -221,10 +221,29 @@ describe('All Party Casters — Exact Spell Metadata, Slot Breakdowns, Range (ft
       maxTargets: 4
     });
 
-    const popupHtml = createCastMenu({ ...dimStep, level: 3, slot: 2, casterClass: 'Wizard' });
+    const popupHtml = createCastMenu({ ...dimStep, level: 3, slot: 2, casterClass: 'Wizard', isDomain: true, poolKey: 'conjuration' });
+    expect(popupHtml).toContain('<strong>Level:</strong> 3 Conjuration');
+    expect(popupHtml).not.toContain('3 Domain');
     expect(popupHtml).toContain('<strong>Range:</strong> Close (55 ft.)');
     expect(popupHtml).toContain('<strong>Target:</strong> Up to 4 willing creatures');
     expect(popupHtml).toContain('<strong>Duration:</strong> Instantaneous');
     expect(popupHtml).toContain('Targets (up to 4):');
+
+    // Every prepared spell on Nerixina has full rangeText, targetText, and durationText
+    for (const [lvlKey, slots] of Object.entries(wizard.preparedSpells)) {
+      for (const s of slots as any[]) {
+        expect({ lvlKey, spell: s.spell, hasMeta: Boolean(s.rangeText && s.targetText && s.durationText) }).toEqual(
+          expect.objectContaining({ hasMeta: true })
+        );
+      }
+    }
+
+    const acidSplash = wizard.preparedSpells['0 - conjuration'][0];
+    const acidHtml = createCastMenu({ ...acidSplash, level: 0, slot: 0, casterClass: 'Wizard', isDomain: true, poolKey: 'conjuration' });
+    expect(acidHtml).toContain('<strong>Level:</strong> 0 Conjuration');
+    expect(acidHtml).toContain('<strong>Range:</strong> Close (55 ft.)');
+    expect(acidHtml).toContain('<strong>Target:</strong> One orb of acid (ranged touch, 1d3 acid)');
+    expect(acidHtml).toContain('<strong>Duration:</strong> Instantaneous');
+    expect(acidHtml).toContain('<strong>SR:</strong> No');
   });
 });

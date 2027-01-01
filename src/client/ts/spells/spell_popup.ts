@@ -363,14 +363,21 @@ export function showSpellPopup(targetElement, uiSlotData) {
   setupPopupEventListeners(popup, uiSlotData);
 }
 
+function formatPoolLabel(slotData: any): string {
+  const poolKey = (slotData?.poolKey || (slotData?.isDomain ? 'domain' : '')).trim();
+  if (!poolKey) return '';
+  return ' ' + poolKey.charAt(0).toUpperCase() + poolKey.slice(1);
+}
+
 export function createPrepareMenu(slotData) {
   const maxLevel = slotData.level;
   const className = getCurrentSpellcastingClass();
+  const poolLabel = formatPoolLabel(slotData);
 
   return `
-        <h3>Prepare Spell - Level ${slotData.level}${slotData.isDomain ? ' Domain' : ''}</h3>
+        <h3>Prepare Spell - Level ${slotData.level}${poolLabel}</h3>
         <div class="spell-info">
-            <strong>Slot:</strong> Level ${slotData.level}${slotData.isDomain ? ' Domain' : ''} - Slot ${slotData.slot}
+            <strong>Slot:</strong> Level ${slotData.level}${poolLabel} - Slot ${slotData.slot}
         </div>
         
         <div class="level-filters">
@@ -562,11 +569,12 @@ export function createCastMenu(slotData) {
     : '';
   const srLineHtml = (typeof slotData.sr === 'boolean') ? `<br><strong>SR:</strong> ${slotData.sr ? 'Yes' : 'No'}` : '';
 
+  const poolLabel = formatPoolLabel(slotData);
   return `
         <h3>Cast Spell</h3>
         <div class="spell-info">
             <strong>Spell:</strong> ${slotData.spell}
-            <br><strong>Level:</strong> ${slotData.level}${slotData.isDomain ? ' Domain' : ''}
+            <br><strong>Level:</strong> ${slotData.level}${poolLabel}
             ${slotLineHtml}
             <br><strong>Range:</strong> ${range}
             <br><strong>Target:</strong> ${target}

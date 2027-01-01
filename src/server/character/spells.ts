@@ -2080,6 +2080,88 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'None',
     sr: false,
     durationFormula: '1 round/level'
+  },
+  'Acid Splash': {
+    range: 'Close',
+    target: SpellTarget.OneCreature,
+    targetDescription: 'One orb of acid (ranged touch, 1d3 acid)',
+    school: 'Conjuration',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous'
+  },
+  'Feather Fall': {
+    range: 'Close',
+    target: SpellTarget.MultipleCreatures,
+    targetDescription: (cl: number) => `Up to ${cl} freefalling objects or creatures (no two > 20 ft. apart)`,
+    maxTargets: (cl: number) => cl,
+    school: 'Transmutation',
+    savingThrow: 'Will negates (harmless)',
+    sr: true,
+    durationFormula: '1 round/level'
+  },
+  'Identify': {
+    range: 'Touch',
+    target: SpellTarget.Object,
+    targetDescription: 'One touched object',
+    school: 'Divination',
+    savingThrow: 'None',
+    sr: false,
+    durationFormula: 'instantaneous'
+  },
+  'Resist Energy': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    targetDescription: 'Creature touched (energy resistance 10/20/30)',
+    school: 'Abjuration',
+    savingThrow: 'Fortitude negates (harmless)',
+    sr: true,
+    durationFormula: '10 min/level'
+  },
+  'Web': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread',
+    school: 'Conjuration',
+    savingThrow: 'Reflex negates',
+    sr: false,
+    durationFormula: '10 min/level'
+  },
+  'Fly': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    targetDescription: 'Creature touched (fly speed 60 ft., good maneuverability)',
+    school: 'Transmutation',
+    savingThrow: 'Will negates (harmless)',
+    sr: true,
+    durationFormula: '1 min/level'
+  },
+  'Stinking Cloud': {
+    range: 'Medium',
+    target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread, 20 ft. high',
+    school: 'Conjuration',
+    savingThrow: 'Fortitude negates',
+    sr: false,
+    durationFormula: '1 round/level'
+  },
+  'Stoneskin': {
+    range: 'Touch',
+    target: SpellTarget.OneCreature,
+    targetDescription: (cl: number) => `Creature touched (DR 10/adamantine, max ${Math.min(150, cl * 10)} dmg)`,
+    school: 'Abjuration',
+    savingThrow: 'Will negates (harmless)',
+    sr: true,
+    durationFormula: '10 min/level'
+  },
+  'Dimensional Anchor': {
+    range: 'Medium',
+    target: SpellTarget.OneCreature,
+    targetDescription: 'Ray (ranged touch, blocks extradimensional travel)',
+    school: 'Abjuration',
+    savingThrow: 'None',
+    sr: true,
+    durationFormula: '1 min/level'
   }
 };
 
