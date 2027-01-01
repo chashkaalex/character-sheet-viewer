@@ -272,9 +272,10 @@ export function showSpellPopup(targetElement, uiSlotData) {
   hideSpellPopup();
 
   // Store slot data globally for access in prepareSpell/castSpell
+  const poolKey = uiSlotData.poolKey || (uiSlotData.isDomain ? 'domain' : '');
   const slotData: any = {
     casterClassName: uiSlotData.casterClass,
-    spellLevel: String(uiSlotData.level) + (uiSlotData.isDomain ? ' - domain' : ''),
+    spellLevel: String(uiSlotData.level) + (poolKey ? ` - ${poolKey}` : ''),
     slotIndex: uiSlotData.slot
   };
 

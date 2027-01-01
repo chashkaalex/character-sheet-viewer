@@ -125,7 +125,7 @@ export function renderSpellsUI() {
                 </div>
             </div>
             <div class="spell-slots-container">
-                ${renderSpellSlots(casterClassData.spellSlots, casterClassData.preparedSpells, casterClassData.className, casterClassData.preparation, casterClassData.knownSpells, currentLayout, collapsedIds)}
+                ${renderSpellSlots(casterClassData.spellSlots, casterClassData.preparedSpells, casterClassData.className, casterClassData.preparation, casterClassData.knownSpells, currentLayout, collapsedIds, casterClassData.bonusSlots)}
             </div>
         `;
 
@@ -149,15 +149,18 @@ export function renderSpellSlots(
   preparation = 'Prepared',
   knownSpells: Record<string, any[]> = {},
   layoutMode?: SpellLayoutMode,
-  collapsedIds: Set<string> = new Set()
+  collapsedIds: Set<string> = new Set(),
+  bonusSlots?: Record<string, number[]>
 ) {
   const levelsToRender: number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
+  const matchingCasterData = characterRep?.spellCasting?.classSpellCastingData?.find((c: any) => c.className === className);
   const resolvedKnownSpells: Record<string, any[]> = (
     knownSpells && Object.keys(knownSpells).length > 0
       ? knownSpells
-      : (characterRep?.spellCasting?.classSpellCastingData?.find((c: any) => c.className === className)?.knownSpells || {})
+      : (matchingCasterData?.knownSpells || {})
   );
+  const resolvedBonusSlots: Record<string, number[]> = bonusSlots || matchingCasterData?.bonusSlots || {};
   const hasKnownCards = preparation === 'Spontaneous' && Object.keys(resolvedKnownSpells).length > 0;
   const effectiveLayout: SpellLayoutMode = layoutMode || (hasKnownCards ? resolveSpellLayoutMode() : 'list');
 
@@ -173,12 +176,33 @@ export function renderSpellSlots(
     const expectedSlots = spellSlots[level] || 0;
     const levelPreparedSpells = preparedSpells[level] || [];
     const preparedSpellsCount = levelPreparedSpells.length;
-    const domainKey = `${level} - domain`;
     const isNumericLevel = typeof level === 'number';
-    const domainSpells = (className === 'Cleric' && isNumericLevel && level > 0) ? (preparedSpells[domainKey] || []) : [];
-    const hasDomainSlot = className === 'Cleric' && isNumericLevel && level > 0;
-    const expectedDomainSlots = hasDomainSlot ? 1 : 0;
-    const preparedDomainSpellsCount = domainSpells.length;
+
+    // Collect all bonus slot pools for this level (e.g. 'domain' for Cleric, 'conjuration' for Focused Specialist)
+    const poolKeysSet = new Set<string>();
+    Object.entries(resolvedBonusSlots).forEach(([poolKey, counts]) => {
+      if (Array.isArray(counts) && (counts[level] || 0) > 0) {
+        poolKeysSet.add(poolKey);
+      }
+    });
+    const levelPrefix = `${level} - `;
+    Object.keys(preparedSpells || {}).forEach(k => {
+      if (k.startsWith(levelPrefix)) {
+        poolKeysSet.add(k.slice(levelPrefix.length));
+      }
+    });
+    // Legacy fallback when renderSpellSlots is called standalone for Cleric without bonusSlots
+    if (poolKeysSet.size === 0 && className === 'Cleric' && isNumericLevel && level > 0 && expectedSlots > 0) {
+      poolKeysSet.add('domain');
+    }
+
+    const levelPools = Array.from(poolKeysSet).map(poolKey => {
+      const fullKey = `${level} - ${poolKey}`;
+      const spells = preparedSpells[fullKey] || [];
+      const expected = resolvedBonusSlots[poolKey]?.[level] ?? (poolKey === 'domain' && className === 'Cleric' && level > 0 ? 1 : spells.length);
+      return { poolKey, fullKey, spells, expected };
+    });
+
     const levelKnown = resolvedKnownSpells[level] || [];
     const slotsToRender = preparedSpellsCount;
 
@@ -189,10 +213,12 @@ export function renderSpellSlots(
       const slotType = preparation === 'Spontaneous' ? 'spontaneous slots' : 'prepared spells';
       discrepancyMsg = `⚠ Discrepancy! Level ${level}: ${slotsToRender} parsed ${slotType} vs ${expectedSlots} calculated slots!`;
     }
-    if (hasDomainSlot && preparedDomainSpellsCount !== expectedDomainSlots) {
-      showDiscrepancyAlert = true;
-      discrepancyMsg += discrepancyMsg ? '<br>' : '';
-      discrepancyMsg += `⚠ Discrepancy! Level ${level} has ${preparedDomainSpellsCount} prepared domain spells, but 1 was expected!`;
+    for (const pool of levelPools) {
+      if (pool.expected > 0 && pool.spells.length !== pool.expected) {
+        showDiscrepancyAlert = true;
+        discrepancyMsg += discrepancyMsg ? '<br>' : '';
+        discrepancyMsg += `⚠ Discrepancy! Level ${level} has ${pool.spells.length} prepared ${pool.poolKey} spells, but ${pool.expected} ${pool.expected === 1 ? 'was' : 'were'} expected!`;
+      }
     }
     const discrepancyHtml = showDiscrepancyAlert
       ? `<div class="discrepancy-alert" style="color: darkorange; font-size: 0.9em; margin-bottom: 5px; font-weight: bold;">${discrepancyMsg}</div>`
@@ -231,13 +257,25 @@ export function renderSpellSlots(
         });
       }
     } else {
-      const shouldRenderLevel = slotsToRender > 0 || expectedSlots > 0 || preparedDomainSpellsCount > 0;
+      const hasAnyPool = levelPools.some(p => p.expected > 0 || p.spells.length > 0);
+      const shouldRenderLevel = slotsToRender > 0 || expectedSlots > 0 || hasAnyPool;
       if (shouldRenderLevel) {
         const remainingNormal = levelPreparedSpells.filter((s: any) => !(s && (s.used || s.isUsed))).length;
-        const remainingDomain = domainSpells.filter((s: any) => !(s && (s.used || s.isUsed))).length;
-        const totalPrepared = (slotsToRender || expectedSlots) + (hasDomainSlot ? Math.max(1, preparedDomainSpellsCount) : 0);
-        const remainingTotal = remainingNormal + remainingDomain;
-        const listHeaderTitle = `Level ${level} Spells (${expectedSlots} slot${expectedSlots !== 1 ? 's' : ''}${hasDomainSlot ? ' + 1 domain' : ''})`;
+        const remainingPools = levelPools.reduce(
+          (sum, pool) => sum + pool.spells.filter((s: any) => !(s && (s.used || s.isUsed))).length,
+          0
+        );
+        const totalPools = levelPools.reduce(
+          (sum, pool) => sum + Math.max(pool.expected, pool.spells.length),
+          0
+        );
+        const totalPrepared = (slotsToRender || expectedSlots) + totalPools;
+        const remainingTotal = remainingNormal + remainingPools;
+        const poolHeaderSuffix = levelPools
+          .filter(p => p.expected > 0 || p.spells.length > 0)
+          .map(p => ` + ${Math.max(p.expected, p.spells.length)} ${p.poolKey}`)
+          .join('');
+        const listHeaderTitle = `Level ${level} Spells (${expectedSlots} slot${expectedSlots !== 1 ? 's' : ''}${poolHeaderSuffix})`;
         const tabTitle = `Level ${level} (${remainingTotal}/${totalPrepared})`;
 
         const normalSlotsHtml = Array(slotsToRender).fill(0).map((_, index) => {
@@ -280,54 +318,55 @@ export function renderSpellSlots(
           return `<div class="spell-slot ${slotClass} ${usedClass} ${invalidClass}${pinClass}" data-level="${level}" data-slot="${index}" data-spell="${spellName}" data-used="${isUsed}" data-valid="${isValid}" data-class="${className}" data-preparation="${preparation}" title="${spellName || 'Empty slot'}">${displayText}</div>`;
         }).join('');
 
-        const domainSlotsHtml = hasDomainSlot ? (() => {
-          let domainHtml = '';
-          const domainSlotsToRender = Math.max(1, preparedDomainSpellsCount);
-          for (let d = 0; d < domainSlotsToRender; d++) {
-            const domainSpellData = domainSpells[d];
-            const isEmpty = !domainSpellData || domainSpellData.isEmpty;
-            let domainSpellName = '';
-            let domainIsUsed = false;
-            let domainIsValid = true;
-            let domainSaveDc: number | null = null;
-            let domainSaveDcString = '';
-            if (domainSpellData) {
-              if (typeof domainSpellData === 'string') {
-                domainSpellName = domainSpellData;
-              } else if (typeof domainSpellData === 'object') {
-                domainSpellName = domainSpellData.spell || '';
-                domainIsUsed = domainSpellData.used || false;
-                if (domainSpellData.isValid === false) {
-                  domainIsValid = false;
+        const poolSlotsHtml = levelPools.map(pool => {
+          let poolHtml = '';
+          const poolSlotsToRender = Math.max(pool.expected, pool.spells.length);
+          if (poolSlotsToRender <= 0) return '';
+          poolHtml += '<div class="spell-slot-separator"></div>';
+          for (let d = 0; d < poolSlotsToRender; d++) {
+            const poolSpellData = pool.spells[d];
+            const isEmpty = !poolSpellData || poolSpellData.isEmpty;
+            let poolSpellName = '';
+            let poolIsUsed = false;
+            let poolIsValid = true;
+            let poolSaveDc: number | null = null;
+            let poolSaveDcString = '';
+            if (poolSpellData) {
+              if (typeof poolSpellData === 'string') {
+                poolSpellName = poolSpellData;
+              } else if (typeof poolSpellData === 'object') {
+                poolSpellName = poolSpellData.spell || '';
+                poolIsUsed = poolSpellData.used || false;
+                if (poolSpellData.isValid === false) {
+                  poolIsValid = false;
                 }
-                if (typeof domainSpellData.saveDc === 'number') {
-                  domainSaveDc = domainSpellData.saveDc;
-                  domainSaveDcString = domainSpellData.saveDcString || '';
+                if (typeof poolSpellData.saveDc === 'number') {
+                  poolSaveDc = poolSpellData.saveDc;
+                  poolSaveDcString = poolSpellData.saveDcString || '';
                 }
               }
             }
-            const domainInvalidClass = (!isEmpty && !domainIsValid) ? 'invalid' : '';
-            const domainSlotClass = isEmpty ? 'empty' : 'filled';
-            const domainUsedClass = domainIsUsed ? 'used' : '';
-            const domainDcHtml = (!isEmpty && domainSaveDc !== null)
-              ? ` <span class="action-slot-mod" data-save-dc-tooltip="${domainSaveDcString.replace(/"/g, '&quot;')}" title="${domainSaveDcString.replace(/"/g, '&quot;')}">DC ${domainSaveDc}</span>`
+            const poolInvalidClass = (!isEmpty && !poolIsValid) ? 'invalid' : '';
+            const poolSlotClass = isEmpty ? 'empty' : 'filled';
+            const poolUsedClass = poolIsUsed ? 'used' : '';
+            const poolDcHtml = (!isEmpty && poolSaveDc !== null)
+              ? ` <span class="action-slot-mod" data-save-dc-tooltip="${poolSaveDcString.replace(/"/g, '&quot;')}" title="${poolSaveDcString.replace(/"/g, '&quot;')}">DC ${poolSaveDc}</span>`
               : '';
-            const domainDisplayText = isEmpty ? '' : `${renderSpellPinButton(className, domainSpellName, level)}${domainSpellName}${domainDcHtml}`;
-            const domainPinClass = (!isEmpty && domainSpellName) ? ' has-quick-pin' : '';
-            domainHtml += `
-              <div class="spell-slot-separator"></div>
-              <div class="spell-slot domain-slot ${domainSlotClass} ${domainUsedClass} ${domainInvalidClass}${domainPinClass}" data-level="${level}" data-slot="${d}" data-spell="${domainSpellName}" data-used="${domainIsUsed}" data-valid="${domainIsValid}" data-class="${className}" data-preparation="${preparation}" title="${domainSpellName || 'Empty domain slot'}">${domainDisplayText}</div>
+            const poolDisplayText = isEmpty ? '' : `${renderSpellPinButton(className, poolSpellName, level)}${poolSpellName}${poolDcHtml}`;
+            const poolPinClass = (!isEmpty && poolSpellName) ? ' has-quick-pin' : '';
+            poolHtml += `
+              <div class="spell-slot domain-slot ${poolSlotClass} ${poolUsedClass} ${poolInvalidClass}${poolPinClass}" data-level="${level}" data-pool="${pool.poolKey}" data-slot="${d}" data-spell="${poolSpellName}" data-used="${poolIsUsed}" data-valid="${poolIsValid}" data-class="${className}" data-preparation="${preparation}" title="${poolSpellName || `Empty ${pool.poolKey} slot`}">${poolDisplayText}</div>
             `;
           }
-          return domainHtml;
-        })() : '';
+          return poolHtml;
+        }).join('');
 
         renderedLevels.push({
           level,
           tabTitle,
           listHeaderTitle,
           discrepancyHtml,
-          gridHtml: `<div class="spell-slot-grid">${normalSlotsHtml}${domainSlotsHtml}</div>`
+          gridHtml: `<div class="spell-slot-grid">${normalSlotsHtml}${poolSlotsHtml}</div>`
         });
       }
     }
@@ -405,9 +444,10 @@ export function slotDataFromUISlotData(uiSlotData) {
   /**
      * @type {SpellSlotData}
      */
+  const poolKey = uiSlotData.poolKey || (uiSlotData.isDomain ? 'domain' : '');
   const slotData = {
     casterClassName: uiSlotData.casterClass,
-    spellLevel: String(uiSlotData.level) + (uiSlotData.isDomain ? ' - domain' : ''),
+    spellLevel: String(uiSlotData.level) + (poolKey ? ` - ${poolKey}` : ''),
     spellName: uiSlotData.spell,
     isUsed: uiSlotData.isUsed,
     isEmpty: uiSlotData.isEmpty,
@@ -438,6 +478,7 @@ export function initializeSpellSlotHandlers() {
         isValid: target.dataset.valid !== 'false',
         isEmpty: target.classList.contains('empty'),
         isDomain: target.classList.contains('domain-slot'),
+        poolKey: target.dataset.pool || (target.classList.contains('domain-slot') ? 'domain' : ''),
         casterClass: target.dataset.class || '',
         preparation: target.dataset.preparation || 'Prepared'
       };

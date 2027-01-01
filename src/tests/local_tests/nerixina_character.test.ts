@@ -8,6 +8,7 @@ import {
   OnLongRest,
   OnUseAction
 } from '../../server/character/character_manipulation';
+import { renderSpellSlots } from '../../client/ts/spells/spell_slots';
 
 describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5', () => {
   const SHEETS_DIR = path.join(__dirname, 'test_character_sheets');
@@ -195,5 +196,44 @@ describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage 
     expect(afterRest.ac.bonus).toBe(18);
     expect(afterRest.initBonus.bonus).toBe(9);
     expect(afterRest.actionsMetadata['Abrupt Jaunt'].usesRemaining).toBe(9);
+  });
+
+  test('4. Client renderSpellSlots renders Focused Specialist Conjuration bonus slots alongside general slots on Levels 0-7', () => {
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    const wizardData = rep.spellCasting.classSpellCastingData.find((c: any) => c.className === 'Wizard');
+    const htmlTabs = renderSpellSlots(
+      wizardData.spellSlots,
+      wizardData.preparedSpells,
+      'Wizard',
+      wizardData.preparation,
+      wizardData.knownSpells,
+      'tabs',
+      new Set(),
+      wizardData.bonusSlots
+    );
+
+    // Tabs reflect combined general + 3 conjuration specialist slots: Lv0 3+3=6, Lv1 6+3=9, Lv7 1+3=4
+    expect(htmlTabs).toContain('Level 0 (6/6)');
+    expect(htmlTabs).toContain('Level 1 (9/9)');
+    expect(htmlTabs).toContain('Level 7 (4/4)');
+    expect(htmlTabs).toContain('data-pool="conjuration"');
+    expect(htmlTabs).toContain('Grease');
+    expect(htmlTabs).not.toContain('Discrepancy!');
+
+    const htmlList = renderSpellSlots(
+      wizardData.spellSlots,
+      wizardData.preparedSpells,
+      'Wizard',
+      wizardData.preparation,
+      wizardData.knownSpells,
+      'list',
+      new Set(),
+      wizardData.bonusSlots
+    );
+    expect(htmlList).toContain('Level 0 Spells (3 slots + 3 conjuration)');
+    expect(htmlList).toContain('Level 1 Spells (6 slots + 3 conjuration)');
   });
 });
