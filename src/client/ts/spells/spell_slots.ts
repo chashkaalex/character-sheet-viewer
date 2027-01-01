@@ -246,6 +246,9 @@ export function renderSpellSlots(
         const cardsHtml = sortedSpells.map((sp, idx) => {
           const spellName = typeof sp === 'string' ? sp : (sp.spellName || '');
           const isValid = typeof sp === 'string' ? true : (sp.isValid !== false);
+          const school = typeof sp === 'object' && sp !== null ? (sp.school || '') : '';
+          const schoolAttr = school ? ` data-school="${school.toLowerCase()}"` : '';
+          const cardTitle = school ? `${spellName} (${school})` : spellName;
           const saveDc = typeof sp === 'object' && sp !== null ? sp.saveDc : null;
           const saveDcString = typeof sp === 'object' && sp !== null ? (sp.saveDcString || '') : '';
           const dcHtml = (typeof saveDc === 'number')
@@ -254,7 +257,7 @@ export function renderSpellSlots(
           const usedClass = noSlotsLeft ? 'used' : '';
           const invalidClass = !isValid ? 'invalid' : '';
           const pinBtnHtml = renderSpellPinButton(className, spellName, level);
-          return `<div class="spell-slot has-quick-pin filled ${usedClass} ${invalidClass}" data-level="${level}" data-slot="${idx}" data-spell="${spellName}" data-used="${noSlotsLeft}" data-valid="${isValid}" data-class="${className}" data-preparation="Spontaneous" title="${spellName}">${pinBtnHtml}${spellName}${dcHtml}</div>`;
+          return `<div class="spell-slot has-quick-pin filled ${usedClass} ${invalidClass}"${schoolAttr} data-level="${level}" data-slot="${idx}" data-spell="${spellName}" data-used="${noSlotsLeft}" data-valid="${isValid}" data-class="${className}" data-preparation="Spontaneous" title="${cardTitle}">${pinBtnHtml}${spellName}${dcHtml}</div>`;
         }).join('');
 
         renderedLevels.push({
@@ -294,6 +297,7 @@ export function renderSpellSlots(
           let spellName = '';
           let isUsed = false;
           let isValid = true;
+          let school = '';
           let saveDc: number | null = null;
           let saveDcString = '';
           if (spellData) {
@@ -302,6 +306,7 @@ export function renderSpellSlots(
             } else if (typeof spellData === 'object') {
               spellName = spellData.spell || '';
               isUsed = spellData.used || false;
+              school = spellData.school || '';
               if (spellData.isValid === false) {
                 isValid = false;
               }
@@ -320,12 +325,16 @@ export function renderSpellSlots(
           const invalidClass = (!isEmpty && !isSpontaneousEmpty && !isValid) ? 'invalid' : '';
           const slotClass = (isEmpty || isSpontaneousEmpty) ? 'empty' : 'filled';
           const usedClass = isUsed ? 'used' : '';
+          const schoolAttr = (!isEmpty && !isSpontaneousEmpty && school) ? ` data-school="${school.toLowerCase()}"` : '';
+          const slotTitle = (!isEmpty && !isSpontaneousEmpty && spellName)
+            ? (school ? `${spellName} (${school})` : spellName)
+            : 'Empty slot';
           const dcHtml = (!isEmpty && !isSpontaneousEmpty && saveDc !== null)
             ? ` <span class="action-slot-mod" data-save-dc-tooltip="${saveDcString.replace(/"/g, '&quot;')}" title="${saveDcString.replace(/"/g, '&quot;')}">DC ${saveDc}</span>`
             : '';
           const displayText = (isEmpty || isSpontaneousEmpty) ? '' : `${renderSpellPinButton(className, spellName, level)}${spellName}${dcHtml}`;
           const pinClass = (!isEmpty && !isSpontaneousEmpty && spellName) ? ' has-quick-pin' : '';
-          return `<div class="spell-slot ${slotClass} ${usedClass} ${invalidClass}${pinClass}" data-level="${level}" data-slot="${index}" data-spell="${spellName}" data-used="${isUsed}" data-valid="${isValid}" data-class="${className}" data-preparation="${preparation}" title="${spellName || 'Empty slot'}">${displayText}</div>`;
+          return `<div class="spell-slot ${slotClass} ${usedClass} ${invalidClass}${pinClass}"${schoolAttr} data-level="${level}" data-slot="${index}" data-spell="${spellName}" data-used="${isUsed}" data-valid="${isValid}" data-class="${className}" data-preparation="${preparation}" title="${slotTitle}">${displayText}</div>`;
         }).join('');
 
         const poolSlotsHtml = levelPools.map(pool => {
@@ -339,6 +348,7 @@ export function renderSpellSlots(
             let poolSpellName = '';
             let poolIsUsed = false;
             let poolIsValid = true;
+            let poolSchool = '';
             let poolSaveDc: number | null = null;
             let poolSaveDcString = '';
             if (poolSpellData) {
@@ -347,6 +357,7 @@ export function renderSpellSlots(
               } else if (typeof poolSpellData === 'object') {
                 poolSpellName = poolSpellData.spell || '';
                 poolIsUsed = poolSpellData.used || false;
+                poolSchool = poolSpellData.school || '';
                 if (poolSpellData.isValid === false) {
                   poolIsValid = false;
                 }
@@ -359,13 +370,20 @@ export function renderSpellSlots(
             const poolInvalidClass = (!isEmpty && !poolIsValid) ? 'invalid' : '';
             const poolSlotClass = isEmpty ? 'empty' : 'filled';
             const poolUsedClass = poolIsUsed ? 'used' : '';
+            const poolSchoolAttr = (!isEmpty && poolSchool) ? ` data-school="${poolSchool.toLowerCase()}"` : '';
+            const poolTitle = (!isEmpty && poolSpellName)
+              ? (poolSchool ? `${poolSpellName} (${poolSchool})` : poolSpellName)
+              : `Empty ${pool.poolKey} slot`;
             const poolDcHtml = (!isEmpty && poolSaveDc !== null)
               ? ` <span class="action-slot-mod" data-save-dc-tooltip="${poolSaveDcString.replace(/"/g, '&quot;')}" title="${poolSaveDcString.replace(/"/g, '&quot;')}">DC ${poolSaveDc}</span>`
               : '';
             const poolDisplayText = isEmpty ? '' : `${renderSpellPinButton(className, poolSpellName, level)}${poolSpellName}${poolDcHtml}`;
             const poolPinClass = (!isEmpty && poolSpellName) ? ' has-quick-pin' : '';
+            const poolBadge = (pool.poolKey && pool.poolKey.trim().length > 0)
+              ? pool.poolKey.trim().charAt(0).toUpperCase()
+              : 'D';
             poolHtml += `
-              <div class="spell-slot domain-slot ${poolSlotClass} ${poolUsedClass} ${poolInvalidClass}${poolPinClass}" data-level="${level}" data-pool="${pool.poolKey}" data-slot="${d}" data-spell="${poolSpellName}" data-used="${poolIsUsed}" data-valid="${poolIsValid}" data-class="${className}" data-preparation="${preparation}" title="${poolSpellName || `Empty ${pool.poolKey} slot`}">${poolDisplayText}</div>
+              <div class="spell-slot domain-slot ${poolSlotClass} ${poolUsedClass} ${poolInvalidClass}${poolPinClass}"${poolSchoolAttr} data-level="${level}" data-pool="${pool.poolKey}" data-pool-badge="${poolBadge}" data-slot="${d}" data-spell="${poolSpellName}" data-used="${poolIsUsed}" data-valid="${poolIsValid}" data-class="${className}" data-preparation="${preparation}" title="${poolTitle}">${poolDisplayText}</div>
             `;
           }
           return poolHtml;

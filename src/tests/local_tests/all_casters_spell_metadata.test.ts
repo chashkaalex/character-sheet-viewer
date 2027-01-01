@@ -2,6 +2,7 @@ import * as path from 'path';
 import { CharacterError } from '../../server/character/character';
 import { GetCharacterRepByDocId } from '../../server/character/character_manipulation';
 import { createCastMenu } from '../../client/ts/spells/spell_popup';
+import { renderSpellSlots } from '../../client/ts/spells/spell_slots';
 
 const SHEETS_DIR = path.join(__dirname, 'test_character_sheets');
 
@@ -222,6 +223,7 @@ describe('All Party Casters — Exact Spell Metadata, Slot Breakdowns, Range (ft
     });
 
     const popupHtml = createCastMenu({ ...dimStep, level: 3, slot: 2, casterClass: 'Wizard', isDomain: true, poolKey: 'conjuration' });
+    expect(popupHtml).toContain('<strong>School:</strong> Conjuration');
     expect(popupHtml).toContain('<strong>Level:</strong> 3 Conjuration');
     expect(popupHtml).not.toContain('3 Domain');
     expect(popupHtml).toContain('<strong>Range:</strong> Close (55 ft.)');
@@ -229,10 +231,10 @@ describe('All Party Casters — Exact Spell Metadata, Slot Breakdowns, Range (ft
     expect(popupHtml).toContain('<strong>Duration:</strong> Instantaneous');
     expect(popupHtml).toContain('Targets (up to 4):');
 
-    // Every prepared spell on Nerixina has full rangeText, targetText, and durationText
+    // Every prepared spell on Nerixina has full school, rangeText, targetText, and durationText
     for (const [lvlKey, slots] of Object.entries(wizard.preparedSpells)) {
       for (const s of slots as any[]) {
-        expect({ lvlKey, spell: s.spell, hasMeta: Boolean(s.rangeText && s.targetText && s.durationText) }).toEqual(
+        expect({ lvlKey, spell: s.spell, hasMeta: Boolean(s.school && s.rangeText && s.targetText && s.durationText) }).toEqual(
           expect.objectContaining({ hasMeta: true })
         );
       }
@@ -240,10 +242,27 @@ describe('All Party Casters — Exact Spell Metadata, Slot Breakdowns, Range (ft
 
     const acidSplash = wizard.preparedSpells['0 - conjuration'][0];
     const acidHtml = createCastMenu({ ...acidSplash, level: 0, slot: 0, casterClass: 'Wizard', isDomain: true, poolKey: 'conjuration' });
+    expect(acidHtml).toContain('<strong>School:</strong> Conjuration');
     expect(acidHtml).toContain('<strong>Level:</strong> 0 Conjuration');
     expect(acidHtml).toContain('<strong>Range:</strong> Close (55 ft.)');
     expect(acidHtml).toContain('<strong>Target:</strong> One orb of acid (ranged touch, 1d3 acid)');
     expect(acidHtml).toContain('<strong>Duration:</strong> Instantaneous');
     expect(acidHtml).toContain('<strong>SR:</strong> No');
+
+    // Spell cards render data-school attributes for school color coding
+    const slotsHtml = renderSpellSlots(
+      wizard.spellSlots,
+      wizard.preparedSpells,
+      'Wizard',
+      'Prepared',
+      wizard.knownSpells,
+      'tabs',
+      new Set(),
+      wizard.bonusSlots,
+      wizard.spellSlotBreakdowns
+    );
+    expect(slotsHtml).toContain('data-school="conjuration"');
+    expect(slotsHtml).toContain('data-pool-badge="C"');
+    expect(slotsHtml).toContain('title="Acid Splash (Conjuration)"');
   });
 });

@@ -399,6 +399,7 @@ export function resolveSpellDuration(
 
 const SpellsData: Record<string, SpellData> = {
   'Guidance': {
+    school: 'Divination',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     effects: [
@@ -407,6 +408,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 round'
   },
   'Resistance': {
+    school: 'Abjuration',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     effects: [
@@ -417,6 +419,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min'
   },
   'Virtue': {
+    school: 'Transmutation',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     effects: [
@@ -431,26 +434,31 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min'
   },
   'Detect Magic': {
+    school: 'Divination',
     range: '60 ft.',
     target: SpellTarget.Area,
     durationFormula: '1 min/level'
   },
   'Light': {
+    school: 'Evocation',
     range: 'Touch',
     target: SpellTarget.Object,
     durationFormula: '10 min/level'
   },
   'Mending': {
+    school: 'Transmutation',
     range: '10 ft.',
     target: SpellTarget.Object,
     durationFormula: '1 round'
   },
   'Resurgence': {
+    school: 'Abjuration',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     durationFormula: '1 round'
   },
   'Shield of Faith': {
+    school: 'Abjuration',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     effects: [
@@ -477,16 +485,19 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min/level'
   },
   'Lesser Restoration': {
+    school: 'Conjuration',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     durationFormula: '1 round'
   },
   'Invisibility Purge': {
+    school: 'Evocation',
     range: 'Personal',
     target: SpellTarget.Self,
     durationFormula: '1 min/level'
   },
   'Divine Favor': {
+    school: 'Evocation',
     range: 'Personal',
     target: SpellTarget.Self,
     durationFormula: '1 min'
@@ -522,6 +533,7 @@ const SpellsData: Record<string, SpellData> = {
     ]
   },
   'Bless': {
+    school: 'Enchantment',
     range: '50 ft.',
     target: SpellTarget.Party,
     targetDescription: '50-ft. burst centered on you (allies)',
@@ -529,6 +541,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true
   },
   'Enlarge Person': {
+    school: 'Transmutation',
     range: 'Close',
     target: SpellTarget.OneCreature,
     effects: [
@@ -550,6 +563,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min/level'
   },
   'Expeditious Retreat': {
+    school: 'Transmutation',
     range: 'Personal',
     target: SpellTarget.Self,
     effects: [
@@ -601,6 +615,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min/level'
   },
   'Mage Armor': {
+    school: 'Conjuration',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     effects: [
@@ -620,6 +635,7 @@ const SpellsData: Record<string, SpellData> = {
     ]
   },
   'Prayer': {
+    school: 'Enchantment',
     range: '40 ft.',
     target: SpellTarget.Party,
     targetDescription: '40-ft. radius burst centered on you',
@@ -667,6 +683,7 @@ const SpellsData: Record<string, SpellData> = {
     ]
   },
   'Haste': {
+    school: 'Transmutation',
     range: 'Close',
     target: SpellTarget.MultipleCreatures,
     targetDescription: (cl: number) => `Up to ${cl} creatures (no two > 30 ft. apart)`,
@@ -733,6 +750,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: 5
   },
   'Dancing Lights': {
+    school: 'Evocation',
     range: 'Medium',
     target: SpellTarget.Area,
     durationFormula: '1 min'
@@ -746,11 +764,13 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 round/level'
   },
   'Message': {
+    school: 'Transmutation',
     range: 'Medium',
     target: SpellTarget.MultipleCreatures,
     durationFormula: '10 min/level'
   },
   'Prestidigitation': {
+    school: 'Universal',
     range: '10 ft.',
     target: SpellTarget.Area,
     durationFormula: '1 hour'
@@ -791,11 +811,13 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: 'concentration'
   },
   'Instant of Power': {
+    school: 'Evocation',
     range: 'Close',
     target: SpellTarget.OneAlly,
     durationFormula: '1 round'
   },
   'Inspirational Boost': {
+    school: 'Enchantment',
     range: 'Personal',
     target: SpellTarget.Self,
     effects: [
@@ -873,26 +895,31 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 round/level'
   },
   'Drums of War': {
+    school: 'Enchantment',
     range: 'Medium',
     target: SpellTarget.Party,
     durationFormula: '1 round/level'
   },
   'Sending': {
+    school: 'Evocation',
     range: 'Unlimited',
     target: SpellTarget.OneCreature,
     durationFormula: '1 round'
   },
   'Mirror Image, Greater': {
+    school: 'Illusion',
     range: 'Personal',
     target: SpellTarget.Self,
     durationFormula: '1 min/level'
   },
   'Lingering Chorus': {
+    school: 'Illusion',
     range: 'Personal',
     target: SpellTarget.Self,
     durationFormula: '1 round/level'
   },
   'Mislead': {
+    school: 'Illusion',
     range: 'Close',
     target: SpellTarget.Self,
     statusName: 'Invisible',
@@ -939,11 +966,13 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: 'instantaneous'
   },
   'Comprehend Languages': {
+    school: 'Divination',
     range: 'Personal',
     target: SpellTarget.Self,
     durationFormula: '10 min/level'
   },
   'Detect Secret Doors': {
+    school: 'Divination',
     range: '60 ft.',
     target: SpellTarget.Area,
     durationFormula: '1 min/level'
@@ -1117,6 +1146,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min/level'
   },
   'Spider Climb': {
+    school: 'Transmutation',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     effects: [
@@ -1157,16 +1187,19 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: 'instantaneous'
   },
   'Arcane Sight': {
+    school: 'Divination',
     range: 'Personal',
     target: SpellTarget.Self,
     durationFormula: '1 min/level'
   },
   'Clairaudience/Clairvoyance': {
+    school: 'Divination',
     range: 'Long',
     target: SpellTarget.Area,
     durationFormula: '1 min/level'
   },
   'Crown of Veils': {
+    school: 'Illusion',
     range: 'Personal',
     target: SpellTarget.Self,
     effects: [
@@ -1275,6 +1308,7 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 hour/level'
   },
   'Remove Fear': {
+    school: 'Abjuration',
     range: 'Close',
     target: SpellTarget.MultipleCreatures,
     effects: [
@@ -1286,17 +1320,20 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '10 min'
   },
   'Spiritual Weapon': {
+    school: 'Evocation',
     range: 'Medium',
     target: SpellTarget.Area,
     durationFormula: '1 round/level'
   },
   'Greater Invisibility': {
+    school: 'Illusion',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     statusName: 'Invisible',
     durationFormula: '1 round/level'
   },
   'Invisibility, Greater': {
+    school: 'Illusion',
     range: 'Touch',
     target: SpellTarget.OneCreature,
     statusName: 'Invisible',

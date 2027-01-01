@@ -26,6 +26,28 @@
     --danger-hover: #8f201d;
     --warning-color: #d97706;
 
+    /* D&D 3.5e Magic School Tokens (Parchment & Bronze Jewel Palette) */
+    --school-bg: var(--accent-color);
+    --school-border: var(--border-color);
+    --school-abjuration: #2b5b84;
+    --school-abjuration-border: #1e4260;
+    --school-conjuration: #2a6f4e;
+    --school-conjuration-border: #1d5038;
+    --school-divination: #9a6e1f;
+    --school-divination-border: #735115;
+    --school-enchantment: #8a3b6a;
+    --school-enchantment-border: #662a4e;
+    --school-evocation: #b8532a;
+    --school-evocation-border: #8c3d1e;
+    --school-illusion: #5b468f;
+    --school-illusion-border: #413169;
+    --school-necromancy: #3d4f49;
+    --school-necromancy-border: #283531;
+    --school-transmutation: #1f6f78;
+    --school-transmutation-border: #155158;
+    --school-universal: #7a6248;
+    --school-universal-border: #5a4733;
+
     /* Sizing & Elevation Tokens */
     --control-height: 34px;
     --control-height-sm: 28px;

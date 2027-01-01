@@ -224,37 +224,51 @@
 .spell-slot.domain-slot {
     background-color: #8B4513;
     color: white;
-    border-color: #654321;
-    border-style: solid;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 0 0 1px #654321, inset 0 0 0 1px rgba(255, 255, 255, 0.22);
     opacity: 1;
     min-width: 60px;
+    padding-left: 12px;
     position: relative;
+    overflow: visible;
+}
+
+.spell-slot.domain-slot.filled[data-school]:not(.used) {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 1px #654321, inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
 .spell-slot.domain-slot.empty {
     background-color: var(--background-primary);
-    border-color: #654321;
-    border-style: dashed;
-    opacity: 0.7;
+    border: 2px dashed #b45309;
+    box-shadow: none;
+    opacity: 0.78;
     color: var(--text-color);
 }
 
+.spell-slot.domain-slot.used {
+    box-shadow: none;
+}
+
 .spell-slot.domain-slot::before {
-    content: "D";
+    content: attr(data-pool-badge);
     position: absolute;
-    top: -8px;
-    right: -8px;
+    top: -7px;
+    left: -7px;
     background-color: #654321;
-    color: white;
+    color: #fde047;
     border-radius: 50%;
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
     font-size: 10px;
     font-weight: bold;
+    line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--border-color);
+    border: 1.5px solid #f59e0b;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    z-index: 3;
 }
 
 .spell-slot:hover {

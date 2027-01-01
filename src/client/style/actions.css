@@ -370,6 +370,65 @@
     border-color: var(--danger-hover) !important;
 }
 
+/* Magic School Color Coding (Option 1: Full Jewel-Toned Card Fill) */
+.spell-slot.filled[data-school="abjuration"] {
+    --school-bg: var(--school-abjuration);
+    --school-border: var(--school-abjuration-border);
+}
+
+.spell-slot.filled[data-school="conjuration"] {
+    --school-bg: var(--school-conjuration);
+    --school-border: var(--school-conjuration-border);
+}
+
+.spell-slot.filled[data-school="divination"] {
+    --school-bg: var(--school-divination);
+    --school-border: var(--school-divination-border);
+}
+
+.spell-slot.filled[data-school="enchantment"] {
+    --school-bg: var(--school-enchantment);
+    --school-border: var(--school-enchantment-border);
+}
+
+.spell-slot.filled[data-school="evocation"] {
+    --school-bg: var(--school-evocation);
+    --school-border: var(--school-evocation-border);
+}
+
+.spell-slot.filled[data-school="illusion"] {
+    --school-bg: var(--school-illusion);
+    --school-border: var(--school-illusion-border);
+}
+
+.spell-slot.filled[data-school="necromancy"] {
+    --school-bg: var(--school-necromancy);
+    --school-border: var(--school-necromancy-border);
+}
+
+.spell-slot.filled[data-school="transmutation"] {
+    --school-bg: var(--school-transmutation);
+    --school-border: var(--school-transmutation-border);
+}
+
+.spell-slot.filled[data-school="universal"] {
+    --school-bg: var(--school-universal);
+    --school-border: var(--school-universal-border);
+}
+
+.spell-slot.filled[data-school] {
+    background-color: var(--school-bg);
+    border-color: var(--school-border);
+    color: white;
+}
+
+.spell-slot.filled.used[data-school] {
+    background-color: var(--background-secondary);
+    color: var(--text-muted);
+    border-color: var(--border-color);
+    border-left: 4px solid var(--school-bg);
+}
+
 /* Spontaneous spell styles */
 .spell-level-slots.spontaneous {
     background-color: var(--background-primary);

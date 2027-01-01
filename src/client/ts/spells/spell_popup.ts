@@ -35,7 +35,7 @@ export function getSpellInfo(className: string, spellName: string): {
   if (casterClassData.preparedSpells) {
     for (const lvl of Object.keys(casterClassData.preparedSpells)) {
       const spellEntry = casterClassData.preparedSpells[lvl]?.find((s: any) => s.spell === spellName);
-      if (spellEntry && (spellEntry.range || spellEntry.target || spellEntry.saveDc)) {
+      if (spellEntry && (spellEntry.range || spellEntry.target || spellEntry.saveDc || spellEntry.school)) {
         return {
           range: spellEntry.range || null,
           rangeText: spellEntry.rangeText || null,
@@ -58,7 +58,7 @@ export function getSpellInfo(className: string, spellName: string): {
   if (casterClassData.knownSpells) {
     for (const lvl of Object.keys(casterClassData.knownSpells)) {
       const spellEntry = casterClassData.knownSpells[lvl]?.find((s: any) => (typeof s === 'string' ? s : s.spellName) === spellName);
-      if (spellEntry && (spellEntry.range || spellEntry.target || spellEntry.saveDc)) {
+      if (spellEntry && (spellEntry.range || spellEntry.target || spellEntry.saveDc || spellEntry.school)) {
         return {
           range: spellEntry.range || null,
           rangeText: spellEntry.rangeText || null,
@@ -563,6 +563,7 @@ export function createCastMenu(slotData) {
   const castButtonDisabled = (isUsed || !isValid || !targetInitiallyValid) ? 'disabled' : '';
   const castButtonClass = (isUsed || !isValid || !targetInitiallyValid) ? 'spell-button cast disabled' : 'spell-button cast';
   const slotLineHtml = slotData.preparation === 'Spontaneous' ? '' : `<br><strong>Slot:</strong> ${slotData.slot}`;
+  const schoolLineHtml = slotData.school ? `<br><strong>School:</strong> ${slotData.school}` : '';
   const durationLineHtml = slotData.durationText ? `<br><strong>Duration:</strong> ${slotData.durationText}` : '';
   const saveDcLineHtml = (typeof slotData.saveDc === 'number')
     ? `<br><strong>Save DC:</strong> <span title="${(slotData.saveDcString || '').replace(/"/g, '&quot;')}">${slotData.saveDc}${slotData.savingThrow ? ` (${slotData.savingThrow})` : ''}</span>`
@@ -574,6 +575,7 @@ export function createCastMenu(slotData) {
         <h3>Cast Spell</h3>
         <div class="spell-info">
             <strong>Spell:</strong> ${slotData.spell}
+            ${schoolLineHtml}
             <br><strong>Level:</strong> ${slotData.level}${poolLabel}
             ${slotLineHtml}
             <br><strong>Range:</strong> ${range}
