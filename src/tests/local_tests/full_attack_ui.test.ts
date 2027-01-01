@@ -3,7 +3,12 @@ import * as path from 'path';
 import { Character } from '../../server/character/character';
 import { getCharacterRep } from '../../server/character/character_rep';
 import { setCharacterRep } from '../../client/ts/state';
-import { onFullAttackToggle, onWeaponChange, populateWeaponDropdown, sortFullAttackElements } from '../../client/ts/dashboard/weapons';
+import {
+  onFullAttackToggle,
+  onWeaponChange,
+  populateWeaponDropdown,
+  sortFullAttackElements
+} from '../../client/ts/dashboard/weapons';
 
 function createMockElement(id = '', tag = 'div'): any {
   const el: any = {
@@ -200,6 +205,57 @@ describe('Full Attack UI Rendering & Roll All', () => {
       ]);
     } finally {
       onFullAttackToggle({ checked: false } as HTMLInputElement);
+      delete (global as any).document;
+    }
+  });
+
+  test('Sheet [*] and [**] markers select preferred main-hand and off-hand weapons automatically', () => {
+    const filePath = path.join(__dirname, 'test_character_sheets', 'azim_test.txt');
+    const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/).map(line => {
+      if (line.startsWith('Ancestral Great Scimitar +2')) return `[*] ${line}`;
+      if (line.startsWith('Eagle\'s Claw')) return `[**] ${line}`;
+      return line;
+    });
+    const char = new Character(lines, filePath);
+    char.ParseCharacter();
+    const rep = getCharacterRep(char);
+    rep.docId = 'azim_sheet_preferred_markers_test';
+    setCharacterRep(rep);
+
+    const elements = new Map<string, any>();
+    const weaponSelect = createMockElement('weaponSelect', 'select');
+    const offHandSelect = createMockElement('offHandSelect', 'select');
+    const weaponCombinedStats = createMockElement('weaponCombinedStats', 'span');
+    const offHandRow = createMockElement('offHandRow', 'div');
+    const offHandStats = createMockElement('offHandStats', 'span');
+    const twfToggleRow = createMockElement('twfToggleRow', 'div');
+    const attacksOfOpportunity = createMockElement('attacksOfOpportunity', 'span');
+
+    [
+      weaponSelect,
+      offHandSelect,
+      weaponCombinedStats,
+      offHandRow,
+      offHandStats,
+      twfToggleRow,
+      attacksOfOpportunity
+    ].forEach(e => elements.set(e.id, e));
+
+    (global as any).document = {
+      getElementById: (id: string) => elements.get(id) ?? null,
+      createElement: (tag: string) => createMockElement('', tag),
+      body: { contains: () => true }
+    };
+
+    try {
+      populateWeaponDropdown();
+      const chosenMain = rep.weapons[parseInt(weaponSelect.value, 10)];
+      const chosenOff = rep.weapons[parseInt(offHandSelect.value, 10)];
+      expect(chosenMain.name).toContain('Ancestral Great Scimitar');
+      expect(chosenMain.isPreferred).toBe(true);
+      expect(chosenOff.name).toBe('Eagle\'s Claw');
+      expect(chosenOff.isPreferredOffHand).toBe(true);
+    } finally {
       delete (global as any).document;
     }
   });

@@ -113,10 +113,14 @@ function populateOffHandDropdown() {
     }
   });
 
-  // Restore previously selected off-hand weapon if still valid, or auto-select best off-hand when character has TWF feat
+  // Restore previously selected off-hand weapon if still valid, then sheet-marked [**] preferred off-hand,
+  // or auto-select best off-hand when character has TWF feat
   let targetOffIdx = -1;
   if (selectedOffHandName) {
     targetOffIdx = weapons.findIndex((w, i) => validOffIndices.has(i) && w && w.name === selectedOffHandName);
+  }
+  if (targetOffIdx === -1 && !offHandUserCleared) {
+    targetOffIdx = weapons.findIndex((w, i) => validOffIndices.has(i) && Boolean(w && w.isPreferredOffHand));
   }
   if (targetOffIdx === -1 && !offHandUserCleared && isTwfEnabled() && characterRep.twf.hasTWF && validCombos.length > 0) {
     const bestCombo = validCombos.reduce((best, cur) =>
@@ -128,6 +132,8 @@ function populateOffHandDropdown() {
   if (targetOffIdx !== -1) {
     offHandSelect.value = String(targetOffIdx);
     selectedOffHandName = weapons[targetOffIdx]?.name || null;
+  } else {
+    offHandSelect.value = '';
   }
 }
 

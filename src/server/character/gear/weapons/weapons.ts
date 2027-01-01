@@ -481,6 +481,7 @@ export class Weapon {
   public enhancement: number = 0;
   public isMasterwork: boolean = false;
   public isPreferred: boolean = false;
+  public isPreferredOffHand: boolean = false;
   public isKeen: boolean = false;
   public hasImprovedCritical: boolean = false;
   public isTwoHandedWield: boolean = false;
@@ -923,6 +924,7 @@ export function CreateWeaponFromItem(item: Item, character: ICharacter): MeleeWe
   const displayName = item.material && !item.name.includes(item.material) ? `${item.material} ${item.name}` : item.name;
   const weapon = CreateWeapon(displayName, item.description, item.weight, character);
   weapon.isPreferred = Boolean(item.isPreferred);
+  weapon.isPreferredOffHand = Boolean(item.isPreferredOffHand);
   return weapon;
 }
 
@@ -931,6 +933,7 @@ export class ItemWeapon extends MeleeWeapon {
     const displayName = item.material && !item.name.includes(item.material) ? `${item.material} ${item.name}` : item.name;
     super(displayName, item.description, item.weight, character);
     this.isPreferred = Boolean(item.isPreferred);
+    this.isPreferredOffHand = Boolean(item.isPreferredOffHand);
   }
 }
 

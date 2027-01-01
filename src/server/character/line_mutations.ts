@@ -327,7 +327,7 @@ function matchesItemLineExact(rawLine: string, itemName: string): boolean {
   if (!cleanTarget) return false;
   const trimmed = rawLine.trim();
   if (trimmed.toLowerCase() === cleanTarget) return true;
-  const withoutPreferred = trimmed.replace(/^\[\*\]\s*/, '');
+  const withoutPreferred = trimmed.replace(/^\[\*\*?\]\s*/, '');
   if (withoutPreferred.toLowerCase() === cleanTarget) return true;
   const basePart = withoutPreferred.split('(')[0].split(/\s+x\s+/i)[0].trim().toLowerCase();
   return basePart === cleanTarget;

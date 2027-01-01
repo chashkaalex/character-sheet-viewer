@@ -85,6 +85,7 @@ export class Item {
   public effects: EffectData[];
   public isWeapon: boolean;
   public isPreferred: boolean;
+  public isPreferredOffHand: boolean;
   public isPotion: boolean;
   public isScroll: boolean;
   public weight: number;
@@ -96,10 +97,16 @@ export class Item {
     this.amount = amount;
     this.description = description;
 
-    // Parse optional [*] preferred prefix
-    const preferredMatch = name.match(/^\[\*\]\s*/);
+    // Parse optional [*] (preferred main-hand) or [**] (preferred off-hand) prefix
+    const preferredOffHandMatch = name.match(/^\[\*\*\]\s*/);
+    const preferredMatch = !preferredOffHandMatch ? name.match(/^\[\*\]\s*/) : null;
+    this.isPreferredOffHand = Boolean(preferredOffHandMatch);
     this.isPreferred = Boolean(preferredMatch);
-    const cleanName = preferredMatch ? name.slice(preferredMatch[0].length) : name;
+    const cleanName = preferredOffHandMatch
+      ? name.slice(preferredOffHandMatch[0].length)
+      : preferredMatch
+        ? name.slice(preferredMatch[0].length)
+        : name;
 
     // Parse the item name to extract material and clean name
     const nameAndMaterial = GetSpecialWeaponMaterial(cleanName);

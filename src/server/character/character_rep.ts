@@ -307,6 +307,7 @@ export function getCharacterRep(character: ICharacter): CharacterRep {
         rangeType: weapon.rangeType,
         requiresTwoHands: Boolean(weapon.requiresTwoHands),
         isPreferred: Boolean(weapon.isPreferred),
+        isPreferredOffHand: Boolean(weapon.isPreferredOffHand),
         attackBonus: weapon.attackBonus ? weapon.attackBonus.state : null,
         damageBonus: weapon.damageBonus ? weapon.damageBonus.state : null,
         statsString: weapon.statsString,
