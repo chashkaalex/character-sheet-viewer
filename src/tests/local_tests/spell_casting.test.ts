@@ -16,7 +16,7 @@ import { adapter } from '../../server/character/adapter_selector';
 import { CharacterError } from '../../server/character/character';
 import { CharacterRep } from '../../server/character/character_rep';
 import { renderSpellSlots } from '../../client/ts/spells_script';
-import { ExtractAndValidateSpell, SpellsData } from '../../server/character/spells';
+import { ExtractAndValidateSpell, ResolveSpellDuration, SpellsData } from '../../server/character/spells';
 
 describe('Spell Casting - Prepared and Spontaneous Integration Tests', () => {
     const TEMP_THROR_FILE_PATH = path.join(__dirname, 'test_character_sheets', 'temp', 'temp_thror_spell_casting.txt');
@@ -289,12 +289,12 @@ describe('Spell Casting - Prepared and Spontaneous Integration Tests', () => {
         expect(owlsStatus).toBeDefined();
         expect(owlsStatus!.duration).toBe(10);
         expect(after.abilities.Wis.currentScore).toBe(initialWis + 4);
-        expect(SpellsData['Owl\'s Wisdom'].calculateDuration({ level: { currentScore: 5 } } as any)).toBe(50);
+        expect(ResolveSpellDuration(SpellsData['Owl\'s Wisdom'].durationFormula, 5).rounds).toBe(50);
     });
 
     it('should define Remove Fear (10 min fixed duration, +4 morale vs fear description) and Spiritual Weapon (1 round/level)', () => {
         expect(SpellsData['Remove Fear']).toBeDefined();
-        expect(SpellsData['Remove Fear'].calculateDuration({ level: { currentScore: 7 } } as any)).toBe(100);
+        expect(ResolveSpellDuration(SpellsData['Remove Fear'].durationFormula, 7).rounds).toBe(100);
 
         const rfResult = AddStatusToCharacter(TEMP_THROR_FILE_PATH, 'Remove Fear', 100);
         expect(rfResult instanceof CharacterError).toBe(false);
@@ -302,7 +302,7 @@ describe('Spell Casting - Prepared and Spontaneous Integration Tests', () => {
         expect(rfRep.statuses.some(s => s.name === 'Remove Fear')).toBe(true);
 
         expect(SpellsData['Spiritual Weapon']).toBeDefined();
-        expect(SpellsData['Spiritual Weapon'].calculateDuration({ level: { currentScore: 7 } } as any)).toBe(7);
+        expect(ResolveSpellDuration(SpellsData['Spiritual Weapon'].durationFormula, 7).rounds).toBe(7);
 
         const swResult = OnCastSpell(TEMP_THROR_FILE_PATH, {
             casterClassName: 'Cleric',

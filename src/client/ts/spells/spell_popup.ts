@@ -11,7 +11,12 @@ export function getCurrentSlotData(): SpellSlotData | null {
 
 export function getSpellInfo(className: string, spellName: string): {
   range: string | null;
+  rangeText?: string | null;
   target: string | null;
+  targetText?: string | null;
+  maxTargets?: number | null;
+  durationText?: string | null;
+  sr?: boolean | null;
   requiresWeaponSelection?: boolean;
   school?: string | null;
   savingThrow?: string | null;
@@ -33,7 +38,12 @@ export function getSpellInfo(className: string, spellName: string): {
       if (spellEntry && (spellEntry.range || spellEntry.target || spellEntry.saveDc)) {
         return {
           range: spellEntry.range || null,
+          rangeText: spellEntry.rangeText || null,
           target: spellEntry.target || null,
+          targetText: spellEntry.targetText || null,
+          maxTargets: typeof spellEntry.maxTargets === 'number' ? spellEntry.maxTargets : null,
+          durationText: spellEntry.durationText || null,
+          sr: typeof spellEntry.sr === 'boolean' ? spellEntry.sr : null,
           requiresWeaponSelection: Boolean(spellEntry.requiresWeaponSelection),
           school: spellEntry.school || null,
           savingThrow: spellEntry.savingThrow || null,
@@ -51,7 +61,12 @@ export function getSpellInfo(className: string, spellName: string): {
       if (spellEntry && (spellEntry.range || spellEntry.target || spellEntry.saveDc)) {
         return {
           range: spellEntry.range || null,
+          rangeText: spellEntry.rangeText || null,
           target: spellEntry.target || null,
+          targetText: spellEntry.targetText || null,
+          maxTargets: typeof spellEntry.maxTargets === 'number' ? spellEntry.maxTargets : null,
+          durationText: spellEntry.durationText || null,
+          sr: typeof spellEntry.sr === 'boolean' ? spellEntry.sr : null,
           requiresWeaponSelection: Boolean(spellEntry.requiresWeaponSelection),
           school: spellEntry.school || null,
           savingThrow: spellEntry.savingThrow || null,
@@ -159,7 +174,11 @@ export function renderSpontaneousConversionSelector(slotData: any): string {
 /**
  * Renders target selection options based on SpellTarget enum.
  */
-export function renderTargetSelector(targetType: string | null): string {
+export function renderTargetSelector(
+  targetType: string | null,
+  maxTargets?: number | null,
+  targetText?: string | null
+): string {
   if (!targetType) return '';
 
   const partyMembers: string[] = (characterRep?.partyMembers || []) as string[];
@@ -201,7 +220,8 @@ export function renderTargetSelector(targetType: string | null): string {
   }
 
   if (targetType === 'MultipleCreatures' || targetType === 'Party') {
-    const allCheckboxHtml = otherMembers.length > 0
+    const hasMaxCap = typeof maxTargets === 'number' && maxTargets > 0;
+    const allCheckboxHtml = otherMembers.length > 0 && (!hasMaxCap || (1 + otherMembers.length) <= maxTargets)
       ? `
           <label class="spell-target-option spell-target-all-option">
             <input type="checkbox" name="spellTargetAll" value="All">
@@ -209,9 +229,11 @@ export function renderTargetSelector(targetType: string | null): string {
           </label>
         `
       : '';
+    const titleLabel = hasMaxCap ? `Targets (up to ${maxTargets}):` : 'Targets:';
+    const maxAttr = hasMaxCap ? ` data-max-targets="${maxTargets}"` : '';
     return `
-      <div class="spell-targets-container" data-target-type="${targetType}">
-        <label class="spell-targets-title">Targets:</label>
+      <div class="spell-targets-container" data-target-type="${targetType}"${maxAttr}>
+        <label class="spell-targets-title">${titleLabel}</label>
         <div class="spell-targets-list">
           ${allCheckboxHtml}
           <label class="spell-target-option">
@@ -232,7 +254,7 @@ export function renderTargetSelector(targetType: string | null): string {
   // Area, Object, Special
   return `
     <div class="spell-targets-container" data-target-type="${targetType}">
-      <div class="spell-target-note"><strong>Target:</strong> ${targetType}</div>
+      <div class="spell-target-note"><strong>Target:</strong> ${targetText || targetType}</div>
     </div>
   `;
 }
@@ -241,8 +263,8 @@ export function renderTargetSelector(targetType: string | null): string {
  * Validates whether current target selection satisfies the spell's target requirements.
  */
 export function isTargetSelectionValid(popup: HTMLElement, targetType?: string | null): boolean {
+  const container = popup.querySelector('.spell-targets-container') as HTMLElement | null;
   if (!targetType) {
-    const container = popup.querySelector('.spell-targets-container') as HTMLElement | null;
     targetType = container?.dataset.targetType || null;
   }
 
@@ -257,7 +279,15 @@ export function isTargetSelectionValid(popup: HTMLElement, targetType?: string |
 
   if (targetType === 'MultipleCreatures' || targetType === 'Party') {
     const checked = popup.querySelectorAll('input[name="spellTarget"]:checked');
-    return checked.length > 0;
+    if (checked.length === 0) return false;
+    const rawMax = container?.dataset.maxTargets;
+    if (rawMax) {
+      const maxCap = parseInt(rawMax, 10);
+      if (!isNaN(maxCap) && maxCap > 0 && checked.length > maxCap) {
+        return false;
+      }
+    }
+    return true;
   }
 
   return true;
@@ -283,7 +313,12 @@ export function showSpellPopup(targetElement, uiSlotData) {
   if (!uiSlotData.isEmpty) {
     const spellInfo = getSpellInfo(uiSlotData.casterClass, uiSlotData.spell);
     uiSlotData.range = spellInfo.range;
+    uiSlotData.rangeText = spellInfo.rangeText || null;
     uiSlotData.target = spellInfo.target;
+    uiSlotData.targetText = spellInfo.targetText || null;
+    uiSlotData.maxTargets = typeof spellInfo.maxTargets === 'number' ? spellInfo.maxTargets : null;
+    uiSlotData.durationText = spellInfo.durationText || null;
+    uiSlotData.sr = typeof spellInfo.sr === 'boolean' ? spellInfo.sr : null;
     uiSlotData.requiresWeaponSelection = spellInfo.requiresWeaponSelection;
     uiSlotData.school = spellInfo.school;
     uiSlotData.savingThrow = spellInfo.savingThrow;
@@ -508,9 +543,9 @@ export function createCastMenu(slotData) {
     statusText = '<br><strong>Status:</strong> <span style="color: #dc3545; font-weight: bold;">Invalid</span>';
   }
 
-  const range = slotData.range || 'N/A';
-  const target = slotData.target || 'N/A';
-  const targetHtml = renderTargetSelector(slotData.target);
+  const range = slotData.rangeText || slotData.range || 'N/A';
+  const target = slotData.targetText || slotData.target || 'N/A';
+  const targetHtml = renderTargetSelector(slotData.target, slotData.maxTargets, slotData.targetText);
   const weaponHtml = slotData.requiresWeaponSelection ? renderWeaponTargetSelector() : '';
   const metamagicHtml = (slotData.preparation === 'Spontaneous' && !isUsed)
     ? renderMetamagicSelector(slotData.level, slotData.casterClass || slotData.casterClassName)
@@ -521,9 +556,11 @@ export function createCastMenu(slotData) {
   const castButtonDisabled = (isUsed || !isValid || !targetInitiallyValid) ? 'disabled' : '';
   const castButtonClass = (isUsed || !isValid || !targetInitiallyValid) ? 'spell-button cast disabled' : 'spell-button cast';
   const slotLineHtml = slotData.preparation === 'Spontaneous' ? '' : `<br><strong>Slot:</strong> ${slotData.slot}`;
+  const durationLineHtml = slotData.durationText ? `<br><strong>Duration:</strong> ${slotData.durationText}` : '';
   const saveDcLineHtml = (typeof slotData.saveDc === 'number')
     ? `<br><strong>Save DC:</strong> <span title="${(slotData.saveDcString || '').replace(/"/g, '&quot;')}">${slotData.saveDc}${slotData.savingThrow ? ` (${slotData.savingThrow})` : ''}</span>`
     : '';
+  const srLineHtml = (typeof slotData.sr === 'boolean') ? `<br><strong>SR:</strong> ${slotData.sr ? 'Yes' : 'No'}` : '';
 
   return `
         <h3>Cast Spell</h3>
@@ -533,7 +570,9 @@ export function createCastMenu(slotData) {
             ${slotLineHtml}
             <br><strong>Range:</strong> ${range}
             <br><strong>Target:</strong> ${target}
+            ${durationLineHtml}
             ${saveDcLineHtml}
+            ${srLineHtml}
             ${statusText}
         </div>
 

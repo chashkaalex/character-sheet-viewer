@@ -7,7 +7,7 @@ import { ICharacter } from '../character/icharacter';
 import { ParseKnownSpellsSpontaneous } from '../character/parsers/known_spells';
 import { Skill } from '../character/properties/skills';
 import { ActionData, registerActionCategory, registerActions } from '../character/actions/actions_effects';
-import { GetSpellData, registerFixedLevelPreparedPool, registerSpontaneousPoolMarker } from '../character/spells';
+import { GetSpellData, registerFixedLevelPreparedPool, registerSpontaneousPoolMarker, resolveSpellDuration } from '../character/spells';
 
 registerSpontaneousPoolMarker('Bard', 'songs', 'songs:');
 registerFixedLevelPreparedPool('BardicSpecial', 1);
@@ -308,7 +308,7 @@ function createBardSongAction(songName: string): ActionData {
     calculateDuration: (character: ICharacter) => {
       const bardData = character.spellCasting.GetSpellCasterClassData('Bard');
       if (spellMeta && bardData) {
-        return spellMeta.calculateDuration(bardData);
+        return resolveSpellDuration(spellMeta, bardData, character);
       }
       return 1;
     },

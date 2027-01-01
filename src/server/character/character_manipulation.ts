@@ -569,8 +569,7 @@ export function OnCastSpell(docId: string, slotData: SpellSlotData): CharacterRe
   const spellObject = GetSpellData(effectiveSpellName) || {
     range: 'Close',
     target: SpellTarget.OneCreature,
-    durationFormula: '1 min/level' as const,
-    calculateDuration: (casterData: any) => (casterData?.level?.currentScore || 1) * 10
+    durationFormula: '1 min/level' as const
   };
 
   const targets = (slotData.targets && slotData.targets.length > 0) ? slotData.targets : ['Self'];

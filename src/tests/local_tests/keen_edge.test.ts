@@ -7,7 +7,7 @@ import {
   OnCastSpell,
   OnRoundsElapsed
 } from '../../server/character/character_manipulation';
-import { GetSpellData, SpellTarget } from '../../server/character/spells';
+import { GetSpellData, ResolveSpellDuration, SpellTarget } from '../../server/character/spells';
 import { adapter } from '../../server/character/adapter_selector';
 import { CharacterRep } from '../../server/character/character_rep';
 import { resolveIncomingWeaponTargetedStatus } from '../../client/ts/party_sync_listener';
@@ -85,7 +85,7 @@ describe('Step 1.3b: Parameterized Weapon-Targeted Spells & Statuses (Keen Edge)
     expect(keenData!.target).toBe(SpellTarget.OneCreature);
     expect(keenData!.requiresWeaponSelection).toBe(true);
     // 10 min/level = level * 10 * 10 rounds = level * 100 rounds
-    expect(keenData!.calculateDuration({ level: { currentScore: 5 } } as any)).toBe(500);
+    expect(ResolveSpellDuration(keenData!.durationFormula, 5).rounds).toBe(500);
   });
 
   test('2. Parameterized status "Keen Edge (<Weapon>)" doubles ONLY the selected weapon\'s threat range and does not stack with Keen or Improved Critical', () => {

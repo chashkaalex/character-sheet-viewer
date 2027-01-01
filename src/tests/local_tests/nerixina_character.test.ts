@@ -9,6 +9,8 @@ import {
   OnUseAction
 } from '../../server/character/character_manipulation';
 import { renderSpellSlots } from '../../client/ts/spells/spell_slots';
+import { createCastMenu } from '../../client/ts/spells/spell_popup';
+import { ResolveSpellDurationText, ResolveSpellRange, ResolveSpellRangeText } from '../../server/character/spells';
 
 describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage of the Arcane Order 5', () => {
   const SHEETS_DIR = path.join(__dirname, 'test_character_sheets');
@@ -246,5 +248,65 @@ describe('Nerixina ("Saura") — Gray Elf Wizard 5 / Master Specialist 3 / Mage 
     expect(htmlList).toContain('Level 0 Spells (3 slots + 3 conjuration)');
     expect(htmlList).toContain('Level 1 Spells (6 slots + 3 conjuration)');
     expect(htmlList).toContain('data-slot-breakdown-tooltip="Level 0: 3 general (4 base (Wizard 13) -1 (Focused Specialist)) + 3 conjuration (Focused Specialist) = 6 total"');
+  });
+
+  test('5. Spell Popup metadata resolves exact Range (ft.), Duration, SR, Area/Target scaling, and maxTargets (Haste, Dimension Step, Grease, Enlarge/Extend)', () => {
+    // Pure range & duration resolution with Enlarge / Extend metamagic
+    expect(ResolveSpellRange('Close', 13)).toEqual({ feet: 55, text: 'Close (55 ft.)' });
+    expect(ResolveSpellRange('Medium', 13)).toEqual({ feet: 230, text: 'Medium (230 ft.)' });
+    expect(ResolveSpellRange('Long', 13)).toEqual({ feet: 920, text: 'Long (920 ft.)' });
+    expect(ResolveSpellRange('Medium', 13, ['Enlarged'])).toEqual({ feet: 460, text: 'Medium (460 ft., Enlarged)' });
+    expect(ResolveSpellRange('Personal', 13)).toEqual({ feet: 0, text: 'Personal' });
+    expect(ResolveSpellRange('30 ft.', 13)).toEqual({ feet: 30, text: '30 ft.' });
+    expect(ResolveSpellRange('Touch', 13)).toEqual({ feet: null, text: 'Touch' });
+    expect(ResolveSpellRangeText('Medium', 13)).toBe('Medium (230 ft.)');
+    expect(ResolveSpellDurationText('Haste', 13)).toBe('13 rounds');
+    expect(ResolveSpellDurationText('Haste', 13, ['Extended'])).toBe('26 rounds (Extended)');
+
+    const rep = GetCharacterRepByDocId(tempSheetPath);
+    expect(rep instanceof CharacterError).toBe(false);
+    if (rep instanceof CharacterError) return;
+
+    const wizardData = rep.spellCasting.classSpellCastingData.find((c: any) => c.className === 'Wizard');
+    const hasteSlot = wizardData.preparedSpells['3'].find((s: any) => s.spell === 'Haste');
+    expect(hasteSlot).toMatchObject({
+      rangeFeet: 55,
+      rangeText: 'Close (55 ft.)',
+      targetText: 'Up to 13 creatures (no two > 30 ft. apart)',
+      maxTargets: 13,
+      durationText: '13 rounds',
+      sr: true
+    });
+
+    const dimStepSlot = wizardData.preparedSpells['3 - conjuration'].find((s: any) => s.spell === 'Dimension Step');
+    expect(dimStepSlot).toMatchObject({
+      rangeText: 'Close (55 ft.)',
+      targetText: 'Up to 4 willing creatures',
+      maxTargets: 4,
+      durationText: 'Instantaneous'
+    });
+
+    const greaseSlot = wizardData.preparedSpells['1 - conjuration'][0];
+    expect(greaseSlot).toMatchObject({
+      rangeText: 'Close (55 ft.)',
+      targetText: '10-ft. square or one object',
+      durationText: '13 rounds',
+      saveDc: 22,
+      sr: false
+    });
+
+    // Cast popup renders resolved range, target, duration, Save DC, SR, and maxTargets header
+    const hasteHtml = createCastMenu({ ...hasteSlot, level: 3, slot: 1, casterClass: 'Wizard' });
+    expect(hasteHtml).toContain('<strong>Range:</strong> Close (55 ft.)');
+    expect(hasteHtml).toContain('<strong>Target:</strong> Up to 13 creatures (no two &gt; 30 ft. apart)'.replace('&gt;', '>'));
+    expect(hasteHtml).toContain('<strong>Duration:</strong> 13 rounds');
+    expect(hasteHtml).toContain('<strong>SR:</strong> Yes');
+    expect(hasteHtml).toContain('Targets (up to 13):');
+
+    const greaseHtml = createCastMenu({ ...greaseSlot, level: 1, slot: 0, casterClass: 'Wizard' });
+    expect(greaseHtml).toContain('<strong>Target:</strong> 10-ft. square or one object');
+    expect(greaseHtml).toContain('<strong>Save DC:</strong>');
+    expect(greaseHtml).toContain('22 (Reflex negates)');
+    expect(greaseHtml).toContain('<strong>SR:</strong> No');
   });
 });

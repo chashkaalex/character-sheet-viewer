@@ -61,7 +61,7 @@ describe('Spell Range and Target Definitions', () => {
         expect(hasteData).toBeDefined();
         expect(hasteData?.range).toBe('Close');
         expect(hasteData?.target).toBe(SpellTarget.MultipleCreatures);
-        expect(typeof hasteData?.calculateDuration).toBe('function');
+        expect(hasteData?.durationFormula).toBe('1 round/level');
     });
 
     test('GetSpellData should return null for unknown spell', () => {

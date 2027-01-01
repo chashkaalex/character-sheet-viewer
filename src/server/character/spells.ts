@@ -56,8 +56,6 @@ export function getFixedLevelPreparedPool(sectionName: string): number | null {
 const ROUNDS = 1;
 const ROUNDS_PER_MINUTE = 10;
 
-export type CalculateDurationFunction = (spellCasterClassData: SpellCasterClassData) => number;
-
 export enum SpellTarget {
   Self = 'Self',
   OneCreature = 'OneCreature',
@@ -86,18 +84,20 @@ export type DurationFormula =
   | '1 round'
   | '1 round/level'
   | '1 min'
+  | '2 min'
   | '1 min/level'
   | '10 min'
   | '10 min/level'
+  | '1 hour'
   | '1 hour/level'
   | '24 hours'
   | 'instantaneous'
   | 'concentration'
   | 'permanent'
-  | number;
+  | number
+  | ((casterLevel: number) => number);
 
 export interface SpellData {
-  calculateDuration?: CalculateDurationFunction;
   durationFormula?: DurationFormula;
   school?: SpellSchool;
   savingThrow?: string;
@@ -106,6 +106,10 @@ export interface SpellData {
   statusName?: string;
   range: SpellRange;
   target: SpellTarget;
+  /** Human-readable area/target specification (e.g. "20-ft. radius spread" or CL-scaling callback). */
+  targetDescription?: string | ((casterLevel: number) => string);
+  /** Optional numeric cap on selectable targets for MultipleCreatures spells (e.g. Haste: cl => cl). */
+  maxTargets?: number | ((casterLevel: number) => number);
   requiresWeaponSelection?: boolean;
   healFormula?: (casterLevel: number) => string;
   isHealingSpell?: boolean;
@@ -279,8 +283,100 @@ export function IsValidSpontaneousConversion(
   return options.some(opt => normalizeQuotes(opt).toLowerCase() === normTarget);
 }
 
+export interface ResolvedSpellDuration {
+  rounds: number;
+  text: string;
+}
+
+/**
+ * Single source of truth for resolving a spell's duration into both numeric rounds
+ * (for combat/status tracking) and human-readable text (for UI popups),
+ * automatically doubling duration when Extend Spell ([Extended]) is applied.
+ */
+export function ResolveSpellDuration(
+  durationFormula: DurationFormula | undefined,
+  casterLevel: number,
+  metamagicMods: string[] = []
+): ResolvedSpellDuration {
+  const cl = Math.max(1, Math.floor(casterLevel || 1));
+  const isExtended = metamagicMods.some(m => m.toLowerCase() === 'extended');
+  const mult = isExtended ? 2 : 1;
+  const extSuffix = isExtended ? ' (Extended)' : '';
+  const f = durationFormula ?? '1 min/level';
+
+  if (typeof f === 'function') {
+    const rounds = f(cl) * mult;
+    return {
+      rounds,
+      text: `${rounds} round${rounds === 1 ? '' : 's'}${extSuffix}`
+    };
+  }
+  if (typeof f === 'number') {
+    if (f < 0) {
+      return { rounds: f, text: 'Permanent' };
+    }
+    const rounds = f * mult;
+    return {
+      rounds,
+      text: `${rounds} round${rounds === 1 ? '' : 's'}${extSuffix}`
+    };
+  }
+  switch (f) {
+    case 'instantaneous':
+      return { rounds: 1, text: 'Instantaneous' };
+    case 'concentration':
+      return { rounds: 1, text: 'Concentration' };
+    case 'permanent':
+      return { rounds: -1, text: 'Permanent' };
+    case '1 round': {
+      const n = 1 * mult;
+      return { rounds: n * ROUNDS, text: `${n} round${n === 1 ? '' : 's'}${extSuffix}` };
+    }
+    case '1 round/level': {
+      const n = cl * mult;
+      return { rounds: n * ROUNDS, text: `${n} round${n === 1 ? '' : 's'}${extSuffix}` };
+    }
+    case '1 min': {
+      const n = 1 * mult;
+      return { rounds: n * ROUNDS_PER_MINUTE, text: `${n} min.${extSuffix}` };
+    }
+    case '2 min': {
+      const n = 2 * mult;
+      return { rounds: n * ROUNDS_PER_MINUTE, text: `${n} min.${extSuffix}` };
+    }
+    case '1 min/level': {
+      const n = cl * mult;
+      return { rounds: n * ROUNDS_PER_MINUTE, text: `${n} min.${extSuffix}` };
+    }
+    case '10 min': {
+      const n = 10 * mult;
+      return { rounds: n * ROUNDS_PER_MINUTE, text: `${n} min.${extSuffix}` };
+    }
+    case '10 min/level': {
+      const n = 10 * cl * mult;
+      return { rounds: n * ROUNDS_PER_MINUTE, text: `${n} min.${extSuffix}` };
+    }
+    case '1 hour': {
+      const n = 1 * mult;
+      return { rounds: n * 60 * ROUNDS_PER_MINUTE, text: `${n} hr.${extSuffix}` };
+    }
+    case '1 hour/level': {
+      const n = cl * mult;
+      return { rounds: n * 60 * ROUNDS_PER_MINUTE, text: `${n} hr.${extSuffix}` };
+    }
+    case '24 hours': {
+      const n = 24 * mult;
+      return { rounds: n * 60 * ROUNDS_PER_MINUTE, text: `${n} hr.${extSuffix}` };
+    }
+    default: {
+      const n = cl * mult;
+      return { rounds: n * ROUNDS_PER_MINUTE, text: `${n} min.${extSuffix}` };
+    }
+  }
+}
+
 export function resolveSpellDuration(
-  spellData: Pick<SpellData, 'durationFormula' | 'calculateDuration' | 'school'>,
+  spellData: Pick<SpellData, 'durationFormula' | 'school'>,
   spellCasterClassData: SpellCasterClassData,
   character?: Readonly<ICharacter> | null
 ): number {
@@ -298,47 +394,7 @@ export function resolveSpellDuration(
     }
   }
   const cl = Math.max(1, baseCl + schoolMod);
-  const effectiveCasterData: SpellCasterClassData = (schoolMod !== 0 && spellCasterClassData)
-    ? Object.assign(Object.create(Object.getPrototypeOf(spellCasterClassData)), spellCasterClassData, {
-      level: {
-        score: spellCasterClassData.level.score,
-        currentScore: cl
-      }
-    })
-    : spellCasterClassData;
-
-  if (spellData.durationFormula !== undefined) {
-    const f = spellData.durationFormula;
-    if (typeof f === 'number') return f;
-    switch (f) {
-      case '1 round':
-      case 'instantaneous':
-      case 'concentration':
-        return 1;
-      case '1 round/level':
-        return cl * ROUNDS;
-      case '1 min':
-        return 1 * ROUNDS_PER_MINUTE;
-      case '1 min/level':
-        return cl * ROUNDS_PER_MINUTE;
-      case '10 min':
-        return 10 * ROUNDS_PER_MINUTE;
-      case '10 min/level':
-        return cl * 10 * ROUNDS_PER_MINUTE;
-      case '1 hour/level':
-        return cl * 60 * ROUNDS_PER_MINUTE;
-      case '24 hours':
-        return 24 * 60 * ROUNDS_PER_MINUTE;
-      case 'permanent':
-        return -1;
-      default:
-        break;
-    }
-  }
-  if (typeof spellData.calculateDuration === 'function') {
-    return spellData.calculateDuration(effectiveCasterData);
-  }
-  return cl * ROUNDS_PER_MINUTE;
+  return ResolveSpellDuration(spellData.durationFormula, cl).rounds;
 }
 
 const SpellsData: Record<string, SpellData> = {
@@ -348,9 +404,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Guidance', property: 'expendable_action', modifierType: 'Competence', value: 1 }
     ],
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Resistance': {
     range: 'Touch',
@@ -360,9 +414,7 @@ const SpellsData: Record<string, SpellData> = {
       { status: 'Resistance', property: 'Ref', modifierType: 'Resistance', value: 1 },
       { status: 'Resistance', property: 'Will', modifierType: 'Resistance', value: 1 }
     ],
-    calculateDuration: function (_spellCasting) {
-      return 1 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min'
   },
   'Virtue': {
     range: 'Touch',
@@ -376,37 +428,27 @@ const SpellsData: Record<string, SpellData> = {
         }
       }
     ],
-    calculateDuration: function (_spellCasting) {
-      return 1 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min'
   },
   'Detect Magic': {
     range: '60 ft.',
     target: SpellTarget.Area,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Light': {
     range: 'Touch',
     target: SpellTarget.Object,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Mending': {
     range: '10 ft.',
     target: SpellTarget.Object,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Resurgence': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Shield of Faith': {
     range: 'Touch',
@@ -423,9 +465,7 @@ const SpellsData: Record<string, SpellData> = {
         }
       }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Doom': {
     range: 'Medium',
@@ -434,31 +474,22 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'Will negates',
     sr: true,
     statusName: 'Shaken',
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Lesser Restoration': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Invisibility Purge': {
     range: 'Personal',
     target: SpellTarget.Self,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Divine Favor': {
     range: 'Personal',
     target: SpellTarget.Self,
-    calculateDuration: function (_spellCasterClassData) {
-      return 1 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min'
   },
   'Divine Power': {
     range: 'Personal',
@@ -488,17 +519,14 @@ const SpellsData: Record<string, SpellData> = {
         valueResolver: (character: Readonly<ICharacter>) =>
           character.spellCasting?.GetEffectiveCasterLevel?.('Cleric', 'Evocation', character) || character.HD || 1
       }
-    ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    ]
   },
   'Bless': {
     range: '50 ft.',
     target: SpellTarget.Party,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    targetDescription: '50-ft. burst centered on you (allies)',
+    durationFormula: '1 min/level',
+    sr: true
   },
   'Enlarge Person': {
     range: 'Close',
@@ -519,9 +547,7 @@ const SpellsData: Record<string, SpellData> = {
         }
       }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Expeditious Retreat': {
     range: 'Personal',
@@ -534,9 +560,7 @@ const SpellsData: Record<string, SpellData> = {
         value: 30
       }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Feat of Strength': {
     range: 'Personal',
@@ -550,9 +574,7 @@ const SpellsData: Record<string, SpellData> = {
           character.GetModifiableProperty('effectiveClericDomainLevel').currentScore
       }
     ],
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Eagle\'s Splendor': {
     range: 'Touch',
@@ -560,9 +582,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Eagle\'s Splendor', property: 'Cha', modifierType: 'Enhancement', value: 4 }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Bull\'s Strength': {
     range: 'Touch',
@@ -570,9 +590,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Bull\'s Strength', property: 'Str', modifierType: 'Enhancement', value: 4 }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Owl\'s Wisdom': {
     range: 'Touch',
@@ -580,9 +598,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Owl\'s Wisdom', property: 'Wis', modifierType: 'Enhancement', value: 4 }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Mage Armor': {
     range: 'Touch',
@@ -590,9 +606,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Mage Armor', property: 'ac', modifierType: 'Armor', value: 4 }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE * 60;
-    }
+    durationFormula: '1 hour/level'
   },
   'Shield': {
     range: 'Personal',
@@ -603,14 +617,14 @@ const SpellsData: Record<string, SpellData> = {
     durationFormula: '1 min/level',
     effects: [
       { status: 'Shield', property: 'ac', modifierType: 'Shield', value: 4 }
-    ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    ]
   },
   'Prayer': {
     range: '40 ft.',
     target: SpellTarget.Party,
+    targetDescription: '40-ft. radius burst centered on you',
+    durationFormula: '1 round/level',
+    sr: true,
     effects: [
       {
         status: 'Prayer',
@@ -650,14 +664,15 @@ const SpellsData: Record<string, SpellData> = {
           }).ApplyEffect(character);
         }
       }
-    ],
-    calculateDuration: function (spellCasting) {
-      return spellCasting.level.currentScore * ROUNDS;
-    }
+    ]
   },
   'Haste': {
     range: 'Close',
     target: SpellTarget.MultipleCreatures,
+    targetDescription: (cl: number) => `Up to ${cl} creatures (no two > 30 ft. apart)`,
+    maxTargets: (cl: number) => cl,
+    durationFormula: '1 round/level',
+    sr: true,
     effects: [
       {
         status: 'Haste',
@@ -682,24 +697,17 @@ const SpellsData: Record<string, SpellData> = {
           });
         }
       }
-    ],
-    calculateDuration: function (spellCasting) {
-      return spellCasting.level.currentScore * ROUNDS;
-    }
+    ]
   },
   'Inspire Courage': {
     range: 'Personal',
     target: SpellTarget.Party,
-    calculateDuration: function (_spellCasting) {
-      return -1;
-    }
+    durationFormula: -1
   },
   'Fascinate': {
     range: '90 ft.',
     target: SpellTarget.MultipleCreatures,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Suggestion': {
     range: 'Close',
@@ -707,38 +715,27 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 hour/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE * 60; // 1 hr/level
-    }
+    durationFormula: '1 hour/level'
   },
   'Inspire Competence': {
     range: '30 ft.',
     target: SpellTarget.OneAlly,
-    calculateDuration: function (_spellCasting) {
-      return 20; // Up to 2 minutes
-    }
+    durationFormula: 20
   },
   'Inspire Greatness': {
     range: '30 ft.',
     target: SpellTarget.MultipleCreatures,
-    calculateDuration: function (_spellCasting) {
-      return 5; // 5 rounds after stop
-    }
+    durationFormula: 5
   },
   'Inspire Heroics': {
     range: '30 ft.',
     target: SpellTarget.MultipleCreatures,
-    calculateDuration: function (_spellCasting) {
-      return 5; // 5 rounds after stop
-    }
+    durationFormula: 5
   },
   'Dancing Lights': {
     range: 'Medium',
     target: SpellTarget.Area,
-    calculateDuration: function (_spellCasting) {
-      return 1 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min'
   },
   'Ghost Sound': {
     range: 'Close',
@@ -746,24 +743,17 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will disbelief',
     sr: false,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Message': {
     range: 'Medium',
     target: SpellTarget.MultipleCreatures,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Prestidigitation': {
     range: '10 ft.',
     target: SpellTarget.Area,
-    calculateDuration: function (_spellCasting) {
-      return 1 * ROUNDS_PER_MINUTE * 60;
-    }
+    durationFormula: '1 hour'
   },
   'Cure Light Wounds': {
     range: 'Touch',
@@ -773,21 +763,16 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `1d8+${Math.min(cl, 5)}`,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    healFormula: (cl: number) => `1d8+${Math.min(cl, 5)}`
   },
   'Grease': {
     range: 'Close',
     target: SpellTarget.Area,
+    targetDescription: '10-ft. square or one object',
     school: 'Conjuration',
     savingThrow: 'Reflex negates',
     sr: false,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Hideous Laughter': {
     range: 'Close',
@@ -795,10 +780,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Silent Image': {
     range: 'Long',
@@ -806,17 +788,12 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will disbelief',
     sr: false,
-    durationFormula: 'concentration',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'concentration'
   },
   'Instant of Power': {
     range: 'Close',
     target: SpellTarget.OneAlly,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Inspirational Boost': {
     range: 'Personal',
@@ -824,9 +801,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Inspirational Boost', property: 'Inspire Courage', modifierType: 'Generic', value: 1 }
     ],
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Command': {
     range: 'Close',
@@ -834,21 +809,16 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Glitterdust': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '10-ft. radius spread',
     school: 'Conjuration',
     savingThrow: 'Will negates (blinding only)',
     sr: false,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Cure Moderate Wounds': {
     range: 'Touch',
@@ -858,10 +828,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `2d8+${Math.min(cl, 10)}`,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    healFormula: (cl: number) => `2d8+${Math.min(cl, 10)}`
   },
   'Tongues': {
     range: 'Touch',
@@ -869,10 +836,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Divination',
     savingThrow: 'Will negates (harmless)',
     sr: false,
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Zone of Truth': {
     range: 'Close',
@@ -880,10 +844,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Cure Serious Wounds': {
     range: 'Touch',
@@ -893,10 +854,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `3d8+${Math.min(cl, 15)}`,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    healFormula: (cl: number) => `3d8+${Math.min(cl, 15)}`
   },
   'Glibness': {
     range: 'Personal',
@@ -904,10 +862,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Hesitate': {
     range: 'Close',
@@ -915,46 +870,33 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Drums of War': {
     range: 'Medium',
     target: SpellTarget.Party,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Sending': {
     range: 'Unlimited',
     target: SpellTarget.OneCreature,
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Mirror Image, Greater': {
     range: 'Personal',
     target: SpellTarget.Self,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Lingering Chorus': {
     range: 'Personal',
     target: SpellTarget.Self,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Mislead': {
     range: 'Close',
     target: SpellTarget.Self,
     statusName: 'Invisible',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Daze': {
     range: 'Close',
@@ -962,10 +904,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Open/Close': {
     range: 'Close',
@@ -973,10 +912,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'Will negates (object)',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Read Magic': {
     range: 'Personal',
@@ -984,10 +920,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Divination',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Charm Person': {
     range: 'Close',
@@ -995,10 +928,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 hour/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 60 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 hour/level'
   },
   'Color Spray': {
     range: '15 ft.',
@@ -1006,24 +936,17 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Comprehend Languages': {
     range: 'Personal',
     target: SpellTarget.Self,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Detect Secret Doors': {
     range: '60 ft.',
     target: SpellTarget.Area,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Disguise Self': {
     range: 'Personal',
@@ -1032,10 +955,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Disguise Self', property: 'Disguise', modifierType: 'Generic', value: 10 }
     ],
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Hypnotism': {
     range: 'Close',
@@ -1043,9 +963,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    calculateDuration: function (_spellCasting) {
-      return 2 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '2 min'
   },
   'Obscuring Mist': {
     range: '20 ft.',
@@ -1053,10 +971,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Rouse': {
     range: 'Close',
@@ -1064,10 +979,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Sleep': {
     range: 'Medium',
@@ -1075,10 +987,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Undetectable Alignment': {
     range: 'Close',
@@ -1086,10 +995,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Abjuration',
     savingThrow: 'Will negates (object)',
     sr: true,
-    durationFormula: '24 hours',
-    calculateDuration: function (_spellCasting) {
-      return 24 * 60 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '24 hours'
   },
   'Whelm': {
     range: 'Close',
@@ -1097,29 +1003,20 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Invisibility, Swift': {
     range: 'Personal',
     target: SpellTarget.Self,
     school: 'Illusion',
     statusName: 'Invisible',
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Instant Diversion': {
     range: 'Personal',
     target: SpellTarget.Self,
     school: 'Illusion',
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Blinding Color Surge': {
     range: 'Medium',
@@ -1128,10 +1025,7 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'Will negates',
     sr: true,
     statusName: 'Invisible',
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Blur': {
     range: 'Touch',
@@ -1139,10 +1033,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will negates (harmless)',
     sr: true,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Daze Monster': {
     range: 'Medium',
@@ -1150,10 +1041,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Detect Thoughts': {
     range: '60 ft.',
@@ -1161,10 +1049,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Divination',
     savingThrow: 'Will negates',
     sr: false,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Fog Cloud': {
     range: 'Medium',
@@ -1172,10 +1057,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Hypnotic Pattern': {
     range: 'Medium',
@@ -1183,28 +1065,20 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will negates',
     sr: true,
-    calculateDuration: function (_spellCasting) {
-      return 2;
-    }
+    durationFormula: 2
   },
   'Invisibility': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
     school: 'Illusion',
     statusName: 'Invisible',
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Knock': {
     range: 'Medium',
     target: SpellTarget.Object,
     school: 'Transmutation',
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Minor Image': {
     range: 'Long',
@@ -1212,18 +1086,13 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will disbelief',
     sr: false,
-    calculateDuration: function (_spellCasting) {
-      return 2;
-    }
+    durationFormula: 2
   },
   'Mirror Image': {
     range: 'Personal',
     target: SpellTarget.Self,
     school: 'Illusion',
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Misdirection': {
     range: 'Close',
@@ -1231,19 +1100,13 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '1 hour/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 60 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 hour/level'
   },
   'See Invisibility': {
     range: 'Personal',
     target: SpellTarget.Self,
     school: 'Divination',
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Silence': {
     range: 'Long',
@@ -1251,10 +1114,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Spider Climb': {
     range: 'Touch',
@@ -1262,9 +1122,7 @@ const SpellsData: Record<string, SpellData> = {
     effects: [
       { status: 'Spider Climb', property: 'Climb', modifierType: 'Racial', value: 8 }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Stay the Hand': {
     range: 'Medium',
@@ -1272,10 +1130,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Touch of Idiocy': {
     range: 'Touch',
@@ -1283,10 +1138,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'None',
     sr: true,
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Vertigo': {
     range: 'Medium',
@@ -1294,10 +1146,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Whelming Blast': {
     range: '30 ft.',
@@ -1305,24 +1154,17 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Arcane Sight': {
     range: 'Personal',
     target: SpellTarget.Self,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Clairaudience/Clairvoyance': {
     range: 'Long',
     target: SpellTarget.Area,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Crown of Veils': {
     range: 'Personal',
@@ -1331,9 +1173,7 @@ const SpellsData: Record<string, SpellData> = {
       { status: 'Crown of Veils', property: 'Disguise', modifierType: 'Competence', value: 2 },
       { status: 'Crown of Veils', property: 'Hide', modifierType: 'Competence', value: 2 }
     ],
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Deep Slumber': {
     range: 'Close',
@@ -1341,10 +1181,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Dispel Magic': {
     range: 'Medium',
@@ -1352,10 +1189,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Abjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Displacement': {
     range: 'Touch',
@@ -1363,10 +1197,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will negates (harmless)',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Halt': {
     range: 'Close',
@@ -1374,10 +1205,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round',
-    calculateDuration: function (_spellCasting) {
-      return 1;
-    }
+    durationFormula: '1 round'
   },
   'Hold Person': {
     range: 'Medium',
@@ -1385,10 +1213,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Inevitable Defeat': {
     range: 'Touch',
@@ -1396,29 +1221,20 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Enchantment',
     savingThrow: 'Will partial',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Invisibility Sphere': {
     range: 'Touch',
     target: SpellTarget.Area,
     school: 'Illusion',
     statusName: 'Invisible',
-    durationFormula: '1 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 min/level'
   },
   'Legion of Sentinels': {
     range: 'Close',
     target: SpellTarget.Area,
     school: 'Illusion',
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Major Image': {
     range: 'Long',
@@ -1426,29 +1242,23 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will disbelief',
     sr: false,
-    calculateDuration: function (_spellCasting) {
-      return 3;
-    }
+    durationFormula: 3
   },
   'Nondetection': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
     school: 'Abjuration',
-    durationFormula: '1 hour/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 60 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 hour/level'
   },
   'Slow': {
     range: 'Close',
     target: SpellTarget.MultipleCreatures,
+    targetDescription: (cl: number) => `Up to ${cl} creatures (no two > 30 ft. apart)`,
+    maxTargets: (cl: number) => cl,
     school: 'Transmutation',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Vertigo Field': {
     range: 'Medium',
@@ -1456,19 +1266,13 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Fortitude partial',
     sr: true,
-    durationFormula: '1 round/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Zone of Silence': {
     range: 'Personal',
     target: SpellTarget.Self,
     school: 'Illusion',
-    durationFormula: '1 hour/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 60 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '1 hour/level'
   },
   'Remove Fear': {
     range: 'Close',
@@ -1479,32 +1283,24 @@ const SpellsData: Record<string, SpellData> = {
         description: '+4 morale bonus on saving throws against fear effects; suppresses active fear effects for the duration.'
       }
     ],
-    calculateDuration: function (_spellCasterClassData) {
-      return 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min'
   },
   'Spiritual Weapon': {
     range: 'Medium',
     target: SpellTarget.Area,
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Greater Invisibility': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
     statusName: 'Invisible',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Invisibility, Greater': {
     range: 'Touch',
     target: SpellTarget.OneCreature,
     statusName: 'Invisible',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * ROUNDS;
-    }
+    durationFormula: '1 round/level'
   },
   'Keen Edge': {
     range: 'Close',
@@ -1513,21 +1309,16 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'Will negates (harmless)',
     sr: true,
     requiresWeaponSelection: true,
-    durationFormula: '10 min/level',
-    calculateDuration: function (spellCasterClassData) {
-      return spellCasterClassData.level.currentScore * 10 * ROUNDS_PER_MINUTE;
-    }
+    durationFormula: '10 min/level'
   },
   'Fireball': {
     range: 'Long',
     target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread',
     school: 'Evocation',
     savingThrow: 'Reflex half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: function (_spellCasterClassData) {
-      return 1;
-    }
+    durationFormula: 'instantaneous'
   },
   'Cure Minor Wounds': {
     range: 'Touch',
@@ -1537,8 +1328,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: () => '1',
-    calculateDuration: () => 1
+    healFormula: () => '1'
   },
   'Cure Critical Wounds': {
     range: 'Touch',
@@ -1548,8 +1338,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `4d8+${Math.min(cl, 20)}`,
-    calculateDuration: () => 1
+    healFormula: (cl: number) => `4d8+${Math.min(cl, 20)}`
   },
   'Cure Light Wounds, Mass': {
     range: 'Close',
@@ -1559,8 +1348,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `1d8+${Math.min(cl, 25)}`,
-    calculateDuration: () => 1
+    healFormula: (cl: number) => `1d8+${Math.min(cl, 25)}`
   },
   'Cure Moderate Wounds, Mass': {
     range: 'Close',
@@ -1570,8 +1358,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `2d8+${Math.min(cl, 30)}`,
-    calculateDuration: () => 1
+    healFormula: (cl: number) => `2d8+${Math.min(cl, 30)}`
   },
   'Cure Serious Wounds, Mass': {
     range: 'Close',
@@ -1581,8 +1368,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `3d8+${Math.min(cl, 35)}`,
-    calculateDuration: () => 1
+    healFormula: (cl: number) => `3d8+${Math.min(cl, 35)}`
   },
   'Cure Critical Wounds, Mass': {
     range: 'Close',
@@ -1592,8 +1378,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `4d8+${Math.min(cl, 40)}`,
-    calculateDuration: () => 1
+    healFormula: (cl: number) => `4d8+${Math.min(cl, 40)}`
   },
   'Heal': {
     range: 'Touch',
@@ -1603,8 +1388,7 @@ const SpellsData: Record<string, SpellData> = {
     sr: true,
     durationFormula: 'instantaneous',
     isHealingSpell: true,
-    healFormula: (cl: number) => `${Math.min(cl * 10, 150)}`,
-    calculateDuration: () => 1
+    healFormula: (cl: number) => `${Math.min(cl * 10, 150)}`
   },
   'Inflict Minor Wounds': {
     range: 'Touch',
@@ -1612,8 +1396,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Light Wounds': {
     range: 'Touch',
@@ -1621,8 +1404,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Moderate Wounds': {
     range: 'Touch',
@@ -1630,8 +1412,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Serious Wounds': {
     range: 'Touch',
@@ -1639,8 +1420,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Critical Wounds': {
     range: 'Touch',
@@ -1648,8 +1428,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Light Wounds, Mass': {
     range: 'Close',
@@ -1657,8 +1436,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Moderate Wounds, Mass': {
     range: 'Close',
@@ -1666,8 +1444,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Serious Wounds, Mass': {
     range: 'Close',
@@ -1675,8 +1452,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Inflict Critical Wounds, Mass': {
     range: 'Close',
@@ -1684,8 +1460,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Necromancy',
     savingThrow: 'Will half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Summon Nature\'s Ally I': {
     range: 'Close',
@@ -1765,8 +1540,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Evocation',
     savingThrow: 'Reflex half',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Time Stop': {
     range: 'Personal',
@@ -1774,8 +1548,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '1 round',
-    calculateDuration: () => 2
+    durationFormula: '1 round'
   },
   'Implosion': {
     range: 'Close',
@@ -1783,8 +1556,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Evocation',
     savingThrow: 'Fortitude negates',
     sr: true,
-    durationFormula: 'concentration',
-    calculateDuration: () => 4
+    durationFormula: 'concentration'
   },
   'Miracle': {
     range: 'See text',
@@ -1792,8 +1564,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Evocation',
     savingThrow: 'None',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Prismatic Sphere': {
     range: '10 ft.',
@@ -1834,8 +1605,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Launch Item': {
     range: 'Medium',
@@ -1843,8 +1613,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Repair Minor Damage': {
     range: 'Touch',
@@ -1852,8 +1621,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Stick': {
     range: 'Touch',
@@ -1861,8 +1629,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Orb of Acid, Lesser': {
     range: 'Close',
@@ -1870,8 +1637,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Seething Eyebane': {
     range: 'Touch',
@@ -1879,8 +1645,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'Fortitude negates',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Wall of Smoke': {
     range: 'Close',
@@ -1904,17 +1669,17 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Benign Transposition': {
     range: 'Medium',
     target: SpellTarget.MultipleCreatures,
+    targetDescription: '2 willing creatures',
+    maxTargets: 2,
     school: 'Conjuration',
     savingThrow: 'None',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'True Casting': {
     range: 'Personal',
@@ -1923,7 +1688,6 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'None',
     sr: false,
     durationFormula: '1 round',
-    calculateDuration: () => 1,
     effects: [
       { status: 'True Casting', description: '+10 insight bonus on your next caster level check to overcome spell resistance.' }
     ]
@@ -1935,7 +1699,6 @@ const SpellsData: Record<string, SpellData> = {
     savingThrow: 'None',
     sr: false,
     durationFormula: '1 round',
-    calculateDuration: () => 1,
     effects: [
       { status: 'Nerveskitter', property: 'InitiativeBonus', modifierType: 'Generic', value: 5 }
     ]
@@ -1951,6 +1714,7 @@ const SpellsData: Record<string, SpellData> = {
   'Cloud of Bewilderment': {
     range: 'Close',
     target: SpellTarget.Area,
+    targetDescription: '10-ft. cube',
     school: 'Conjuration',
     savingThrow: 'Fortitude negates',
     sr: false,
@@ -1970,11 +1734,12 @@ const SpellsData: Record<string, SpellData> = {
   'Baleful Transposition': {
     range: 'Medium',
     target: SpellTarget.MultipleCreatures,
+    targetDescription: '2 creatures',
+    maxTargets: 2,
     school: 'Conjuration',
     savingThrow: 'Will negates',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Ashstar': {
     range: 'Close',
@@ -1990,8 +1755,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '1 round',
-    calculateDuration: (spellCasting) => 1 + Math.floor(spellCasting.level.currentScore / 3)
+    durationFormula: (cl: number) => 1 + Math.floor(cl / 3)
   },
   'Heroics': {
     range: 'Touch',
@@ -2010,8 +1774,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Abjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '24 hours',
-    calculateDuration: () => 14400
+    durationFormula: '24 hours'
   },
   'Bands of Steel': {
     range: 'Medium',
@@ -2032,11 +1795,12 @@ const SpellsData: Record<string, SpellData> = {
   'Dimension Step': {
     range: 'Close',
     target: SpellTarget.MultipleCreatures,
+    targetDescription: (cl: number) => `Up to ${Math.max(1, Math.floor(cl / 3))} willing creatures`,
+    maxTargets: (cl: number) => Math.max(1, Math.floor(cl / 3)),
     school: 'Conjuration',
     savingThrow: 'None',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Mage Armor, Greater': {
     range: 'Touch',
@@ -2052,11 +1816,11 @@ const SpellsData: Record<string, SpellData> = {
   'Mestil\'s Acid Breath': {
     range: '15 ft.',
     target: SpellTarget.Area,
+    targetDescription: '15-ft. cone-shaped burst',
     school: 'Conjuration',
     savingThrow: 'Reflex half',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Melf\'s Unicorn Arrow': {
     range: 'Medium',
@@ -2064,8 +1828,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Alter Fortune': {
     range: 'Close',
@@ -2073,12 +1836,12 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Divination',
     savingThrow: 'None',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Solid Fog': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread, 20 ft. high',
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
@@ -2090,12 +1853,12 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Black Tentacles': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread',
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
@@ -2134,8 +1897,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Wall of Good': {
     range: 'Medium',
@@ -2148,6 +1910,7 @@ const SpellsData: Record<string, SpellData> = {
   'Cloudkill': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread, 20 ft. high',
     school: 'Conjuration',
     savingThrow: 'Fortitude partial',
     sr: false,
@@ -2159,8 +1922,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Wall of Stone': {
     range: 'Medium',
@@ -2168,8 +1930,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'See text',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Evacuation Rune': {
     range: 'Touch',
@@ -2177,12 +1938,13 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: '24 hours',
-    calculateDuration: () => 14400
+    durationFormula: '24 hours'
   },
   'Telepathic Bond': {
     range: 'Close',
     target: SpellTarget.MultipleCreatures,
+    targetDescription: (cl: number) => `You + up to ${Math.max(1, Math.floor(cl / 3))} willing creatures (within 30 ft.)`,
+    maxTargets: (cl: number) => 1 + Math.max(1, Math.floor(cl / 3)),
     school: 'Divination',
     savingThrow: 'None',
     sr: false,
@@ -2194,8 +1956,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Divination',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'concentration',
-    calculateDuration: () => 10
+    durationFormula: 'concentration'
   },
   'Friend to Foe': {
     range: 'Close',
@@ -2211,8 +1972,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Illusion',
     savingThrow: 'Will disbelief',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Overland Flight': {
     range: 'Personal',
@@ -2231,12 +1991,12 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'See text',
     sr: false,
-    durationFormula: 'permanent',
-    calculateDuration: () => -1
+    durationFormula: 'permanent'
   },
   'Antimagic Field': {
     range: '10 ft.',
     target: SpellTarget.Area,
+    targetDescription: '10-ft. radius emanation centered on you',
     school: 'Abjuration',
     savingThrow: 'None',
     sr: false,
@@ -2248,8 +2008,7 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Abjuration',
     savingThrow: 'None',
     sr: false,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'True Seeing': {
     range: 'Touch',
@@ -2273,6 +2032,7 @@ const SpellsData: Record<string, SpellData> = {
   'Freezing Fog': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread, 20 ft. high',
     school: 'Conjuration',
     savingThrow: 'Reflex negates',
     sr: false,
@@ -2281,6 +2041,7 @@ const SpellsData: Record<string, SpellData> = {
   'Acid Fog': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '20-ft. radius spread, 20 ft. high',
     school: 'Conjuration',
     savingThrow: 'None',
     sr: false,
@@ -2292,12 +2053,12 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Transmutation',
     savingThrow: 'Fortitude partial',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Choking Cobwebs': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: '10-ft. radius spread',
     school: 'Conjuration',
     savingThrow: 'Fortitude negates',
     sr: false,
@@ -2309,12 +2070,12 @@ const SpellsData: Record<string, SpellData> = {
     school: 'Conjuration',
     savingThrow: 'Fortitude partial',
     sr: true,
-    durationFormula: 'instantaneous',
-    calculateDuration: () => 1
+    durationFormula: 'instantaneous'
   },
   'Reverse Gravity': {
     range: 'Medium',
     target: SpellTarget.Area,
+    targetDescription: (cl: number) => `Up to ${Math.max(1, Math.floor(cl / 2))} 10-ft. cubes`,
     school: 'Transmutation',
     savingThrow: 'None',
     sr: false,
@@ -2345,6 +2106,114 @@ export function GetSpellSchool(spellName: string): SpellSchool | null {
 
 export function GetSpellSavingThrow(spellName: string): string | null {
   return GetSpellData(spellName)?.savingThrow || null;
+}
+
+export function GetSpellSr(spellName: string): boolean | null {
+  const data = GetSpellData(spellName);
+  return typeof data?.sr === 'boolean' ? data.sr : null;
+}
+
+const READABLE_TARGET_LABELS: Record<string, string> = {
+  Self: 'Self',
+  OneAlly: 'One Ally',
+  OneCreature: 'One Creature',
+  Party: 'Party',
+  MultipleCreatures: 'Multiple Creatures',
+  Area: 'Area',
+  Object: 'Object',
+  Special: 'Special'
+};
+
+export interface ResolvedSpellRange {
+  feet: number | null;
+  text: string;
+}
+
+/**
+ * Single source of truth for resolving a spell's range into both numeric feet
+ * (for combat maps / range checks) and human-readable text (for UI popups),
+ * automatically doubling Close/Medium/Long distances when Enlarge Spell ([Enlarged]) is applied.
+ */
+export function ResolveSpellRange(
+  range: SpellRange | null | undefined,
+  casterLevel: number,
+  metamagicMods: string[] = []
+): ResolvedSpellRange | null {
+  if (!range) return null;
+  const cl = Math.max(1, Math.floor(casterLevel || 1));
+  const isEnlarged = metamagicMods.some(m => m.toLowerCase() === 'enlarged');
+  const mult = isEnlarged ? 2 : 1;
+  const suffix = isEnlarged ? ', Enlarged' : '';
+
+  if (range === 'Close') {
+    const feet = (25 + 5 * Math.floor(cl / 2)) * mult;
+    return { feet, text: `Close (${feet} ft.${suffix})` };
+  }
+  if (range === 'Medium') {
+    const feet = (100 + 10 * cl) * mult;
+    return { feet, text: `Medium (${feet} ft.${suffix})` };
+  }
+  if (range === 'Long') {
+    const feet = (400 + 40 * cl) * mult;
+    return { feet, text: `Long (${feet} ft.${suffix})` };
+  }
+  if (range === 'Personal') {
+    return { feet: 0, text: 'Personal' };
+  }
+  const fixedFeetMatch = range.match(/^(\d+(?:\.\d+)?)\s*ft\.?$/i);
+  if (fixedFeetMatch) {
+    return { feet: parseFloat(fixedFeetMatch[1]), text: range };
+  }
+  return { feet: null, text: range };
+}
+
+export function ResolveSpellRangeText(
+  range: SpellRange | null | undefined,
+  casterLevel: number,
+  metamagicMods: string[] = []
+): string | null {
+  return ResolveSpellRange(range, casterLevel, metamagicMods)?.text ?? null;
+}
+
+/**
+ * Resolves a spell's duration formula into a concise human-readable duration string at the given CL,
+ * doubling duration when Extend Spell ([Extended]) is applied.
+ */
+export function ResolveSpellDurationText(
+  spellName: string,
+  casterLevel: number,
+  metamagicMods: string[] = []
+): string | null {
+  const data = GetSpellData(spellName);
+  if (!data || data.durationFormula === undefined) return null;
+  return ResolveSpellDuration(data.durationFormula, casterLevel, metamagicMods).text;
+}
+
+export function ResolveSpellTargetText(
+  spellName: string,
+  casterLevel: number
+): string | null {
+  const data = GetSpellData(spellName);
+  if (!data) return null;
+  const cl = Math.max(1, Math.floor(casterLevel || 1));
+  if (typeof data.targetDescription === 'function') {
+    return data.targetDescription(cl);
+  }
+  if (typeof data.targetDescription === 'string' && data.targetDescription.trim()) {
+    return data.targetDescription;
+  }
+  return READABLE_TARGET_LABELS[data.target] || data.target || null;
+}
+
+export function ResolveSpellMaxTargets(
+  spellName: string,
+  casterLevel: number
+): number | null {
+  const data = GetSpellData(spellName);
+  if (!data || data.maxTargets === undefined) return null;
+  const cl = Math.max(1, Math.floor(casterLevel || 1));
+  const raw = typeof data.maxTargets === 'function' ? data.maxTargets(cl) : data.maxTargets;
+  return typeof raw === 'number' && raw > 0 ? raw : null;
 }
 
 export function isOffensiveSavingThrow(savingThrow?: string | null): boolean {
@@ -2544,14 +2413,24 @@ class SpellCasting {
                   const isValid = typeof s === 'string' ? true : s.isValid !== false;
                   const school = name ? GetSpellSchool(name) : null;
                   const casterLevel = this.GetEffectiveCasterLevel(className, school, this.characterRef);
+                  const rawRange = name ? GetSpellRange(name) : null;
+                  const parsedMeta = name ? ParseMetamagicSpellName(name) : null;
+                  const metaMods = parsedMeta?.metamagicMods || [];
+                  const resolvedRange = ResolveSpellRange(rawRange, casterLevel, metaMods);
                   const { saveDc, saveDcString } = name
                     ? calculateSpellSaveDc(this.characterRef, casterClassData, levelNum, name)
                     : { saveDc: null, saveDcString: null };
                   return {
                     spellName: name,
                     isValid: isValid,
-                    range: name ? GetSpellRange(name) : null,
+                    range: rawRange,
+                    rangeFeet: resolvedRange ? resolvedRange.feet : null,
+                    rangeText: resolvedRange ? resolvedRange.text : null,
                     target: name ? GetSpellTarget(name) : null,
+                    targetText: name ? ResolveSpellTargetText(name, casterLevel) : null,
+                    maxTargets: name ? ResolveSpellMaxTargets(name, casterLevel) : null,
+                    durationText: name ? ResolveSpellDurationText(name, casterLevel, metaMods) : null,
+                    sr: name ? GetSpellSr(name) : null,
                     school,
                     casterLevel,
                     savingThrow: name ? GetSpellSavingThrow(name) : null,
@@ -2572,23 +2451,32 @@ class SpellCasting {
                 spells.map(({ spellName, isUsed, isEmpty, isValid }) => {
                   const school = spellName ? GetSpellSchool(spellName) : null;
                   const casterLevel = this.GetEffectiveCasterLevel(className, school, this.characterRef);
+                  const rawRange = spellName ? GetSpellRange(spellName) : null;
                   const { saveDc, saveDcString } = spellName
                     ? calculateSpellSaveDc(this.characterRef, casterClassData, levelNum, spellName)
                     : { saveDc: null, saveDcString: null };
                   const parsedMeta = spellName ? ParseMetamagicSpellName(spellName) : null;
+                  const metaMods = parsedMeta?.metamagicMods || [];
+                  const resolvedRange = ResolveSpellRange(rawRange, casterLevel, metaMods);
                   return {
                     spell: spellName,
                     used: isUsed,
                     isEmpty,
                     isValid,
-                    range: spellName ? GetSpellRange(spellName) : null,
+                    range: rawRange,
+                    rangeFeet: resolvedRange ? resolvedRange.feet : null,
+                    rangeText: resolvedRange ? resolvedRange.text : null,
                     target: spellName ? GetSpellTarget(spellName) : null,
+                    targetText: spellName ? ResolveSpellTargetText(spellName, casterLevel) : null,
+                    maxTargets: spellName ? ResolveSpellMaxTargets(spellName, casterLevel) : null,
+                    durationText: spellName ? ResolveSpellDurationText(spellName, casterLevel, metaMods) : null,
+                    sr: spellName ? GetSpellSr(spellName) : null,
                     school,
                     casterLevel,
                     savingThrow: spellName ? GetSpellSavingThrow(spellName) : null,
                     saveDc,
                     saveDcString,
-                    metamagicMods: parsedMeta && parsedMeta.metamagicMods.length > 0 ? parsedMeta.metamagicMods : undefined,
+                    metamagicMods: metaMods.length > 0 ? metaMods : undefined,
                     spontaneousConversionOptions: conversionOptions.length > 0 ? conversionOptions : undefined,
                     requiresWeaponSelection: spellName ? GetSpellRequiresWeaponSelection(spellName) : false
                   };
