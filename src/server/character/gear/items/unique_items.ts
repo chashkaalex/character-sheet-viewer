@@ -152,6 +152,11 @@ export const UniqueItemEffects: Record<string, EffectData[]> = {
     { status: 'Amulet of Natural Armor +1 and Intellect +2', property: 'Int', modifierType: 'Enhancement', value: 2 }
   ],
 
+  'Amulet of Natural Armor +1 and Wisdom +2': [
+    { status: 'Amulet of Natural Armor +1 and Wisdom +2', property: 'ac', modifierType: 'Natural Armor', value: 1 },
+    { status: 'Amulet of Natural Armor +1 and Wisdom +2', property: 'Wis', modifierType: 'Enhancement', value: 2 }
+  ],
+
   'Grey Elf Skirmisher Boots': [
     { status: 'Grey Elf Skirmisher Boots', property: 'Special', description: 'No need for Balance check on stairs/slopes.' },
     { status: 'Grey Elf Skirmisher Boots', property: 'Special', description: 'Move through rubble without losing speed.' },

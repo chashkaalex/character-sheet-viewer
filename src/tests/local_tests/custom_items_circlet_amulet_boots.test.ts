@@ -71,6 +71,20 @@ describe('Minor Circlet of Blasting, Amulet of Natural Armor +1 and Intellect +2
     expect(char.abilities['Int'].currentScore).toBe(12); // 10 base + 2 Enhancement
   });
 
+  test('Amulet of Natural Armor +1 and Wisdom +2 grants +1 Natural Armor AC and +2 Enhancement Wis', () => {
+    const char = new Character(buildSheet(['Amulet of Natural Armor +1 and Wisdom +2']), 'test-amulet-wis');
+    char.ParseCharacter();
+
+    const amulet = char.battleGear.find(i => i.name === 'Amulet of Natural Armor +1 and Wisdom +2');
+    expect(amulet).toBeDefined();
+    expect(amulet!.bodySlot).toBe('Neck');
+    expect(amulet!.isWeightKnown).toBe(true);
+    expect(amulet!.weight).toBe(0);
+
+    expect(char.ac.currentArmorClass).toBe(13); // 10 base + 2 Dex + 1 Natural Armor
+    expect(char.abilities['Wis'].currentScore).toBe(12); // 10 base + 2 Enhancement
+  });
+
   test('Grey Elf Skirmisher Boots grant standard-action Charge 2/day and track daily uses', () => {
     if (!fs.existsSync(TEMP_DIR)) {
       fs.mkdirSync(TEMP_DIR, { recursive: true });
