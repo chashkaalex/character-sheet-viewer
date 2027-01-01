@@ -167,7 +167,8 @@
 
 .twf-toggle-row .full-attack-toggle {
     margin-left: 0;
-    font-size: 0.8em;
+    font-size: 0.78em;
+    line-height: 1;
 }
 
 .stat-group-header h3 {
@@ -608,10 +609,10 @@ meter.hp-state-dead::-webkit-meter-bar {
 /* Weapon section styles */
 .weapon-section {
     display: grid;
-    grid-template-columns: minmax(190px, 250px) 1fr;
+    grid-template-columns: minmax(180px, 230px) 1fr;
     column-gap: 14px;
     row-gap: 8px;
-    align-items: end;
+    align-items: start;
     border: 2px solid var(--border-color);
     background-color: var(--background-primary);
     padding: 8px 12px;
@@ -722,18 +723,24 @@ meter.hp-state-dead::-webkit-meter-bar {
 
 .weapon-toggles-group {
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
     align-self: flex-end;
     min-height: 32px;
-    margin-left: auto;
+    margin-left: 4px;
 }
 
 .weapon-toggles-group .full-attack-toggle {
     margin-left: 0;
+    line-height: 1.1;
+}
+
+.weapon-toggles-group .roll-all-attacks-btn {
+    padding: 3px 8px;
+    font-size: 0.82em;
+    line-height: 1.2;
 }
 
 /* Off-hand weapon row (TWF) */
