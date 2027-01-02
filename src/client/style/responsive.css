@@ -162,7 +162,7 @@
 
     .dashboard-combat-area .stat-group-header h3,
     .dashboard-statuses-area .stat-group-header h3 {
-        font-size: clamp(1rem, 1.6vh, 1.3rem);
+        font-size: clamp(1.08rem, min(1.9vh, 1.35vw), 1.45rem);
     }
 
     .dashboard-combat-area .stat-group-header .passed-button,
@@ -195,33 +195,33 @@
     }
 
     .dashboard-combat-area .ability-card-name {
-        font-size: clamp(0.76rem, 1.15vh, 0.96rem);
-        padding-bottom: clamp(2px, 0.4vh, 5px);
+        font-size: clamp(0.88rem, min(1.65vh, 1.15vw), 1.25rem);
+        padding-bottom: clamp(2px, 0.45vh, 6px);
     }
 
     .dashboard-combat-area .dashboard-summary-pills {
-        gap: clamp(6px, 0.8vw, 12px);
+        gap: clamp(6px, 0.9vw, 14px);
         align-items: center;
     }
 
     .dashboard-combat-area .dashboard-summary-pill-group {
-        gap: clamp(2px, 0.5vh, 6px);
+        gap: clamp(3px, 0.55vh, 7px);
     }
 
     .dashboard-combat-area .dashboard-summary-pill {
-        font-size: clamp(1.15rem, 2.3vh, 1.85rem);
-        padding: clamp(2px, 0.45vh, 7px) clamp(8px, 1vw, 14px);
-        min-width: clamp(38px, 3.2vw, 54px);
+        font-size: clamp(1.25rem, min(2.8vh, 1.9vw), 2.15rem);
+        padding: clamp(3px, 0.55vh, 8px) clamp(10px, 1.1vw, 18px);
+        min-width: clamp(42px, 3.6vw, 60px);
     }
 
     .dashboard-combat-area .dashboard-summary-pill-text {
-        font-size: clamp(0.9rem, 1.45vh, 1.18rem);
-        min-height: clamp(28px, 3.6vh, 42px);
-        padding: clamp(3px, 0.55vh, 8px) clamp(8px, 1vw, 14px);
+        font-size: clamp(0.95rem, min(1.75vh, 1.2vw), 1.35rem);
+        min-height: clamp(28px, 3.8vh, 44px);
+        padding: clamp(4px, 0.6vh, 9px) clamp(10px, 1.1vw, 16px);
     }
 
     .dashboard-combat-area .dashboard-summary-pill-label {
-        font-size: clamp(0.7rem, 1.05vh, 0.88rem);
+        font-size: clamp(0.76rem, min(1.3vh, 0.9vw), 1.02rem);
     }
 
     .dashboard-combat-area .weapon-section,
@@ -245,21 +245,21 @@
     .dashboard-combat-area .weapon-row select,
     .dashboard-combat-area .special-attack-row select {
         padding: clamp(4px, 0.7vh, 9px) clamp(8px, 0.9vw, 12px);
-        font-size: clamp(0.88rem, 1.35vh, 1.08rem);
+        font-size: clamp(0.9rem, min(1.45vh, 1.02vw), 1.14rem);
     }
 
     .dashboard-combat-area .weapon-stat-pill {
-        font-size: clamp(1.05rem, 2vh, 1.6rem);
-        min-height: clamp(28px, 3.6vh, 42px);
-        padding: clamp(2px, 0.4vh, 6px) clamp(8px, 0.9vw, 14px);
+        font-size: clamp(1.1rem, min(2.35vh, 1.6vw), 1.8rem);
+        min-height: clamp(28px, 3.8vh, 44px);
+        padding: clamp(3px, 0.45vh, 7px) clamp(9px, 1vw, 16px);
     }
 
     .dashboard-combat-area .weapon-stat-pill-text {
-        font-size: clamp(0.95rem, 1.65vh, 1.3rem);
+        font-size: clamp(0.98rem, min(1.85vh, 1.25vw), 1.45rem);
     }
 
     .dashboard-combat-area .weapon-field-label {
-        font-size: clamp(0.72rem, 1.05vh, 0.88rem);
+        font-size: clamp(0.8rem, min(1.38vh, 0.95vw), 1.08rem);
     }
 
     .dashboard-statuses-area {
